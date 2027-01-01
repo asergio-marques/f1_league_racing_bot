@@ -111,7 +111,7 @@ CATCH_ALLS_ALLOWED = {
         "change",
     ("framework/utils/autocomplete.py", "bounded_autocomplete.decorate.wrapper"):
         "the autocompletes' failure path: no choices, and the error to the host's log",
-    ("framework/services/queue/change_queue.py", "ChangeQueue._acknowledge"):
+    ("framework/services/queue/replies.py", "Replies.acknowledge"):
         "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
         "undoes what it tells",
     ("framework/services/queue/change_queue.py", "ChangeQueue._acknowledge_saved"):
@@ -129,10 +129,10 @@ CATCH_ALLS_ALLOWED = {
     ("framework/services/queue/change_queue.py", "ChangeQueue._tell"):
         "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
         "undoes what it tells",
-    ("framework/services/queue/change_queue.py", "ChangeQueue._tell_origin"):
+    ("framework/services/queue/replies.py", "Replies.tell_origin"):
         "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
         "undoes what it tells",
-    ("framework/services/queue/change_queue.py", "ChangeQueue._update_reply"):
+    ("framework/services/queue/replies.py", "Replies.update"):
         "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
         "undoes what it tells",
     ("framework/services/queue/change_queue.py", "ChangeQueue._taken_down_now"):

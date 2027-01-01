@@ -290,6 +290,8 @@ SAVES_ALLOWED = {
     ("framework/db/database.py", "run_migrations"): "the migrations, which build the schema",
     ("framework/db/database.py", "_enable_wal"): "the journal mode, set on the database file itself",
     ("framework/services/queue/change_queue.py", "*"): "the queue's own records of the changes it carries out",
+    ("framework/services/queue/replies.py", "Replies.acknowledge"):
+        "the queue's own record that a change was acknowledged",
     ("framework/services/queue/queue_records.py", "empty_queue_in"):
         "the queue's own records and the confirmations left open, emptied in a restored database "
         "before it is put in place",

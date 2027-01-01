@@ -76,7 +76,7 @@ NOT_A_POST = {
         "the owner's own `!sync` command, which deletes the owner's message and posts a note "
         "that deletes itself: a prefix command's reply"
     ),
-    ("framework/services/queue/change_queue.py", "ChangeQueue._update_reply"): (
+    ("framework/services/queue/replies.py", "Replies.update"): (
         "edits the member's own ephemeral acknowledgement, or a command's reply lent to a "
         "change, a WebhookMessage the follow-up returned, which answers a member and posts in "
         "no channel"

@@ -25,7 +25,7 @@ _CACHES = frozenset({"cache", "lru_cache"})
 #: The stores `clear_in_memory_state` clears, by (file, name), itself or through the subscribers the
 #: builder signs up to the bot's hook for it.
 CLEARED = {
-    ("framework/services/queue/change_queue.py", "_held"):
+    ("framework/services/queue/replies.py", "_held"):
         "the interactions held to update each change's reply: a factory reset deletes the changes they "
         "belong to, and a pack finds none, being refused while the queue holds a job",
     ("framework/services/queue/change_queue.py", "_notice_tried"):

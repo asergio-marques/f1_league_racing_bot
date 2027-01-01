@@ -6,7 +6,8 @@ each pinned by a test in `tests/framework/test_change_queue.py`. The decisions t
 change is made of, a step's four kinds, its record and a fault's ending, are in `change_types`,
 which holds `Step` and `ChangeType`. What is read of the queue's tables by a function of its own,
 outside the class (what is in hand, what was ever asked, the job numbering and the emptying of a
-restored database), is in `queue_records`. The queue's locks, their one order and the job in hand are `queue_locks`'.
+restored database), is in `queue_records`. The queue's locks, their one order and the job in hand are `queue_locks`'. The member's reply, held and updated, is
+`replies`'.
 `make_change_queue` makes the queue with every part it is made of.
 
 **A change is a row, and so is each of its steps.** `queued_changes` and `queued_change_steps`
@@ -172,22 +173,6 @@ catch-up, which would turn away what a league manager asked for a moment after a
 queueing it unchecked, which would decide it against a league the catch-up has not finished
 changing. Pinned by `test_a_request_during_the_sweep_waits_until_the_sweep_has_asked_its_own`.
 
-**The acknowledgement is updated, never stored.** The member's interaction is held in memory against
-the change id, and only while fewer than 14 minutes (a minute short of Discord's token) have passed
-since the acknowledgement. An interaction already answered is acknowledged through a follow-up,
-and that message is what the outcome updates. After a restart, or later, nothing is updated and the log channel alone
-records the outcome: every change type writes its outcome line as a step.
-
-**A reply that is not a change's can be lent to one.** A command that words and sends its own
-reply after asking (`/test-mode advance`) lends it (`lend_reply`) with the ask, which registers it
-against the change under the asking lock (`QueueLocks.asking`), once the save has committed and before the
-worker can choose the change, so that no change can finish unnoted, and sends it through
-`send_lent`; the change's note (`ChangeType.tell_origin`) is then added to it as to the reply of
-the change that asked for a follow-on. The fourteen minutes run from the lending, since Discord
-counts from the command and an ask can wait. A note arriving while the reply is being sent is added
-once it is. *Rejected:* registering by change id after the ask, by which time the change
-may have finished; and making the command's reply the change's own, which would change its words
-and its refusals. Pinned by `test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done`.
 """
 
 from __future__ import annotations
@@ -248,6 +233,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
+from leaguebot.framework.services.queue.replies import LentReply, Replies
 from leaguebot.framework.utils.in_a_job import running_job
 from leaguebot.framework.utils.interaction_errors import (
     UPLOAD_FAULTS,
@@ -294,10 +280,6 @@ class _StoodStill(Exception):
     out."""
 
 
-#: How long after the acknowledgement it may still be updated: a minute short of the fifteen
-#: Discord's token lasts.
-UPDATABLE_FOR = timedelta(minutes=14)
-
 #: How long the worker pauses after a fault outside any change (a locked database, say) before it
 #: looks again, so that it neither ends nor spins.
 WORKER_PAUSE_AFTER_FAULT = 5.0
@@ -312,50 +294,6 @@ CONVERSATION_LANES_AT_ONCE = 3
 #: How often the stop notice is posted again, once the marks of `RETRY_AFTER` are spent and it has
 #: still not landed.
 NOTICE_REPOST_EVERY = timedelta(hours=1)
-
-
-@dataclass
-class _Held:
-    """A member's interaction held to update, with the follow-up message that acknowledged it
-    where the interaction was already answered (a deferred command, a form), None where the
-    acknowledgement was its response.
-
-    *told* is what the reply last said, and *notes* what follow-ons have added to it
-    (`ChangeType.tell_origin`), which each later update of the change's own carries again; a note
-    sent on its own is not among them. A follow-on's own entry is *borrowed* from the change that
-    asked for it, or from the one that change was lent it by: the same reply, to add a note to and
-    never to update, as of *acknowledged*. A reply *kept* is one the change that was acknowledged
-    with it has finished with, held for the later change of kind and key *keep_for*
-    (`ChangeQueue.keep_reply`); the change that takes it over is updated through it as of
-    *acknowledged*.
-
-    *log_links* keeps, against the id of each job of the change, the link to the log message
-    holding the line the job named (`StepResult.linked`), for the outcome to read as
-    `StepView.log_link`. Memory alone, like the reply it feeds: a restart loses both, and no table
-    carries it. It is keyed by job and stays with a reply kept for a later change.
-
-    *gone* is set once the change has taken down the channel the reply stood in, for a follow-on's
-    note to leave it alone too: the follow-on's own steps say nothing of that channel."""
-
-    interaction: discord.Interaction
-    message: discord.WebhookMessage | None
-    told: str | None = None
-    notes: list[str] = field(default_factory=list)
-    borrowed: "_Held | None" = None
-    acknowledged: datetime | None = None
-    keep_for: tuple[str, str] | None = None
-    kept: bool = False
-    log_links: dict[int, str] = field(default_factory=dict)
-    gone: bool = False
-
-
-@dataclass(frozen=True)
-class LentReply:
-    """A command's own reply, not a change's, lent to a change the command asks
-    (`ChangeQueue.lend_reply`, `ChangeQueue.ask`'s *lent*) and sent through the queue
-    (`ChangeQueue.send_lent`), so that the change can add its note to it."""
-
-    held: _Held
 
 
 @dataclass(frozen=True)
@@ -422,7 +360,7 @@ class ChangeQueue:
     and its notice, Retry and Discard, the audit and the held reply are one state machine around
     one lock order (`QueueLocks`) and the attributes they
     share, which every group of methods reads or writes: the saves hold `writing`, the dispatcher
-    reads `_held` and `_retrying`, and a stop is read by the worker, the dispatcher, a
+    reads `_retrying`, and a stop is read by the worker, the dispatcher, a
     Retry and a Discard alike. *Rejected:* mixins, which would split the file and leave one state
     machine whose lock order no single class states; and collaborator objects, which would reach
     into the queue's private state or be handed all of it. What reads none of that state is out: the
@@ -438,9 +376,11 @@ class ChangeQueue:
         *,
         tiers: "AuthorityTiers",
         locks: QueueLocks,
+        replies: Replies,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._locks = locks
+        self._replies = replies
         self._db_path = db_path
         self._bot = bot
         self._router = output_router
@@ -451,7 +391,6 @@ class ChangeQueue:
         self._tiers = tiers
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._types: dict[str, ChangeType] = {}
-        self._held: dict[int, _Held] = {}
         self._signal = asyncio.Event()
         self._task: Optional["asyncio.Task[None]"] = None
         # The task of each lane that has one, by lane; see the module.
@@ -471,8 +410,8 @@ class ChangeQueue:
         self._retrying: dict[int, tuple[str, str | None]] = {}
         # The hold (`hold`): None until the entry point holds the queue, set when released.
         self._hold: asyncio.Event | None = None
-        # The channels of the typed answers whose ask waits out the hold, kept apart from `_held`,
-        # which holds the kept replies: each is dropped once its ask is saved or refused.
+        # The channels of the typed answers whose ask waits out the hold, kept apart from the
+        # replies held (`Replies`): each is dropped once its ask is saved or refused.
         self._held_turns: set[int] = set()
         # The standstill (`stand_still`): why the queue takes nothing, None while it does; whether
         # the hold in place is the standstill's own, and so is the standstill's to lift; and an
@@ -844,7 +783,7 @@ class ChangeQueue:
                 return None
             change_id, first_job = saved
             if lent is not None and lent.held.acknowledged is not None:
-                self._lend(change_id, change_type, lent.held, lent.held.acknowledged)
+                self._replies.lend(change_id, change_type, lent.held, lent.held.acknowledged)
             try:
                 await self._acknowledge_saved(
                     change_id, change_type, payload, interaction=interaction, lane=lane,
@@ -949,7 +888,7 @@ class ChangeQueue:
         """
         try:
             if interaction is None:
-                self._adopt_kept_reply(change_id, change_type.kind, change_type.key(payload))
+                self._replies.adopt_kept(change_id, change_type.kind, change_type.key(payload))
                 return
             try:
                 stopped = await self._stopped_jobs(lane=lane)
@@ -959,7 +898,7 @@ class ChangeQueue:
                     "acknowledged without saying so", change_id, exc_info=True,
                 )
                 stopped = []
-            await self._acknowledge(
+            await self._replies.acknowledge(
                 change_id, change_type, payload, interaction,
                 first_job=first_job, stopped_at=stopped[0][2]["id"] if stopped else None,
                 lane=lane, overtaking=change_type.overtakes_a_stop,
@@ -1092,133 +1031,17 @@ class ChangeQueue:
 
     def lend_reply(self, interaction: discord.Interaction) -> LentReply:
         """The reply a command is about to send through *interaction*, which it has deferred, to
-        lend to a change it asks (`ask`) and to send with `send_lent`. It can be noted for
-        `UPDATABLE_FOR` from this call."""
-        return LentReply(_Held(interaction, None, acknowledged=self._clock()))
+        lend to a change it asks (`ask`) and to send with `send_lent` (`Replies.lend_reply`)."""
+        return self._replies.lend_reply(interaction)
 
     async def send_lent(self, reply: LentReply, text: str) -> None:
-        """Send *text* as the *reply* lent: a private follow-up, with any note that arrived first,
-        in as many parts as it needs. The first part's message is kept for the notes that follow,
-        and those that arrived while it was being sent are added once it is. A send Discord
-        refuses raises, for the command's own failure report."""
-        held = reply.held
-        text = "\n".join([text, *held.notes])
-        held.notes = []
-        first, *rest = chunk_message(text)
-        message = await held.interaction.followup.send(first, ephemeral=True, wait=True)
-        for part in rest:
-            await held.interaction.followup.send(part, ephemeral=True)
-        held.message = message
-        meanwhile, held.notes, held.told = held.notes, [], text
-        for note in meanwhile:
-            await self._add_note(None, held, note)
-
-    def _lend(
-        self, change_id: int, change_type: ChangeType, reply: _Held, acknowledged: datetime
-    ) -> None:
-        """Lend *reply* to change *change_id*, to note and never to update, where its kind has a
-        note to add (`ChangeType.tell_origin`); *acknowledged* is when the reply's time began."""
-        if change_type.tell_origin is None:
-            return
-        self._held[change_id] = _Held(
-            reply.interaction, reply.message, borrowed=reply, acknowledged=acknowledged,
-        )
+        """Send *text* as the *reply* lent (`Replies.send_lent`)."""
+        await self._replies.send_lent(reply, text)
 
     def keep_reply(self, change_id: int, kind: str, key: str) -> None:
-        """Keep the reply of change *change_id* once it has finished, for the later change of *kind*
-        whose key is *key*, which is asked by the bot and has no interaction of its own to tell the
-        member with: an amendment's lapse, asked by a timer five minutes on, tells the manager who
-        opened the amendment that it expired. The later change is updated through the reply as long
-        as the reply could still be updated (`UPDATABLE_FOR` since it was acknowledged); past that
-        the log channel alone tells. A change that holds no reply keeps nothing.
-
-        *Rejected:* a second table of replies, which the register of what is held in memory would
-        carry beside `_held`; a kept reply is the same entry, left in `_held` under the finished
-        change's id until the later change takes it over, the memory is forgotten, or it could no
-        longer be updated: the later change may never come (an amendment cancelled or approved
-        asks no lapse), so a kept reply past `UPDATABLE_FOR` is let go whenever one is kept or
-        taken over (`_drop_lapsed_kept`). Pinned by
-        `test_a_kept_reply_no_later_change_takes_over_is_let_go_once_it_cannot_be_updated`.
-        """
-        held = self._held.get(change_id)
-        if held is not None and held.borrowed is None:
-            held.keep_for = (kind, key)
-
-    def _drop_lapsed_kept(self) -> None:
-        """Let go of every kept reply that could no longer be updated (see `keep_reply`)."""
-        for old_id, held in list(self._held.items()):
-            stamp = held.acknowledged
-            if held.kept and (stamp is None or self._clock() - stamp >= UPDATABLE_FOR):
-                del self._held[old_id]
-
-    def _adopt_kept_reply(self, change_id: int, kind: str, key: str) -> None:
-        """Hand the later change *change_id* the reply kept for its kind and key, where one is kept
-        and can still be updated; one past that is dropped."""
-        self._drop_lapsed_kept()
-        for old_id, held in list(self._held.items()):
-            if not held.kept or held.keep_for != (kind, key):
-                continue
-            del self._held[old_id]
-            stamp = held.acknowledged
-            if stamp is not None and self._clock() - stamp < UPDATABLE_FOR:
-                held.keep_for = None
-                held.kept = False
-                held.told = None
-                held.notes = []
-                self._held[change_id] = held
-                return
-
-    async def _acknowledge(
-        self,
-        change_id: int,
-        change_type: ChangeType,
-        payload: dict[str, Any],
-        interaction: discord.Interaction,
-        *,
-        first_job: int | None,
-        stopped_at: int | None,
-        lane: str = LEAGUE_LANE,
-        overtaking: bool = False,
-    ) -> None:
-        """Tell the member their saved change is under way, and hold the interaction to update.
-
-        The acknowledgement names the request's first job, *first_job*, and where its *lane* is
-        stopped, at the job *stopped_at*, says so — that the request runs once that job is
-        cleared, or, where *overtaking* (`ChangeType.overtakes_a_stop`), that it runs past the
-        stop instead, which stays as it was.
-
-        The change is already saved, so a failed acknowledgement is not the request's failure:
-        it is logged with its details, nothing is held and `acknowledged_at` stays unset, and the
-        change runs all the same, its outcome standing in the log channel alone. The queue's own
-        telling of a change's outcome never fails the change.
-        """
-        text = (
-            f"⏳ {change_type.doing(payload)}. This message will be updated when it is "
-            f"done; if it takes longer, the log channel will say so."
-        )
-        if first_job is not None:
-            text += f" It begins with job #{first_job}."
-        if stopped_at is not None:
-            text += f" {held_behind_text(stopped_at, lane, overtaking=overtaking)}"
-        message: discord.WebhookMessage | None = None
-        try:
-            if interaction.response.is_done():
-                # A command or a button that deferred, a form already answered: no response is
-                # left to take, so the acknowledgement is a follow-up, and that message is what is
-                # updated.
-                message = await interaction.followup.send(text, ephemeral=True, wait=True)
-            else:
-                await interaction.response.send_message(text, ephemeral=True)
-            async with self._locks.writing, get_connection(self._db_path) as db:
-                await queue_store.record_acknowledged(db, change_id, at=self._clock())
-                await db.commit()
-        except Exception:  # noqa: BLE001 — the change is saved and goes ahead whatever this does
-            log.error(
-                "could not acknowledge change %s to the member; its outcome stands in the log "
-                "channel alone", change_id, exc_info=True,
-            )
-            return
-        self._held[change_id] = _Held(interaction, message, acknowledged=self._clock())
+        """Keep the reply of change *change_id* for the later change of *kind* whose key is *key*
+        (`Replies.keep`)."""
+        self._replies.keep(change_id, kind, key)
 
     # ------------------------------------------------------------------
     # The worker
@@ -1319,7 +1142,7 @@ class ChangeQueue:
             step_payload=json.loads(row["payload"]),
             tries=row["tries"],
             kept=json.loads(row["result"]) if row["result"] else None,
-            reply_updatable=self._held_and_updatable(change) is not None,
+            reply_updatable=self._replies.updatable(change) is not None,
             now=self.now(),
         )
 
@@ -1327,7 +1150,7 @@ class ChangeQueue:
         """Drop every interaction held to update, and what is remembered of stopped jobs (when
         each notice was tried, and each Retry made), for a pack or a factory reset, which delete
         the changes they belong to."""
-        self._held.clear()
+        self._replies.forget()
         self._notice_tried.clear()
         self._unsaved_notices.clear()
         self._retrying.clear()
@@ -1764,9 +1587,9 @@ class ChangeQueue:
         if cleared is not None:
             lines.append(cleared)
         ids = await self._end(change, ChangeState.REFUSED, *lines)
-        await self._router.deliver_queued(ids, interaction=self._answerable(change))
+        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
         await self._strip_stop(pending)
-        await self._update_reply(change, reply)
+        await self._replies.update(change, reply)
         self._release(change)
         return True
 
@@ -1811,7 +1634,7 @@ class ChangeQueue:
             return
         if stopped and pending is not None:
             self._retrying.pop(pending["id"], None)
-            await self._router.deliver_queued(ids, interaction=self._answerable(change))
+            await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
             await self._strip_notice(pending)
 
     async def _refuse(
@@ -1838,7 +1661,7 @@ class ChangeQueue:
                         verdict.reason,
                         change["actor_id"],
                         change["what"],
-                        self._held_and_updatable(change) is not None,
+                        self._replies.updatable(change) is not None,
                     )
                 )
             except Exception as error:  # noqa: BLE001 — a hook that raises stops the queue
@@ -1858,9 +1681,9 @@ class ChangeQueue:
         if cleared is not None:
             lines.append(cleared)
         ids = await self._end(change, ChangeState.REFUSED, *lines, follow_ons=follow_ons)
-        await self._router.deliver_queued(ids, interaction=self._answerable(change))
+        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
         await self._strip_stop(pending)
-        await self._update_reply(change, reply)
+        await self._replies.update(change, reply)
         self._release(change)
 
     async def _drop(
@@ -1879,7 +1702,7 @@ class ChangeQueue:
             *([line] if line else []), *([cleared] if cleared is not None else []),
         )
         log.info("%s is no longer due, so it was dropped: %s", change["what"], reason)
-        await self._router.deliver_queued(ids, interaction=self._answerable(change))
+        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
         await self._strip_stop(pending)
         self._release(change)
 
@@ -1898,10 +1721,10 @@ class ChangeQueue:
             lines.append(cleared)
         ids = await self._end(change, ChangeState.DROPPED, *lines)
         log.info("%s is no longer due: its conversation was ended", change["what"])
-        await self._router.deliver_queued(ids, interaction=self._answerable(change))
+        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
         await self._strip_stop(pending)
         if change["origin"] == ChangeOrigin.MEMBER.value:
-            await self._update_reply(change, _refusal_text(verdict))
+            await self._replies.update(change, _refusal_text(verdict))
         self._release(change)
 
     @staticmethod
@@ -1968,12 +1791,7 @@ class ChangeQueue:
     def _release(self, change: aiosqlite.Row) -> None:
         """Let go of the change's interaction, unless it is kept for a later change
         (`keep_reply`), and wake the worker for what comes next."""
-        held = self._held.get(change["id"])
-        if held is not None and held.keep_for is not None:
-            held.kept = True
-            self._drop_lapsed_kept()
-        else:
-            self._held.pop(change["id"], None)
+        self._replies.release(change["id"])
         self._signal.set()
 
     @staticmethod
@@ -1995,7 +1813,6 @@ class ChangeQueue:
     def _context_fields(
         self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row] | tuple[aiosqlite.Row, ...]
     ) -> dict[str, Any]:
-        held = self._held.get(change["id"])
         return {
             "bot": self._bot,
             "db_path": self._db_path,
@@ -2012,7 +1829,7 @@ class ChangeQueue:
                     json.loads(row["payload"]),
                     json.loads(row["result"]) if row["result"] else None,
                     row["done_at"] is not None,
-                    None if held is None else held.log_links.get(row["id"]),
+                    self._replies.log_link(change["id"], row["id"]),
                 )
                 for row in step_rows
             ),
@@ -2234,26 +2051,16 @@ class ChangeQueue:
         self, change: aiosqlite.Row, saved: _Saved | None, row: aiosqlite.Row
     ) -> bool:
         """Deliver the lines the save of the job *row* wrote, keep the link to the one it named
-        for the outcome (`_Held.log_links`), and take the buttons off its stop notice where it
+        for the outcome (`Held.log_links`), and take the buttons off its stop notice where it
         had one; False where the save was not made."""
         if saved is None:
             return False
         links = await self._router.deliver_queued(
-            saved.ids, interaction=await self._answerable_in_place(change)
+            saved.ids, interaction=await self._replies.answerable_in_place(change)
         )
-        self._keep_link(change["id"], row["id"], saved.linked, links)
+        self._replies.keep_link(change["id"], row["id"], saved.linked, links)
         await self._strip_notice(row)
         return True
-
-    def _keep_link(self, change_id: int, job_id: int, linked: int | None, links: object) -> None:
-        """Keep, against the job *job_id*, the link to the line *linked* that *links*, what the
-        delivery gave, holds, for the change's reply (`_Held.log_links`)."""
-        held = self._held.get(change_id)
-        # A router stood in for by a mock hands back no mapping: no link, and the reply still goes.
-        if held is not None and linked is not None and isinstance(links, dict):
-            link = links.get(linked)
-            if link is not None:
-                held.log_links[job_id] = link
 
     async def _step_failed(
         self,
@@ -2465,10 +2272,10 @@ class ChangeQueue:
                 await db.rollback()
                 raise
         self._retrying.pop(row["id"], None)
-        await self._router.deliver_queued(ids, interaction=await self._answerable_in_place(change))
+        await self._router.deliver_queued(ids, interaction=await self._replies.answerable_in_place(change))
         if first:
             await self._post_notice(change, row["id"], named, kind, reasons_of(held))
-            await self._update_reply(
+            await self._replies.update(
                 change,
                 f"❌ {what[:1].upper() + what[1:]} is stopped at job #{row['id']} and will be "
                 f"tried again.",
@@ -2506,7 +2313,7 @@ class ChangeQueue:
                               change["lane"], admins=admins,
                               discard_warning=await self._discard_warning(change, job_id)),
                     QueueStopView(self),
-                    interaction=await self._answerable_in_place(change),
+                    interaction=await self._replies.answerable_in_place(change),
                     mention_role=admins,
                 )
                 if message is None:
@@ -2802,10 +2609,10 @@ class ChangeQueue:
             self._retrying.pop(job["id"], None)
             await self._tell(interaction, f"🗑️ Job #{job['id']} ({name}) is discarded.")
             links = await self._router.deliver_queued(saved.ids, interaction=interaction)
-            self._keep_link(change["id"], job["id"], saved.linked, links)
+            self._replies.keep_link(change["id"], job["id"], saved.linked, links)
         await self._strip_notice(job)
         if not started:
-            await self._update_reply(
+            await self._replies.update(
                 change,
                 f"⛔ {change['what'][:1].upper() + change['what'][1:]} was discarded by a league "
                 f"admin: nothing of it was done.",
@@ -2863,7 +2670,7 @@ class ChangeQueue:
                     json.loads(change["payload"]),
                     change["actor_id"],
                     change["what"],
-                    self._held_and_updatable(change) is not None,
+                    self._replies.updatable(change) is not None,
                 )
             )
         except Exception:  # noqa: BLE001 — the Discard goes ahead whatever the hook does
@@ -3037,24 +2844,11 @@ class ChangeQueue:
             actor_name=change["actor_name"], actor_display=change["actor_display"],
             what=follow_on.what, lane=change_type.lane(follow_on.payload),
         )
-        lendable = self._reply_to_lend(change)
+        lendable = self._replies.to_lend(change)
         if lendable is not None:
-            self._lend(change_id, change_type, *lendable)
+            self._replies.lend(change_id, change_type, *lendable)
         for position, planned in enumerate(change_type.opening_steps(follow_on.payload)):
             await queue_store.insert_job(db, change_id, position, planned.name, planned.payload)
-
-    def _reply_to_lend(self, change: aiosqlite.Row) -> tuple[_Held, datetime] | None:
-        """The reply a follow-on of *change* is lent, with when its time began: the reply *change*
-        was itself lent, or else its own while it can still be updated; None where it has neither.
-        A change lent a reply has no acknowledgement of its own, so the time passed on is the first
-        one's. Pinned by `test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks`."""
-        lent = self._held.get(change["id"])
-        if lent is not None and lent.borrowed is not None:
-            return None if lent.acknowledged is None else (lent.borrowed, lent.acknowledged)
-        held = self._held_and_updatable(change)
-        if held is None:
-            return None
-        return held, held.acknowledged or datetime.fromisoformat(change["acknowledged_at"])
 
     async def _audit(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, audit: AuditRecord
@@ -3073,40 +2867,6 @@ class ChangeQueue:
     # ------------------------------------------------------------------
     # Finishing, and the member's reply
     # ------------------------------------------------------------------
-
-    def _answerable(self, change: aiosqlite.Row) -> discord.Interaction | None:
-        """The change's interaction where it is held and under 14 minutes since it was
-        acknowledged, otherwise None."""
-        held = self._held_and_updatable(change)
-        return None if held is None else held.interaction
-
-    async def _answerable_in_place(self, change: aiosqlite.Row) -> discord.Interaction | None:
-        """`_answerable`, less where the change took down the channel the interaction was answered
-        in (`ChangeType.reply_taken_down`): the reply went with the channel, so a follow-up to
-        the press could only fail, and the host would log an error for it. Used where a job has
-        run, to deliver its lines and post a stop notice, whose router falls back on a follow-up
-        to the press when the log channel fails. A hook that raises is logged and the
-        interaction is answerable as for any other change."""
-        interaction = self._answerable(change)
-        if interaction is None:
-            return None
-        taken_down = await self._taken_down_now(change)
-        if taken_down is not None and interaction.channel_id == taken_down.channel_id:
-            return None
-        return interaction
-
-    def _held_and_updatable(self, change: aiosqlite.Row) -> "_Held | None":
-        held = self._held.get(change["id"])
-        if held is None or held.borrowed is not None:
-            return None
-        acknowledged = (
-            held.acknowledged if held.acknowledged is not None
-            else None if change["acknowledged_at"] is None
-            else datetime.fromisoformat(change["acknowledged_at"])
-        )
-        if acknowledged is None or self._clock() - acknowledged >= UPDATABLE_FOR:
-            return None
-        return held
 
     async def _finish(self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row]) -> None:
         """Mark the change DONE and update its acknowledgement with the outcome.
@@ -3147,8 +2907,12 @@ class ChangeQueue:
                       change["id"], exc_info=True)
             self._release(change)
             return
-        await self._update_reply(change, text)
-        await self._tell_origin(change, change_type, step_rows)
+        await self._replies.update(change, text)
+        tell = change_type.tell_origin
+        await self._replies.tell_origin(
+            change,
+            None if tell is None else lambda: tell(self._outcome_context(change, step_rows)),
+        )
         self._release(change)
 
     def _taken_down(
@@ -3165,7 +2929,7 @@ class ChangeQueue:
 
     async def _taken_down_now(self, change: aiosqlite.Row) -> TakenDown | None:
         """`_taken_down`, read from the change's steps as they stand: for a caller that holds no
-        step rows (`_update_reply`, `_answerable_in_place`). A type with no hook is answered
+        step rows (`Replies.update`, `Replies.answerable_in_place`). A type with no hook is answered
         before any connection is opened. A hook or a read that raises is logged and answers None,
         as for a change that took nothing down: the stop, the lines and the reply stand whatever
         the hook's fault."""
@@ -3191,7 +2955,7 @@ class ChangeQueue:
         taken_down = self._taken_down(change, step_rows)
         if taken_down is None:
             return None
-        held = self._held_and_updatable(change)
+        held = self._replies.updatable(change)
         if held is not None and held.interaction.channel_id != taken_down.channel_id:
             return None
         if CHANNEL_TELL not in self._types:
@@ -3208,118 +2972,6 @@ class ChangeQueue:
             f"Telling <#{channel_id}> what became of {change['what']}",
         )
 
-    async def _tell_origin(
-        self, change: aiosqlite.Row, change_type: ChangeType,
-        step_rows: list[aiosqlite.Row] | tuple[aiosqlite.Row, ...],
-    ) -> None:
-        """Add the note a follow-on has for the reply of the change that asked for it
-        (`ChangeType.tell_origin`), while that reply can still be updated. A reply not yet
-        updated carries the note when it is. A note that cannot be worded is logged and left: the
-        queue's own telling of a change's outcome never fails the change.
-
-        A reply lent by a command (`send_lent`) is noted as a change's is. One gone with the
-        channel its change took down (`_Held.gone`) is left alone, the note standing in the log
-        channel, as an edit of it could only fail. Pinned by
-        `test_a_follow_on_s_note_leaves_a_reply_gone_with_its_channel_alone`."""
-        lent = self._held.get(change["id"])
-        if lent is None or lent.borrowed is None or lent.acknowledged is None:
-            return
-        if change_type.tell_origin is None:
-            return
-        try:
-            note = change_type.tell_origin(self._outcome_context(change, step_rows))
-        except Exception:  # noqa: BLE001 — the change is done whatever its note's wording does
-            log.error("could not word the note on %s for the reply that asked for it (change %s)",
-                      change["what"], change["id"], exc_info=True)
-            return
-        if note is None or self._clock() - lent.acknowledged >= UPDATABLE_FOR:
-            return
-        reply = lent.borrowed
-        if reply.gone:
-            return
-        if reply.told is None:
-            reply.notes.append(note)
-            return
-        await self._add_note(change, reply, note)
-
-    async def _add_note(self, change: aiosqlite.Row | None, reply: _Held, note: str) -> None:
-        """Add *note* to *reply*, which has been sent; *change* is the change it is the note of,
-        None for one that reached a lent reply while it was being sent.
-
-        **A note the reply has no room for is sent on its own**, to the same member alone, and the
-        reply left as it stands: an update sends every part after the first as a new message, so
-        a long reply rewritten for a second note would repeat its tail. Pinned by
-        `test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own`."""
-        assert reply.told is not None  # its callers add to a reply already sent
-        together = "\n".join([reply.told, note])
-        if fits_one_chunk(together):
-            reply.told = together
-            reply.notes.append(note)
-            await self._update_reply(change, together, onto=reply)
-        else:
-            await self._update_reply(change, note, onto=reply, apart=True)
-
-    async def _update_reply(
-        self, change: aiosqlite.Row | None, text: str, *, onto: _Held | None = None,
-        apart: bool = False,
-    ) -> None:
-        """Update the acknowledgement with *text*, in as many parts as it needs.
-
-        Only while the interaction is held and under 14 minutes old. A failed update is logged and
-        never fails the change: the queue's own telling of a change's outcome never does. A reply
-        carries the notes follow-ons have added to it (`ChangeType.tell_origin`), one added between
-        two updates of the change's own included, and what it says is kept for the notes that
-        follow. Where *text* and those notes no longer fit one message, each note is sent as a
-        private follow-up of its own, once. Pinned by
-        `test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again`. *onto* is the reply
-        of the change that asked for *change*, or one a command lent, which a note is added to
-        without the reply being updated as its own. *apart* sends *text* as a private follow-up of
-        its own and leaves the reply as it stands. *change* is None only for a lent reply
-        (`send_lent`).
-
-        **A reply whose channel the change took down is left alone** (`ChangeType.reply_taken_down`):
-        it went with the channel, so an edit of it could only fail with `404 Unknown Message`. That
-        covers every caller at once, a stop after the channel was deleted included; the outcome is
-        told in the interaction channel instead (`_finish`). A hook that raises is logged and the
-        reply is updated as for any other change. Pinned by
-        `test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_alone`.
-        """
-        held = onto
-        if held is None and change is not None:
-            held = self._held_and_updatable(change)
-        if held is None:
-            return
-        taken_down = None if change is None else await self._taken_down_now(change)
-        if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
-            held.gone = True
-            return
-        own_messages = [text] if apart else []
-        if onto is None:
-            if held.notes and not fits_one_chunk("\n".join([text, *held.notes])):
-                own_messages, held.notes = held.notes, []
-            text = "\n".join([text, *held.notes])
-            held.told = text
-        interaction = held.interaction
-        try:
-            for number, part in enumerate([] if apart else chunk_message(text)):
-                if number == 0 and held.message is not None:
-                    await held.message.edit(content=part)
-                elif number == 0:
-                    await interaction.edit_original_response(content=part)
-                else:
-                    await interaction.followup.send(part, ephemeral=True)
-            for message in own_messages:
-                for part in chunk_message(message.strip("\n")):
-                    await interaction.followup.send(part, ephemeral=True)
-        except Exception:  # noqa: BLE001 — the change is done whatever the reply's fate
-            if change is None:
-                log.error("could not add a note to a reply a command lent", exc_info=True)
-            else:
-                log.error(
-                    "could not update the reply for %s (change %s)",
-                    change["what"], change["id"], exc_info=True,
-                )
-
 
 def make_change_queue(
     db_path: str,
@@ -3331,8 +2983,20 @@ def make_change_queue(
     clock: Callable[[], datetime] | None = None,
 ) -> ChangeQueue:
     """The change queue with every part it is made of, complete once made [ARC-LAY-034]: the
-    builder's, and the tests'."""
-    return ChangeQueue(
-        db_path, bot, output_router, config_service, tiers=tiers, locks=QueueLocks(),
-        clock=clock,
+    builder's, and the tests'. A part is handed the queue's `now`, and keeps no clock of its
+    own."""
+    queue: ChangeQueue
+
+    def _now() -> datetime:
+        return queue.now()
+
+    locks = QueueLocks()
+    replies = Replies(
+        db_path, now=_now, locks=locks,
+        taken_down=lambda change: queue._taken_down_now(change),
     )
+    queue = ChangeQueue(
+        db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
+        replies=replies, clock=clock,
+    )
+    return queue
