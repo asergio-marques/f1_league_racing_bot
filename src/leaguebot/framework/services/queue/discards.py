@@ -38,7 +38,7 @@ from leaguebot.framework.services.queue.change_types import (
     DiscardedContext,
     SavedLines,
 )
-from leaguebot.framework.services.queue.job_kinds import JobType
+from leaguebot.framework.services.queue.job_kinds import JobType, PostJob
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import worker_of
 from leaguebot.framework.services.queue.replies import Replies
@@ -298,6 +298,17 @@ class Discards:
                       change["id"], exc_info=True)
             return ()
 
+    async def _record_of_post(
+        self, db: aiosqlite.Connection, change: aiosqlite.Row, now: datetime
+    ) -> None:
+        """Write, in the Discard's save, what the post job of *change* leaves to be remembered
+        (`PostJob.discarded`). Nothing for any other change."""
+        change_type = self._type_of(change["kind"])
+        if not isinstance(change_type, JobType) or not isinstance(change_type.job, PostJob):
+            return
+        if change_type.job.discarded is not None:
+            await change_type.job.discarded(db, json.loads(change["payload"]), now)
+
     def _left_by_hand(self, change: aiosqlite.Row) -> str | None:
         """What is left to do by hand where the job of *change* is discarded, as its kind says
         (`job_kinds`); None where there is nothing, and for a change with a chain of steps."""
@@ -358,6 +369,7 @@ class Discards:
                     # count as the post waiting, and asking for it again would add nothing.
                     if dropped and change["work"] == WorkKind.POST.value:
                         await queue_store.set_state(db, change["id"], ChangeState.DISCARDED)
+                        await self._record_of_post(db, change, now)
                 else:
                     dropped = await queue_store.discard_change(db, change["id"])
                     if dropped and change["work"] == WorkKind.SAVE.value:
