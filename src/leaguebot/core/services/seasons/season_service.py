@@ -1558,18 +1558,45 @@ async def round_facts_on(db: aiosqlite.Connection, round_id: int) -> RoundFacts 
     so a round that save has just changed is read as changed. It writes nothing and commits
     nothing.
     """
-    cursor = await db.execute(
-        "SELECT r.id, r.round_number, r.status, r.format, r.track_name, r.scheduled_at, "
-        "r.not_held, d.id AS division_id, d.name AS division_name, d.tier AS division_tier, "
-        "d.status AS division_status, "
-        "s.id AS season_id, s.season_number, s.status AS season_status "
-        "FROM rounds r JOIN divisions d ON d.id = r.division_id "
-        "JOIN seasons s ON s.id = d.season_id WHERE r.id = ?",
-        (round_id,),
-    )
+    cursor = await db.execute(f"{_ROUND_FACTS} WHERE r.id = ?", (round_id,))
     row = await cursor.fetchone()
-    if row is None:
-        return None
+    return None if row is None else _row_to_round_facts(row)
+
+
+async def round_facts_among_on(
+    db: aiosqlite.Connection, round_ids: Iterable[int]
+) -> tuple[dict[int, RoundFacts], tuple[int, ...]]:
+    """`round_facts_on` of each of *round_ids* in one read, by round id, a round that is no longer
+    there left out; and, apart, the ids of those whose stored moment cannot be read, so that one
+    such round costs no other its reading. It writes nothing and commits nothing."""
+    ids = sorted(set(round_ids))
+    if not ids:
+        return {}, ()
+    marks = ", ".join("?" for _ in ids)
+    cursor = await db.execute(
+        f"{_ROUND_FACTS} WHERE r.id IN ({marks}) ORDER BY r.id", tuple(ids)  # noqa: S608
+    )
+    facts: dict[int, RoundFacts] = {}
+    unreadable: list[int] = []
+    for row in await cursor.fetchall():
+        try:
+            facts[int(row["id"])] = _row_to_round_facts(row)
+        except ValueError:
+            unreadable.append(int(row["id"]))
+    return facts, tuple(unreadable)
+
+
+_ROUND_FACTS = (
+    "SELECT r.id, r.round_number, r.status, r.format, r.track_name, r.scheduled_at, "
+    "r.not_held, d.id AS division_id, d.name AS division_name, d.tier AS division_tier, "
+    "d.status AS division_status, "
+    "s.id AS season_id, s.season_number, s.status AS season_status "
+    "FROM rounds r JOIN divisions d ON d.id = r.division_id "
+    "JOIN seasons s ON s.id = d.season_id"
+)
+
+
+def _row_to_round_facts(row: aiosqlite.Row) -> RoundFacts:
     return RoundFacts(
         round_id=int(row["id"]), round_number=int(row["round_number"]),
         status=RoundStatus(row["status"]), format=RoundFormat(row["format"]),

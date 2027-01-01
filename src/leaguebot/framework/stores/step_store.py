@@ -82,6 +82,18 @@ async def forget_discarded(db: aiosqlite.Connection, subjects: Collection[str]) 
         [(subject, StepState.DISCARDED.value) for subject in subjects])
 
 
+async def forget_discarded_of(db: aiosqlite.Connection, kind: str) -> None:
+    """Forget the marks of the discarded moments of *kind*, which then fall due again."""
+    await db.execute(
+        "DELETE FROM timed_steps WHERE kind = ? AND state = ?", (kind, StepState.DISCARDED.value))
+
+
+async def forget_subjects(db: aiosqlite.Connection, subjects: Collection[str]) -> None:
+    """Forget every mark of *subjects*."""
+    await db.executemany(
+        "DELETE FROM timed_steps WHERE subject = ?", [(subject,) for subject in subjects])
+
+
 async def clear(db: aiosqlite.Connection) -> None:
     """Delete every moment reached."""
     await db.execute("DELETE FROM timed_steps")

@@ -1519,13 +1519,20 @@ class ChangeQueue:
     async def compare_all(self) -> None:
         """Ask for the comparison of every post with what should be up, as a save of the bot's
         own, which the start-up sweep asks after its last step. Where one still waits to be done,
-        none is added."""
+        none is added.
+
+        In the same save, the discarded moments of each kind of step that a start brings back
+        (`again_at_start`) are forgotten, so that they fall due again."""
         async with (
             self._locks.taking_saves, self._locks.writing, get_connection(self._db_path) as db,
         ):
             await db.execute("BEGIN IMMEDIATE")
+            for step in self.post_register.steps.values():
+                if step.again_at_start:
+                    await step_store.forget_discarded_of(db, step.kind)
             if await queue_store.unfinished_save(db, COMPARE):
-                await db.rollback()
+                await db.commit()
+                self._signal.set()
                 return
             await self._write_change(
                 db, self._type(COMPARE), {}, origin=ChangeOrigin.BOT, actor_id=None,

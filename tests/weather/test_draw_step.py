@@ -144,7 +144,6 @@ async def test_a_discarded_draw_is_made_when_the_league_next_needs_it(
     assert showing(env.pro) == given[-1:]
 
 
-@_NOT_A_STEP
 @pytest.mark.parametrize("blocking, value, line", [
     pytest.param("UPDATE rounds SET track_name = 'Nowhere Circuit' WHERE id = ?", ROUND,
                  "Phase 1 BLOCKED for round 3 in **Pro** (Nowhere Circuit)", id="unknown circuit"),
@@ -170,7 +169,6 @@ async def test_a_phase_that_cannot_be_drawn_says_so_and_holds_nothing_up(
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_A_STEP
 @pytest.mark.parametrize("why", [
     "the race has started", "the round is cancelled", "its division is cancelled",
     "weather is off", "it is a mystery round", "it was stuck until the race had started",
@@ -210,7 +208,6 @@ async def test_a_phase_no_longer_due_is_not_drawn(tmp_path, monkeypatch, why):
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_A_STEP
 async def test_a_phase_of_a_round_moved_is_drawn_at_its_new_moment(tmp_path):
     """Round 3 is moved three days later before anything is due: Phase 1 is drawn five days before the
     new date, and not at the moment it had. With Phase 2 drawn too, a day before the race, the round

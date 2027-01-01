@@ -84,6 +84,13 @@ def _matched(
     return tuple(unmarked), tuple(stale), tuple(moved)
 
 
+async def fall_due_again(db: aiosqlite.Connection, subjects: Collection[str]) -> None:
+    """Forget, in the save of *db*, every mark of *subjects*, done or discarded alike: each moment
+    of theirs that has passed is then marked and carried out again. For a save that withdraws what
+    a step did."""
+    await step_store.forget_subjects(db, subjects)
+
+
 class WakeUp:
     """Marks what every kind in the register has reached; see the module."""
 
