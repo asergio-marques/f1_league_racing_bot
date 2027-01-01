@@ -1,8 +1,8 @@
 """The change queue when Discord fails a job: the queue stops, and the job is tried again (#439).
 
-The owner's rule (2026-10-02): the queue is a list of jobs carried out in order, and any job that
-fails stops it until the job is cleared, by the bot's own tries 1, 5, 10, 15, 30 and 60 minutes
-after its first failure, by Retry, or by an admin's Discard. `docs/design/architecture.md`, "How a
+The owner's rule (2027-01-01): any job that fails stops the jobs behind it until it is cleared, by
+the bot's own tries a minute after its first failure and then every five, by Retry, or by an
+admin's Discard. `docs/design/architecture.md`, "How a
 change is carried out", designs it. A message already gone still completes a removal or an edit.
 Retry and Discard themselves are in `test_change_queue_controls.py`; the dummy change types and the
 league are `test_change_queue.py`'s.
@@ -36,7 +36,7 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import channel as fake_channel
 
-HOUR_LINE = "still fails after an hour. The bot has stopped trying on its own"
+_OLD_SCHEDULE = "#1206: a stopped job is still tried at six marks within the hour and no more"
 
 
 def _flaky(name: str, holder: dict, *, kind=None, ran: list | None = None, **step) -> Any:
@@ -76,9 +76,11 @@ async def _try_when_due(env) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 async def test_a_discord_failure_stops_the_queue_and_holds_a_later_change_through_every_try(env):
-    """A job Discord fails stops the queue: it is tried again 1, 5, 10, 15, 30 and 60 minutes
-    after its first failure, and a change asked after it waits the whole time."""
+    """A job Discord fails stops the queue: it is tried again a minute after its first failure and
+    then every five minutes, past the hour and for as long as it fails, each counted from the try
+    before, one made two minutes late included. A change asked after it waits the whole time."""
     holder = {"fail": _missing_access()}
     ran: list[str] = []
     _queue(env, _type(steps=[_flaky("post", holder)]), _type("later", steps=[_act("b", ran)]))
@@ -92,51 +94,20 @@ async def test_a_discord_failure_stops_the_queue_and_holds_a_later_change_throug
     assert step["failing_since"] == NOW.isoformat()
     assert "Missing Access" in step["last_failure"]
     marks = [datetime.fromisoformat(step["next_try_at"]) - NOW]
-    for _ in range(5):
+    for _ in range(13):
         await _try_when_due(env)
         step = await _stopped(env)
         marks.append(datetime.fromisoformat(step["next_try_at"]) - NOW)
 
-    assert [mark.total_seconds() / 60 for mark in marks] == [1, 5, 10, 15, 30, 60]
-    assert step["tries"] == 6
+    assert [mark.total_seconds() / 60 for mark in marks] == [1, *range(6, 67, 5)]
+    env.clock.now = NOW + timedelta(minutes=68)
+    await run_queue(env.bot)
+    step = await _stopped(env)
+    assert datetime.fromisoformat(step["next_try_at"]) == NOW + timedelta(minutes=73)
+    assert step["tries"] == 15
     assert step["failing_since"] == NOW.isoformat()
     assert ran == []
     assert await _states(env) == ["RUNNING", "QUEUED"]
-
-
-async def test_a_job_still_failing_at_the_sixty_minute_try_is_reported_once_and_tried_no_more(env):
-    """The 60-minute try that fails writes one ❌ line naming the job, and the bot tries it no
-    more on its own: from then on only Retry, or Discard, moves the queue."""
-    holder = {"fail": _missing_access()}
-    ran: list[str] = []
-
-    async def _describe(_ctx):
-        return "posting the dummy"
-
-    _queue(env, _type(steps=[_flaky("post", holder, ran=ran, describe=_describe)]))
-
-    await _ask(env)
-    await run_queue(env.bot)
-    for _ in range(5):
-        assert [line for line in await _lines(env) if HOUR_LINE in line] == []
-        await _try_when_due(env)
-    step = await _stopped(env)
-    assert datetime.fromisoformat(step["next_try_at"]) == NOW + timedelta(hours=1)
-    await _try_when_due(env)
-
-    step = await _stopped(env)
-    [line] = [line for line in await _lines(env) if HOUR_LINE in line]
-    assert line.startswith(f"❌ Job #{step['id']} (posting the dummy) still fails after an hour.")
-    assert "press Retry on its notice, or Discard" in line
-    assert step["next_try_at"] is None
-    assert len(ran) == 7
-
-    env.clock.advance(days=1)
-    await run_queue(env.bot)
-
-    assert len(ran) == 7
-    assert len([line for line in await _lines(env) if HOUR_LINE in line]) == 1
-    assert await _states(env) == ["RUNNING"]
 
 
 async def test_a_stopped_job_no_longer_due_at_its_next_try_is_dropped_and_the_rest_go_ahead(env):

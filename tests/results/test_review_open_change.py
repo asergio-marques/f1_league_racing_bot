@@ -1523,7 +1523,8 @@ async def test_recovery_leaves_alone_a_round_whose_review_is_in_hand(tmp_path):
 
 async def test_recovery_leaves_alone_a_round_whose_approval_is_stopped(tmp_path):
     """The session is scored by a points configuration, so the approval's recalculation is
-    reached and its failure stops the approval at `apply` (a session with none is skipped)."""
+    reached and its failure stops the approval at `apply` (a session with none is skipped). The
+    points still fail as the bot restarts, whatever try it then makes."""
     league = await _league(tmp_path, name="recover_stopped", in_review=True,
                            results_posted=True, prompt=PROMPT,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
@@ -1533,9 +1534,9 @@ async def test_recovery_leaves_alone_a_round_whose_approval_is_stopped(tmp_path)
     with points_fail():
         await _ask_report_approval(league)
         await run_queue(league.bot)
-    assert await stopped_at(league) == "apply"
+        assert await stopped_at(league) == "apply"
 
-    await _recover(league)
+        await _recover(league)
 
     assert await changes_of(league.db_path, KIND) == []
     assert await stopped_at(league) == "apply"
@@ -1822,8 +1823,8 @@ async def test_recovery_leaves_alone_a_round_whose_appeals_approval_is_in_hand(t
 
 async def test_recovery_leaves_alone_a_round_whose_appeals_approval_is_stopped(tmp_path):
     """Round 3's appeals approval stopped at its save, the points failing to recalculate (the
-    session scored by a points configuration, so the recalculation is reached). Restart recovery
-    asks no reopening of the appeals review: the approval stays stopped at `apply` and no new
+    session scored by a points configuration, so the recalculation is reached), and failing still as
+    the bot restarts. Restart recovery asks no reopening of the appeals review: the approval stays stopped at `apply` and no new
     appeals prompt is posted."""
     league = await _league(tmp_path, name="recover_appeals_stopped", in_review=True,
                            results_posted=True, appeals_prompt=OLD_APPEALS_PROMPT,
@@ -1835,9 +1836,9 @@ async def test_recovery_leaves_alone_a_round_whose_appeals_approval_is_stopped(t
     with points_fail():
         await _ask_appeals_approval(league)
         await run_queue(league.bot)
-    assert await stopped_at(league) == "apply"
+        assert await stopped_at(league) == "apply"
 
-    await _recover(league)
+        await _recover(league)
 
     assert await changes_of(league.db_path, APPEALS_OPEN) == []
     assert await stopped_at(league) == "apply"

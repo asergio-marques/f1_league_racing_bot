@@ -63,14 +63,10 @@ NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 STOPPED_AT = "❌ The queue is stopped at job #{id}: {job} for {request} ({asker}) failed ({fault})."
 #: The lines of a stopped job, its number and what it was filled in.
 WENT_THROUGH = "✅ Job #{id} ({job}) went through. The queue runs on."
-RESTART_LINE = (
-    "❌ The queue is still stopped at job #{id} ({job}). After the restart the bot no longer "
-    "tries it on its own: press Retry or Discard on its notice."
-)
-HOUR_LINE = (
-    "❌ Job #{id} ({job}) still fails after an hour. The bot has stopped trying on its own: "
-    "press Retry on its notice, or Discard."
-)
+
+#: Why the tests of the tries fail before the change.
+_OLD_SCHEDULE = "#1206: a stopped job is still tried at six marks within the hour, whatever failed"
+_NO_TRY_AT_A_RESTART = "#1206: a restart still leaves a stopped job untried"
 
 
 def _acknowledges(text: str) -> bool:
@@ -450,7 +446,7 @@ async def test_a_bot_change_its_check_refuses_stops_the_queue_and_is_checked_at_
     assert ran == []
 
     holder["refused"] = False
-    env.clock.advance(minutes=4)
+    env.clock.advance(minutes=5)
     await run_queue(env.bot)
 
     assert ran == ["a", "later"]
@@ -2183,63 +2179,40 @@ async def test_a_change_asked_while_the_queue_is_stopped_joins_the_back_and_says
     assert await _states(env) == ["DONE", "DONE"]
 
 
-async def test_a_stop_is_retried_after_1_5_10_15_30_and_60_minutes_counted_from_the_first_failure(env):
-    """The bot's own tries fall 1, 5, 10, 15, 30 and 60 minutes after the job first failed, however
-    late a try before them ran: a try made at 3 minutes leaves the next at 5."""
-    ran: list[str] = []
-    holder = {"fail": RuntimeError("boom")}
-    _queue(env, _type(steps=[_fails_while(holder, ran=ran)]))
-
-    await _ask(env)
-    await run_queue(env.bot)
-    job = await stopped_job(env.db_path)
-    assert job["failing_since"] == NOW.isoformat()
-    marks = [datetime.fromisoformat(job["next_try_at"]) - NOW]
-
-    await _try_at(env, 3)
-    for at in (5, 10, 15, 30):
-        job = await stopped_job(env.db_path)
-        marks.append(datetime.fromisoformat(job["next_try_at"]) - NOW)
-        await _try_at(env, at - 0.5)
-        assert (await stopped_job(env.db_path))["tries"] == job["tries"]
-        await _try_at(env, at)
-    job = await stopped_job(env.db_path)
-    marks.append(datetime.fromisoformat(job["next_try_at"]) - NOW)
-
-    assert [mark.total_seconds() / 60 for mark in marks] == [1, 5, 10, 15, 30, 60]
-    assert len(ran) == 6
-    assert job["tries"] == 6
-    assert job["failing_since"] == NOW.isoformat()
-
-
-async def test_after_the_sixty_minute_try_fails_the_log_says_only_retry_continues_and_no_try_is_made(env):
-    """The 60-minute try that fails writes one ❌ line naming the job, by the change's own words
-    where the job has none; no try follows, and the worker is set to wake for none."""
+@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
+async def test_a_job_stuck_on_a_fault_of_the_bot_is_tried_once_more_and_then_waits(env):
+    """A job fails on a bug in the bot. It is tried again a minute later, and fails again: no try
+    follows, a day on included, nothing says so in a line of its own, and the worker is set to wake
+    for none."""
     ran: list[str] = []
     _queue(env, _type(steps=[_fails_while({"fail": RuntimeError("boom")}, ran=ran)]))
 
     await _ask(env)
     await run_queue(env.bot)
-    for at in (1, 5, 10, 15, 30, 60):
-        await _try_at(env, at)
+    job = await stopped_job(env.db_path)
+    assert datetime.fromisoformat(job["next_try_at"]) == NOW + timedelta(minutes=1)
+    lines = await _lines(env)
+    await _try_at(env, 1)
 
     job = await stopped_job(env.db_path)
-    hour = HOUR_LINE.format(id=job["id"], job=WHAT)
-    assert [line.split("\n")[0] for line in await _lines(env)
-            if "still fails after an hour" in line] == [hour]
-    assert job["next_try_at"] is None
-    assert len(ran) == 7
+    assert (job["tries"], job["next_try_at"]) == (2, None)
+    assert job["failing_since"] == NOW.isoformat()
 
     await _try_at(env, 60 * 24)
 
-    assert len(ran) == 7
+    assert ran == ["post", "post"]
+    assert await _lines(env) == lines
     assert await env.bot.change_queue._seconds_to_next_try() is None
 
 
+@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 async def test_a_failed_automatic_try_writes_no_line_of_its_own(env):
-    """Only the stop is told: the tries at 1, 5, 10, 15 and 30 minutes that fail add nothing to the
-    log channel and leave the member's reply as the stop left it."""
-    _queue(env, _type(steps=[_fails_while({"fail": RuntimeError("boom")})]))
+    """Only the stop is told: a job Discord refuses is tried a minute after it first failed and then
+    every five, past the hour, and each try that fails adds nothing to the log channel and leaves
+    the member's reply as the stop left it."""
+    _queue(env, _type(steps=[
+        _fails_while({"fail": _api().StepFailedOnDiscord("Missing Access")}),
+    ]))
     interaction = member_interaction(env.bot)
 
     await _ask(env, interaction=interaction)
@@ -2248,10 +2221,10 @@ async def test_a_failed_automatic_try_writes_no_line_of_its_own(env):
     edits = interaction.edit_original_response.await_count
     assert any("The queue is stopped at job #" in line for line in lines)
 
-    for at in (1, 5, 10, 15, 30):
+    for at in range(1, 67, 5):
         await _try_at(env, at)
 
-    assert (await stopped_job(env.db_path))["tries"] == 6
+    assert (await stopped_job(env.db_path))["tries"] == 15
     assert await _lines(env) == lines
     assert interaction.edit_original_response.await_count == edits
 
@@ -2282,11 +2255,12 @@ async def test_a_stopped_job_that_goes_through_says_so_and_the_queue_runs_on(env
     assert await _states(env) == ["DONE", "DONE"]
 
 
-async def test_a_queue_stopped_at_a_restart_stays_stopped_until_retry_or_discard(env):
-    """A restart within the hour makes no try of the stopped job, even when its try falls due: one
-    ❌ line says the bot no longer tries it on its own, and a Retry sets the queue going."""
-    from tests.support.change_queue import retry_job
-
+@pytest.mark.xfail(strict=True, reason=_NO_TRY_AT_A_RESTART)
+async def test_a_restart_tries_a_stopped_job_at_once_and_repeats_nothing(env):
+    """A job stuck on a bug in the bot has been tried once more and waits, a change behind it. The
+    bot restarts: the job is tried at once, before any press. It fails again: no line is written,
+    the notice stands as it was, and the job waits again. The fault is corrected and the bot
+    restarts once more: the job goes through by itself, and the change behind it runs."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     _queue(env, _type(steps=[_fails_while(holder, ran=ran)]),
@@ -2295,27 +2269,25 @@ async def test_a_queue_stopped_at_a_restart_stays_stopped_until_retry_or_discard
     await _ask(env)
     await _ask(env, "later")
     await run_queue(env.bot)
-    job = await stopped_job(env.db_path)
-    env.clock.advance(minutes=2)
+    await _try_at(env, 1)
+    await _try_at(env, 30)
+    lines = await _lines(env)
 
     await restart_queue(env.bot)
     try:
         await run_queue(env.bot)
-        assert (await stopped_job(env.db_path))["next_try_at"] is None
-        env.clock.advance(hours=2)
-        await run_queue(env.bot)
 
-        assert ran == ["post"]
-        restart = RESTART_LINE.format(id=job["id"], job=WHAT)
-        assert [line.split("\n")[0] for line in await _lines(env)
-                if "After the restart" in line] == [restart]
+        assert ran == ["post"] * 3
+        assert (await stopped_job(env.db_path))["next_try_at"] is None
+        assert await _lines(env) == lines
 
         holder["fail"] = None
-        await retry_job(env.bot)
+        await restart_queue(env.bot)
+        await run_queue(env.bot)
     finally:
         await maybe_await(env.bot.change_queue.stop())
 
-    assert ran == ["post", "post", "later"]
+    assert ran == ["post"] * 4 + ["later"]
     assert await _states(env) == ["DONE", "DONE"]
 
 

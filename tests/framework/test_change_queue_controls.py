@@ -155,27 +155,27 @@ async def test_retry_by_a_league_manager_or_admin_tries_the_job_at_once(env, pre
     assert _buttons(notice) == set()
 
 
-async def test_retry_after_the_hour_is_the_only_way_on_and_a_failed_retry_leaves_it_stopped(env):
-    """Once the 60-minute try has failed, no try comes but a Retry. A Retry that fails leaves the
-    queue stopped with no try scheduled; one that goes through sets the queue going."""
+@pytest.mark.xfail(strict=True, reason="#1206: a bug is still tried six times within the hour")
+async def test_once_the_bot_stops_trying_a_failed_retry_schedules_no_try_and_one_that_works_goes_on(env):
+    """A job stuck on a bug in the bot has been tried once more, and no try is left but a Retry's.
+    A Retry that fails leaves the queue stopped with no try scheduled; one that goes through sets
+    the queue going."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     await _stop(env, holder, ran, later=False)
-    for at in (1, 5, 10, 15, 30, 60):
-        await _try_at(env, at)
+    await _try_at(env, 1)
     assert (await stopped_job(env.db_path))["next_try_at"] is None
 
     await retry_job(env.bot)
 
     job = await stopped_job(env.db_path)
-    assert job["tries"] == 8
-    assert job["next_try_at"] is None
-    assert ran == ["post"] * 8
+    assert (job["tries"], job["next_try_at"]) == (3, None)
+    assert ran == ["post"] * 3
 
     holder["fail"] = None
     await retry_job(env.bot)
 
-    assert ran == ["post"] * 9 + ["after"]
+    assert ran == ["post"] * 4 + ["after"]
     assert await _states(env) == ["DONE"]
 
 
@@ -394,16 +394,20 @@ async def test_a_press_on_a_notice_whose_job_is_gone_is_refused_and_logged(env):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: a restart still leaves a stopped job untried")
 async def test_the_stop_notice_s_buttons_work_after_a_restart(env):
-    """At start-up the queue registers the notice's view, persistent, with its fixed ids: Retry
-    pressed on a notice posted before the restart tries the job."""
+    """At start-up the queue registers the notice's view, persistent, with its fixed ids. The bot's
+    own try at the restart fails; Retry pressed on the notice, posted before the restart, then
+    tries the job."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     job = await _stop(env, holder, ran)
-    holder["fail"] = None
 
     await restart_queue(env.bot)
     try:
+        await run_queue(env.bot)
+        assert ran == ["post", "post"]
+        holder["fail"] = None
         [view] = [call.args[0] for call in env.bot.add_view.call_args_list
                   if {getattr(c, "custom_id", None) for c in call.args[0].children}
                   == {"queue:retry", "queue:discard"}]
@@ -416,7 +420,7 @@ async def test_the_stop_notice_s_buttons_work_after_a_restart(env):
     finally:
         await maybe_await(env.bot.change_queue.stop())
 
-    assert ran == ["post", "post", "after", "later"]
+    assert ran == ["post", "post", "post", "after", "later"]
     assert await _states(env) == ["DONE", "DONE"]
 
 
@@ -517,8 +521,8 @@ async def test_a_discard_whose_answer_to_the_presser_fails_is_still_carried_out(
 
 async def test_a_stop_notice_the_log_channel_refuses_is_posted_again_with_its_buttons(env):
     """A notice the log channel refuses is kept, never put on the log lines' retry queue, and the
-    member is warned; it is posted again, with its buttons, at a later try. So also after the hour,
-    where the post raised after the stop was saved, and at start-up."""
+    member is warned; it is posted again, with its buttons, five minutes after the last time it was
+    refused. So also hours on, where the post raised after the stop was saved, and at start-up."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     forbidden = http_error(discord.Forbidden, status=403, text="Missing Access")
@@ -540,7 +544,7 @@ async def test_a_stop_notice_the_log_channel_refuses_is_posted_again_with_its_bu
                    for line in await queued_log_lines(env.db_path))
     await _try_at(env, 1)
     env.bot.log_channel.fails = None
-    await _try_at(env, 5)
+    await _try_at(env, 6)
 
     job = await stopped_job(env.db_path)
     stop = STOPPED_AT.format(id=job["id"], job="posting the dummy", request=WHAT,
@@ -596,9 +600,9 @@ async def test_a_stop_notice_whose_message_cannot_be_recorded_is_not_posted_agai
     message it is: the fault is logged on the host and the stop stands. At the one-minute try the
     job still fails and the fault still refuses the record: no second notice is posted, the league
     admins are mentioned by the one notice alone, and the record is still unsaved. The fault is
-    lifted, and at the five-minute try the job still fails and the record is saved: still the one
-    notice and the one mention, and the job is recorded as stopped at that notice."""
-    holder = {"fail": RuntimeError("boom")}
+    lifted, and at the try five minutes on the job still fails and the record is saved: still the
+    one notice and the one mention, and the job is recorded as stopped at that notice."""
+    holder = {"fail": _api().StepFailedOnDiscord("Missing Access")}
     _queue(env, _type(steps=[_fails_while(holder, describe=_described("posting the dummy"))]))
     await refuse_notice_records(env.db_path, True)
 
@@ -625,7 +629,7 @@ async def test_a_stop_notice_whose_message_cannot_be_recorded_is_not_posted_agai
     assert job["notice_message_id"] is None
     await refuse_notice_records(env.db_path, False)
 
-    job = await _one_notice_after_try(5, 3)
+    job = await _one_notice_after_try(6, 3)
     assert job["notice_message_id"] == notice.id
     assert _buttons(notice) == {"queue:retry", "queue:discard"}
 
@@ -888,10 +892,11 @@ async def test_discard_saves_the_partial_result_a_try_kept_while_the_press_waite
     assert await _states(env) == ["DONE"]
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: the second try still falls five minutes after the first failure")
 async def test_a_retry_of_a_job_being_tried_is_refused_and_the_try_s_outcome_stands(env):
     """A Retry pressed while the worker tries the stopped job, or the check of a change stopped at
     its check, is refused privately as being tried now, with a ⛔ line naming the manager, and the
-    try's outcome stands: the job's failing try moves it to its next mark with no line saying a
+    try's outcome stands: the job's failing try sets its next five minutes on with no line saying a
     Retry failed, and a job failing after its change's check has passed is a first failure, its
     next try one minute on."""
     import asyncio
@@ -910,7 +915,7 @@ async def test_a_retry_of_a_job_being_tried_is_refused_and_the_try_s_outcome_sta
             hold["held"] = False
             entered.set()
             await release.wait()
-        raise RuntimeError("boom")
+        raise api.StepFailedOnDiscord("Missing Access")
 
     async def _check(_ctx):
         if mode["verdict"] == "held":
@@ -943,7 +948,7 @@ async def test_a_retry_of_a_job_being_tried_is_refused_and_the_try_s_outcome_sta
     assert any(text.startswith("⛔") and "being tried now" in text for text in _private(pressed))
     job = await stopped_job(env.db_path)
     assert job["tries"] == 2
-    assert datetime.fromisoformat(job["next_try_at"]) == NOW + timedelta(minutes=5)
+    assert datetime.fromisoformat(job["next_try_at"]) == NOW + timedelta(minutes=6)
 
     # The check of a change stopped at its check is being tried.
     mode["verdict"] = "refuse"

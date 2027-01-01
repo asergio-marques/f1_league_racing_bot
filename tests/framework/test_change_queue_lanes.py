@@ -476,11 +476,12 @@ async def test_the_serial_runner_takes_the_lowest_runnable_change_first(env):
     assert await _states(env) == ["RUNNING", "DONE", "DONE", "DONE", "DONE"]
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: the tries are still counted from the first failure")
 async def test_a_lane_s_retry_falls_due_on_its_own_schedule(env):
     """A turn in channel 7 stops at noon, and a league change stops thirty seconds later. Each job
     is tried again on its own schedule, counted from its own first failure: at 12:01 only the
-    turn's, at 12:01:30 only the league's; the turn's next try then falls at 12:05 and the
-    league's at 12:05:30."""
+    turn's, at 12:01:30 only the league's; the turn's next try then falls at 12:06 and the
+    league's at 12:06:30."""
     _queue(env, _type("turn", steps=[_flaky("post7", {"fail": True})], lane=_in_channel),
            _type("dummy", steps=[_flaky("postL", {"fail": True})]))
 
@@ -499,8 +500,8 @@ async def test_a_lane_s_retry_falls_due_on_its_own_schedule(env):
     await run_queue(env.bot)
     turn, league = await _job(env, "post7"), await _job(env, "postL")
     assert [turn["tries"], league["tries"]] == [2, 2]
-    assert datetime.fromisoformat(turn["next_try_at"]) == NOW + timedelta(minutes=5)
-    assert datetime.fromisoformat(league["next_try_at"]) == NOW + timedelta(minutes=5, seconds=30)
+    assert datetime.fromisoformat(turn["next_try_at"]) == NOW + timedelta(minutes=6)
+    assert datetime.fromisoformat(league["next_try_at"]) == NOW + timedelta(minutes=6, seconds=30)
 
 
 # ---------------------------------------------------------------------------
@@ -623,7 +624,7 @@ async def test_retry_and_discard_are_refused_only_while_their_own_lane_tries_the
     assert _refused_as_tried(retried) and _refused_as_tried(discarded)
 
     league_gate.hold = True
-    env.clock.advance(minutes=4)
+    env.clock.advance(minutes=5)
     trying = asyncio.create_task(run_queue(env.bot))
     try:
         await asyncio.wait_for(league_gate.entered.wait(), 5)
@@ -1539,14 +1540,15 @@ async def test_a_conversation_stop_notice_mentions_the_role_only_where_no_other_
     assert [_pings_the_admins(call) for call in _notices(env)] == [True, True, False, True]
 
 
-async def test_the_first_notice_to_land_pings_the_admins_once_and_restart_and_hour_lines_mention_nobody(env):
+@pytest.mark.xfail(strict=True, reason="#1206: an hour on and a restart still write a line each")
+async def test_the_first_notice_to_land_pings_the_admins_once_and_nothing_more_is_sent(env):
     """The league admins are pinged when a stop's notice first lands (decision 28, "League always";
     A28): where the first post of the notice is refused, the re-post is that first landing and pings
     them. A league change stops while the log channel refuses every post, so its stop notice does
     not land. The log channel takes posts again, and a minute on the bot posts the notice again:
-    that re-posted notice mentions the league admins' role. The job still fails an hour on, and the
-    hour line mentions nobody; the bot restarts, and the line saying the queue is still stopped
-    mentions nobody. Of the messages that landed, exactly one pings the admins: the notice."""
+    that re-posted notice mentions the league admins' role. The job still fails an hour on, and
+    again as the bot restarts: the log channel is sent nothing more, so the notice is the one
+    message that landed, and it pings the admins once."""
     _queue(env, _type("dummy", steps=[_failing("league_post")]))
     env.bot.log_channel.fails = http_error(discord.Forbidden, status=403, text="Missing Access")
     await _ask(env, "dummy")
@@ -1562,26 +1564,23 @@ async def test_the_first_notice_to_land_pings_the_admins_once_and_restart_and_ho
     env.clock.now = NOW + timedelta(minutes=60)
     await run_queue(env.bot)
     await restart_queue(env.bot)
+    await run_queue(env.bot)
     await maybe_await(env.bot.change_queue.stop())
 
-    sent = [str(call.args[0] if call.args else call.kwargs.get("content", ""))
-            for call in _sends(env)]
-    assert len([m for m in env.bot.log_channel.posted if m.view is not None]) == 1
-    assert any("after an hour" in line for line in sent)
-    assert any("after the restart" in line.lower() for line in sent)
-    pings = [call for call in _sends(env)[refused:] if _pings_the_admins(call)]
-    assert len(pings) == 1
-    assert pings[0].kwargs.get("view") is not None
+    [landed] = _sends(env)[refused:]
+    assert landed.kwargs.get("view") is not None
+    assert _pings_the_admins(landed)
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: a restart still leaves a stopped job untried")
 async def test_a_conversation_s_lines_say_the_turns_in_its_channel_and_the_league_s_say_the_queue(env):
     """A turn in channel 7 and a league change, each of two jobs, both stop at their first job.
     A member then asks a second turn in channel 7, and a second league change: the first is told
     the turns in channel 7 are stopped at that turn's job, the second that the queue is stopped at
     the league's. Retry fails on each; Retry then carries each first job through, and each second
-    job stops; the bot restarts; and Retry finds each second job no longer due. Every line the log
-    channel is given of the turn's jobs (its stops, the failed Retry, the job gone through, the
-    line after the restart, the job cleared) says "the turns in" channel 7 and never "the queue";
+    job stops; the bot restarts, and its own try finds each second job no longer due. Every line the
+    log channel is given of the turn's jobs (its stops, the failed Retry, the job gone through, the
+    job cleared) says "the turns in" channel 7 and never "the queue";
     every one of the league's says "the queue", as today."""
     turn = {"first": True, "second": True, "due": True}
     league = {"first": True, "second": True, "due": True}
@@ -1612,12 +1611,12 @@ async def test_a_conversation_s_lines_say_the_turns_in_its_channel_and_the_leagu
     await restart_queue(env.bot)
     try:
         turn["due"] = league["due"] = False
-        for job in (t2, l2):
-            await _press_on(env, job, "retry")
         await run_queue(env.bot)
     finally:
         await maybe_await(env.bot.change_queue.stop())
 
+    for name in ("t2", "l2"):
+        assert (await _job(env, name))["result"] == {"dropped": True}
     told = acknowledgement(answer)
     assert "the turns in <#7>" in told.lower() and f"job #{t1['id']}" in told
     assert "the queue" not in told.lower()
@@ -1630,7 +1629,7 @@ async def test_a_conversation_s_lines_say_the_turns_in_its_channel_and_the_leagu
                 if any(re.search(rf"job #{job['id']}\b", line, re.IGNORECASE) for job in jobs)]
 
     conversation, league_lines = _of(t1, t2), _of(l1, l2)
-    assert len(conversation) >= 6 and len(league_lines) >= 6
+    assert len(conversation) == 5 and len(league_lines) == 5
     assert all("the turns in <#7>" in line.lower() and "the queue" not in line.lower()
                for line in conversation)
     assert all("the queue" in line.lower() and "the turns in" not in line.lower()
