@@ -34,7 +34,9 @@ The parts are read here as follows, all under `leaguebot.framework`:
   `moments(read)`, `caption(facts)`, what stands beside the picture, `text(facts)`, one string or
   the pieces of one, and `picture(facts)`, awaited, a `discord.File` or None with the lines saying
   why it was not drawn. *facts* are the three dicts of a `Wanted` in one, so a post is drawn again
-  from its record alone. `TimedStep`, likewise: `kind`, `read`, `subjects`, `called`, `moments`, and
+  from its record alone. `TimedStep`, likewise: `kind`, `read`, `subjects`, `called`, `moments`,
+  `again_at_start` (the one with a default, False), whether the next start of the bot brings back a
+  step that was discarded, as it does a draw of weather's and not a bell, and
   `save(db, moment, now)`, awaited, which gives a `StepResult`.
 - `services/posting/post_register.py`: `PostRegister.add(kind)`, which raises naming the kind and
   what is wrong with it. The queue's own is `ChangeQueue.post_register`.
