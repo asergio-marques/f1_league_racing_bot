@@ -7,8 +7,8 @@ moved: results' in slice 6, core's in slice 7. Until then these cases fail, and 
 marks each as an expected failure, strictly.
 
 **The list only gets shorter.** A case that passes again fails the run until its line goes, and so
-does a line that names no test of its file. A slice that moves a command rewrites its cases and
-deletes their lines, and slice 8 deletes this file with the last of them.
+does a line that names no test of its file, or a file that is gone. A slice that moves a command
+rewrites its cases and deletes their lines, and slice 8 deletes this file with the last of them.
 
 The list bites only once weather's old changes are gone (`waiting`): before that the cases pass and
 are left unmarked.

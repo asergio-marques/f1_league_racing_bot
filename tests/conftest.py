@@ -333,7 +333,7 @@ class _StaleLine(pytest.Item):
 def _mark_what_waits_for_a_later_slice(config, items):
     """Mark each case that waits for a later slice of #1206 as an expected failure, strictly, once
     it waits (`tests/support/waiting_for_slice.py`), and add a failing item for each line of that
-    list naming no test of a file collected whole."""
+    list naming no test of a file collected whole, or a file that is not there."""
     from tests.support.waiting_for_slice import slices_by_case, waiting
 
     slices = slices_by_case()
@@ -342,14 +342,16 @@ def _mark_what_waits_for_a_later_slice(config, items):
             if item.nodeid in slices:
                 item.add_marker(pytest.mark.xfail(
                     strict=True, reason=f"waits for slice {slices[item.nodeid]} of the post keeper"))
-    if any("::" in arg for arg in config.args):
+    if not items or any("::" in arg for arg in config.args):
         return  # a file is collected in part, so a line may name a test left out of the run
     whole = {item.nodeid.partition("::")[0] for item in items}
     found = {item.nodeid for item in items}
-    session = items[0].session if items else None
+    gone = {file for file in (case.partition("::")[0] for case in slices)
+            if not (config.rootpath / file).is_file()}
+    session = items[0].session
     items.extend(
         _StaleLine.from_parent(session, name=case)
-        for case in slices if case not in found and case.partition("::")[0] in whole
+        for case in slices if case not in found and case.partition("::")[0] in whole | gone
     )
 
 
