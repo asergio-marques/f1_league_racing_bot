@@ -155,6 +155,18 @@ class StopNotice:
         return (isinstance(change_type, JobType) and isinstance(change_type.job, PostJob)
                 and not change["holds_up"] and not change_type.job.deletes)
 
+    def holds_up(self, change: aiosqlite.Row) -> bool | None:
+        """Whether the job of *change* holds back its queue, as the lines that follow its stop say
+        it: only a post that others wait behind does. None for a change with steps, whose stop is
+        its lane's."""
+        if change["work"] == WorkKind.STEPS.value:
+            return None
+        return change["work"] == WorkKind.POST.value and bool(change["holds_up"])
+
+    def still_stuck(self, change: aiosqlite.Row) -> str:
+        """The condition a press refused while the job of *change* is tried ends with."""
+        return "it still stops the queue" if self.holds_up(change) is None else "it is still stuck"
+
     def name_of(self, change: aiosqlite.Row, job: aiosqlite.Row) -> str:
         """The name of the notice that speaks of *job* of *change* once it stops."""
         change_type = self._type_of(change["kind"])

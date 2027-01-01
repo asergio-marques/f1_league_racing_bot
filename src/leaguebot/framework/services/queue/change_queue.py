@@ -1660,7 +1660,10 @@ class ChangeQueue:
                         db, stop_notice_store.job_notice(pending["id"])
                     )
                     line_id = await self._router.queue_log_on(
-                        db, went_through_line(pending["id"], change["what"], change["lane"])
+                        db, went_through_line(
+                            pending["id"], change["what"], change["lane"],
+                            holds_up=self._notices.holds_up(change),
+                        )
                     )
                     if line_id is not None:
                         ids.append(line_id)
@@ -1795,7 +1798,8 @@ class ChangeQueue:
             or not self._notices.told(change, pending)
         ):
             return None
-        return cleared_line(pending["id"], change["what"], why, change["lane"])
+        return cleared_line(pending["id"], change["what"], why, change["lane"],
+                            holds_up=self._notices.holds_up(change))
 
     def _forget_retry(self, job_id: int) -> None:
         """Forget a Retry under way on the job *job_id*, which has been discarded."""
@@ -2469,6 +2473,7 @@ class ChangeQueue:
             line = retry_failed_line(
                 presser, row["id"], named, failure, change["lane"],
                 follows_without=await self._notices.follows_without(change, row["id"]),
+                holds_up=self._notices.holds_up(change),
             )
         # What has been told stays marked through the try, and a failed Retry's line tells what
         # this try gave.
@@ -2562,7 +2567,7 @@ class ChangeQueue:
         if found is None:
             await refuse(
                 interaction,
-                "⛔ That job no longer stops the queue, so there is nothing to retry.",
+                "⛔ That job is no longer stuck, so there is nothing to retry.",
                 what=what,
             )
             return
@@ -2574,15 +2579,15 @@ class ChangeQueue:
         # Retry's.
         async with self._locks.asking:
             busy = next(
-                (job for change, _steps, job in await self._retried(notice_message_id)
+                ((change, job) for change, _steps, job in await self._retried(notice_message_id)
                  if self._locks.in_hand(worker_of(change), change["id"])),
                 None,
             )
             if busy is not None:
                 await refuse(
                     interaction,
-                    f"⛔ Job #{busy['id']} is being tried now. Press Retry again once the "
-                    f"try has ended, if it still stops the queue.",
+                    f"⛔ Job #{busy[1]['id']} is being tried now. Press Retry again once the "
+                    f"try has ended, if {self._notices.still_stuck(busy[0])}.",
                     what="Retry of a stopped job",
                 )
                 return
@@ -2590,7 +2595,7 @@ class ChangeQueue:
             if not tried:
                 await refuse(
                     interaction,
-                    "⛔ That job no longer stops the queue, so there is nothing to retry.",
+                    "⛔ That job is no longer stuck, so there is nothing to retry.",
                     what=what,
                 )
                 return
@@ -2683,11 +2688,12 @@ class ChangeQueue:
         linked_id: int | None = None
         lines = list(result.lines)
         if stopped_as is not None and await self._notices.closes(db, change, row):
+            holds_up = self._notices.holds_up(change)
             lines.append(
                 cleared_line(row["id"], stopped_as, "it is no longer due, so it was dropped",
-                             change["lane"])
+                             change["lane"], holds_up=holds_up)
                 if (result.result or {}).get("dropped")
-                else went_through_line(row["id"], stopped_as, change["lane"])
+                else went_through_line(row["id"], stopped_as, change["lane"], holds_up=holds_up)
             )
         for index, line in enumerate(lines):
             line_id = await self._router.queue_log_on(db, line)

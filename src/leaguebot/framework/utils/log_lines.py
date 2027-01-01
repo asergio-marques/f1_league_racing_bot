@@ -421,18 +421,33 @@ def held_behind_text(job_id: int, lane: str = LEAGUE_LANE, *, overtaking: bool =
     )
 
 
-def went_through_line(job_id: int, job: str, lane: str = LEAGUE_LANE) -> str:
-    """The log channel's line for a stopped job *job_id* going through, on a try or a Retry: the
-    lane runs on."""
-    return f"✅ Job #{job_id} ({job}) went through. {_Lane(lane).The} {_Lane(lane).runs} on."
+def went_through_line(
+    job_id: int, job: str, lane: str = LEAGUE_LANE, *, holds_up: bool | None = None
+) -> str:
+    """The log channel's line for a stuck job *job_id* going through, on a try or a Retry.
+
+    *holds_up* is whether a post, a save or work on Discord holds back its queue: where it does,
+    its queue runs on, and where it holds nothing, no queue is named. None is a change with steps,
+    whose stop is its *lane*'s, which runs on."""
+    line = f"✅ Job #{job_id} ({job}) went through."
+    if holds_up is None:
+        return f"{line} {_Lane(lane).The} {_Lane(lane).runs} on."
+    return f"{line} Its queue runs on." if holds_up else line
 
 
-def cleared_line(job_id: int, job: str, why: str, lane: str = LEAGUE_LANE) -> str:
-    """The log channel's line for a stopped job *job_id* clearing without going through, *why*
+def cleared_line(
+    job_id: int, job: str, why: str, lane: str = LEAGUE_LANE, *, holds_up: bool | None = None
+) -> str:
+    """The log channel's line for a stuck job *job_id* clearing without going through, *why*
     saying how: it was no longer due and was dropped, or its request was refused at its check.
-    The lane runs on."""
-    who = _Lane(lane)
-    return f"ℹ️ Job #{job_id} ({job}) no longer stops {who.the}: {why}. {who.The} {who.runs} on."
+    *holds_up* and *lane* name the queue as `went_through_line` does."""
+    if holds_up is None:
+        who = _Lane(lane)
+        return (f"ℹ️ Job #{job_id} ({job}) no longer stops {who.the}: {why}. {who.The} {who.runs} "
+                f"on.")
+    if holds_up:
+        return f"ℹ️ Job #{job_id} ({job}) no longer stops its queue: {why}. Its queue runs on."
+    return f"ℹ️ Job #{job_id} ({job}) is no longer stuck: {why}."
 
 
 def conversation_ended_line(job_id: int, job: str) -> str:
@@ -452,17 +467,19 @@ def retried_line(named: str, job_id: int, job: str, request: str) -> str:
 
 def retry_failed_line(
     named: str, job_id: int, job: str, fault: str, lane: str = LEAGUE_LANE,
-    *, follows_without: str | None = None,
+    *, follows_without: str | None = None, holds_up: bool | None = None,
 ) -> str:
     """The log channel's line for the try *named* asked of job *job_id* failing, *fault* being the
-    kind of fault and what follows it (`stop_fault`): the lane stays stopped, on the schedule it
-    was on. Where the job can't be discarded, *follows_without* is what would follow without it,
-    and the line says so, offering Retry alone [COR-QUE-087]."""
-    who = _Lane(lane)
-    line = (
-        f"❌ Retry of job #{job_id} ({job}) by {named} failed ({fault}). {who.The} {who.stays} "
-        f"stopped."
-    )
+    kind of fault and what follows it (`stop_fault`): the job stays stuck, on the schedule it was
+    on. *holds_up* and *lane* name the queue as `went_through_line` does. Where the job can't be
+    discarded, *follows_without* is what would follow without it, and the line says so, offering
+    Retry alone [COR-QUE-087]."""
+    if holds_up is None:
+        who = _Lane(lane)
+        stays = f"{who.The} {who.stays} stopped."
+    else:
+        stays = "Its queue stays stopped." if holds_up else "It stays stuck."
+    line = f"❌ Retry of job #{job_id} ({job}) by {named} failed ({fault}). {stays}"
     if follows_without is None:
         return line
     return (f"{line} {_cannot_be_discarded(follows_without)} Fix what stopped it and press "

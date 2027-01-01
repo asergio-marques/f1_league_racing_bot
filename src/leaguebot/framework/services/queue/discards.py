@@ -163,7 +163,7 @@ class Discards:
         if found is None:
             await refuse(
                 interaction,
-                "⛔ That job no longer stops the queue, so there is nothing to discard.",
+                "⛔ That job is no longer stuck, so there is nothing to discard.",
                 what=what,
             )
             return
@@ -172,14 +172,14 @@ class Discards:
         if refusal is not None:
             await refuse(interaction, refusal, what=what)
             return
-        gone = "⛔ That job no longer stops the queue, so there is nothing to discard."
+        gone = "⛔ That job is no longer stuck, so there is nothing to discard."
         # Under the asking lock, which the worker holds as it chooses a change and takes it in hand.
         async with self._locks.asking:
             if self._locks.in_hand(worker_of(change), change["id"]):
                 await refuse(
                     interaction,
                     f"⛔ Job #{found[2]['id']} is being tried now. Press Discard again once the "
-                    f"try has ended, if it still stops the queue.",
+                    f"try has ended, if {self._notices.still_stuck(change)}.",
                     what=what,
                 )
                 return

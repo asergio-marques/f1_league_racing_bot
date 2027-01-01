@@ -447,3 +447,24 @@ async def test_a_shared_notice_the_log_channel_refused_waits_for_its_next_time(e
     wait = await env.bot.change_queue._seconds_to_next_try()
 
     assert wait == 120
+
+
+@pytest.mark.parametrize(("kind", "ending"), [
+    ("edit", ""), ("work", ""), ("post", " Its queue runs on."),
+])
+async def test_the_line_that_ends_a_stop_names_a_queue_only_where_the_job_held_one(
+    env, kind, ending,
+):
+    """In Pro's queue an edit, a role or a calendar post is stuck, and goes through at its next
+    try. The edit and the role held nothing, so no queue is named; the post held its queue."""
+    world = World(fails={"calendar": missing_access()})
+    _queue(env, post_kind(world), post_kind(world, "edit", holds_up=False), work_kind(world))
+    await ask_job(env, kind, "calendar", queue=PRO, by_bot=True)
+    await run_queue(env.bot)
+    number = await _number(env, "calendar")
+
+    del world.fails["calendar"]
+    await _try_at(env, 1)
+
+    [line] = [line for line in await _lines(env) if line.startswith("✅")]
+    assert line.split("\n")[0] == f"✅ Job {number} (calendar) went through.{ending}"
