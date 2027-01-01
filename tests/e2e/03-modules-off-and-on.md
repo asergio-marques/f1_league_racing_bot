@@ -78,14 +78,11 @@ would show in Part G.
 
 ## Part C — Weather off
 
-Switching weather off lowers its flag, then removes the season's four kinds of weather job —
-the three phases (a mystery round's notice among them) and the clean-up — and no other: the
-round's start and the check-in's jobs belong to modules still on
-(`weather/services/module_switch_settings.cancel_all_weather`). Then it withdraws what weather left
-standing in the season: each division holding a forecast gets one note in its forecast channel,
-posted silently and mentioning nobody, and then every forecast of the season is deleted, each from
-the channel it was posted in (`weather/services/forecasts_withdrawn`). Weather cannot be switched
-back on while the season runs, so nothing withdrawn comes back.
+Switching weather off lowers its flag. Weather keeps no timer, so none is removed: the round's start
+and the check-in's belong to modules still on (`weather/services/module_switch_settings`). Then what
+weather has up in the season comes down: each division with a forecast or a notice up gets one note in
+its forecast channel, posted silently and mentioning nobody, and then every post of weather's is
+deleted. Weather cannot be switched back on while the season runs, so nothing comes back.
 
 3. **A forecast first.** **Do:** `/test-mode advance`, and wait for Division 1's Phase 1 picture in
    `#d1-weather`.

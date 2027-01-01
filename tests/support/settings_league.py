@@ -7,7 +7,7 @@ settings of results, weather and images are handed by the builder: a real `Modul
 generic daily arming (`arm_daily`) and removal (`remove`) record their calls;
 `portrait_refresh_times` and `portrait_refresh_cancels` read image's daily refresh from them.
 Core's round jobs are a double too, whose cancel of the live season's rounds' jobs
-(`cancel_live_rounds`) records its calls; `weather_job_cancels` reads weather's from it.
+(`cancel_live_rounds`) records its calls.
 The modules named in *modules* are on (results, weather and images by default), the image
 module holding its default configuration where it is on, and the real queue is attached with "now"
 pinned, every change type the builder registers registered.
@@ -69,23 +69,11 @@ def scheduler_double(*, fails: bool = False) -> MagicMock:
 
 
 def round_jobs_double() -> MagicMock:
-    """Core's round jobs, whose cancel of the live season's rounds' jobs (`cancel_live_rounds`),
-    as weather's switch-off asks it for weather's kinds, is recorded, and never raises unless a
-    test sets it to."""
+    """Core's round jobs, whose cancel of the live season's rounds' jobs (`cancel_live_rounds`) is
+    recorded, and never raises unless a test sets it to."""
     double = MagicMock()
     double.cancel_live_rounds = AsyncMock(return_value=None)
     return double
-
-
-def weather_job_cancels(round_jobs: Any) -> int:
-    """How many times core's round jobs' double was asked to cancel the live season's rounds'
-    weather jobs, and those alone."""
-    from leaguebot.weather.services.forecast_leads import WEATHER_JOB_KINDS
-
-    return sum(
-        1 for call in round_jobs.cancel_live_rounds.await_args_list
-        if frozenset(_argument(call, "only", 0)) == WEATHER_JOB_KINDS
-    )
 
 
 #: The id image's daily portrait refresh is stored under.

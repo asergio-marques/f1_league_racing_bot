@@ -9,7 +9,6 @@ teardown lists where one job that will not go must not stop the rest.
 `cancel_round` takes every job of the round, all nine kinds, unless it is handed the kinds to take
 (`only=`): a module switched off takes its own kinds and leaves the others' work, and the filter
 narrows by kind, never by round. The round- and season-level cancels rely on the default (#117).
-These two were in the weather switch-off's tests, `tests/weather/test_weather_disable_scope.py`.
 
 `cancel_rounds` takes the timed work of several rounds, and the season-end job when asked, in one
 pass: it lists the store once, before it removes anything, so a store that cannot be listed
