@@ -78,12 +78,14 @@ async def first_work(db: aiosqlite.Connection, save_id: int) -> list[aiosqlite.R
 
 async def drop_first_work(db: aiosqlite.Connection, save_id: int, *, failed: int | None) -> None:
     """Drop the work on Discord of the save *save_id* that has not begun, and the piece *failed*
-    whose failure ends the save. A piece another worker is doing is left to finish."""
+    whose failure ends the save. A piece another worker is doing is left to finish. A save
+    waiting for a dropped piece by name gets its turn."""
     await db.execute(
         "UPDATE queued_changes SET state = 'DROPPED' "
         "WHERE needed_by = ? AND (state = 'QUEUED' OR (state = 'RUNNING' AND id = ?))",
         (save_id, failed),
     )
+    await give_turns(db)
 
 
 async def change_row(db: aiosqlite.Connection, change_id: int) -> aiosqlite.Row | None:

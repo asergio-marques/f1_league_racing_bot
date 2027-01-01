@@ -352,3 +352,19 @@ async def test_discarding_a_stuck_save_of_the_bot_s_own_undoes_the_work_done_for
     assert world.done == ["role", "undo role"]
     assert await _scratch(env) == []
     assert await unfinished(env) == []
+
+
+async def test_a_save_waiting_for_work_dropped_with_another_save_is_saved(env):
+    """A member's save needs two roles given. Another save waits for the second by name. Discord
+    refuses the first, so the first save is undone and the second role is never given; the save
+    that waited for it then goes through."""
+    world = World(fails={"first role": missing_access()})
+    _queue(env, save_kind(world), post_kind(world), work_kind(world))
+    await ask_job(env, "save", "driver", queue=PRO, first=("first role", "second role"))
+    await ask_job(env, "save", "seat", queue=PRO, waits_for=("second role",))
+
+    await run_queue(env.bot)
+
+    assert await _scratch(env) == ["seat"]
+    assert "second role" not in world.tried
+    assert await unfinished(env) == []
