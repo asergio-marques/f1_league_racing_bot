@@ -7,6 +7,7 @@ press or a form is refused meanwhile, with the reason, and recorded.
 """
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -15,6 +16,9 @@ import pytest
 
 from leaguebot.__main__ import create_bot
 from leaguebot.framework.utils.league_server import LeagueModal, LeagueView
+from tests.framework.test_change_queue import _queue, env  # noqa: F401 — `env` is the fixture
+from tests.support.change_queue import restart_queue
+from tests.support.queue_jobs import World, ask_job, post_kind, save_kind, until, work_kind
 
 LEAGUE = 5550
 
@@ -73,6 +77,33 @@ async def test_restating_the_reason_keeps_the_bot_still_and_tells_the_queue():
     assert standstill.reason == STOOD
     assert [c[0] for c in calls.mock_calls][2:] == ["queue.restate"]
     queue.restate.assert_called_once_with(STOOD)
+
+
+@pytest.mark.xfail(strict=True, reason="#1206: the queue has no saves, posts or work on Discord")
+@pytest.mark.parametrize("kind", ["save", "post", "work"])
+async def test_each_kind_of_job_stands_still_until_the_queue_is_resumed(env, kind):  # noqa: F811
+    """One job is in hand and another is behind it in the same queue: two saves, two posts or two
+    roles. A restore is staged. The bot stands still only once the job in hand has ended, and the
+    other is not begun until the queue is resumed."""
+    world = World()
+    _queue(env, save_kind(world), post_kind(world), work_kind(world))
+    await ask_job(env, kind, "first", queue="division:1", by_bot=True)
+    await ask_job(env, kind, "second", queue="division:1", by_bot=True)
+    in_hand = world.hold("first")
+    await restart_queue(env.bot)
+    queue = env.bot.change_queue
+    await until(in_hand.entered.is_set)
+
+    standing = asyncio.create_task(queue.stand_still(STOOD, limit=5))
+    await asyncio.sleep(0.05)
+    assert not standing.done()
+    in_hand.release.set()
+    assert await asyncio.wait_for(standing, 5) is True
+    await asyncio.sleep(0.05)
+    assert world.tried == ["first"]
+
+    queue.resume()
+    await until(lambda: world.done == ["first", "second"])
 
 
 # ── What a member is told while it stands still ───────────────────────────

@@ -27,6 +27,9 @@ from lint.tables import TABLE_OWNER  # noqa: E402
 
 LEAGUE = 2540
 
+#: Why the tests of the queue's kinds of job fail before the change.
+_ONE_KIND_OF_JOB = "#1206: the queue holds one kind of job, a change with its chain of steps"
+
 
 @pytest.fixture
 async def db_path(tmp_path):
@@ -530,6 +533,58 @@ async def test_the_queue_holds_one_running_change_per_lane(db_path):
     db.close()
 
 
+def _queue_job(db: sqlite3.Connection, work: str, name: str, state: str) -> None:
+    """A job of the kind *work*, called *name*, in Pro's queue."""
+    db.execute(
+        "INSERT INTO queued_changes (kind, dedup_key, origin, state, what, lane, work, name) "
+        "VALUES ('dummy', ?, 'BOT', ?, 'a job', 'division:1', ?, ?)",
+        (name, state, work, name),
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=_ONE_KIND_OF_JOB)
+async def test_a_job_s_kinds_of_work_match_the_enum(db_path):
+    """Written twice, in the CHECK list and in `WorkKind`, and must not drift. A change that says
+    nothing of its work is one of today's, with its chain of steps."""
+    from leaguebot.framework.models.change import WorkKind
+
+    kinds = {kind.value for kind in WorkKind}
+    assert kinds == {"SAVE", "POST", "DISCORD", "STEPS"}
+    assert _check_list(db_path, "queued_changes", "work") == kinds
+    db = _connect(db_path)
+    _queue_change(db)
+    assert db.execute("SELECT work FROM queued_changes").fetchall() == [("STEPS",)]
+    db.close()
+
+
+@pytest.mark.xfail(strict=True, reason=_ONE_KIND_OF_JOB)
+async def test_only_one_job_waits_for_each_post(db_path):
+    """Pro's calendar is being posted and one more job waits for it: a second waiting one is
+    refused. A job for the sheet waits beside it, and two saves of one name both wait."""
+    db = _connect(db_path)
+    _queue_job(db, "POST", "calendar", "RUNNING")
+    _queue_job(db, "POST", "calendar", "QUEUED")
+    _queue_job(db, "POST", "sheet", "QUEUED")
+    _queue_job(db, "SAVE", "check-in", "QUEUED")
+    _queue_job(db, "SAVE", "check-in", "QUEUED")
+    with pytest.raises(sqlite3.IntegrityError):
+        _queue_job(db, "POST", "calendar", "QUEUED")
+    db.close()
+
+
+@pytest.mark.xfail(strict=True, reason=_ONE_KIND_OF_JOB)
+async def test_a_running_change_keeps_out_only_another_of_today_s_kind(db_path):
+    """In one queue, a change with its chain of steps, a save and a post are all running: a second
+    change with a chain of steps is refused."""
+    db = _connect(db_path)
+    _queue_job(db, "STEPS", "change", "RUNNING")
+    _queue_job(db, "SAVE", "check-in", "RUNNING")
+    _queue_job(db, "POST", "calendar", "RUNNING")
+    with pytest.raises(sqlite3.IntegrityError):
+        _queue_job(db, "STEPS", "another change", "RUNNING")
+    db.close()
+
+
 async def test_a_change_s_steps_go_with_it(db_path):
     db = _connect(db_path)
     change_id = _queue_change(db)
@@ -608,7 +663,6 @@ POSTED_IN = {
     ("forecast_messages", "message_ids"): "channel_id",
     ("penalty_records", "announcement_message_id"): "announcement_channel_id",
     ("penalty_records", "announcement_message_ids"): "announcement_channel_id",
-    ("queued_change_steps", "notice_message_id"): "notice_channel_id",
     ("review_lock_warnings", "message_id"): "channel_id",
     ("round_standings_posts", "standings_message_id"): "standings_message_channel_id",
     ("round_standings_posts", "standings_message_ids"): "standings_message_channel_id",
@@ -636,6 +690,7 @@ POSTED_IN = {
     ("signup_module_config", "signup_closed_message_id"): "signup_closed_message_channel_id",
     ("signup_wizard_records", "review_panel_message_id"): "signup_channel_id",
     ("signup_wizard_records", "correction_choices_message_id"): "signup_channel_id",
+    ("stop_notices", "message_id"): "channel_id",
     ("verdict_banner_messages", "message_id"): "channel_id",
 }
 
@@ -648,6 +703,7 @@ POSTED_IN_EXEMPT = {
 _MESSAGE_ID_COLUMN = re.compile(r"(message|msg)_ids?$")
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: a stop notice is still kept on its job, not in a table")
 async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_path):
     """Every column of the built schema keeping a posted message's id is named in `POSTED_IN`
     with a channel column the schema has, or in `POSTED_IN_EXEMPT` with its reason; an entry of

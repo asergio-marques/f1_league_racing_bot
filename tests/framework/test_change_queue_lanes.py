@@ -1222,6 +1222,46 @@ async def test_a_conversation_lane_s_save_may_not_write_another_table(env):
     assert ran == ["d"]
 
 
+@pytest.mark.parametrize("ends", ["goes through", "discarded"])
+async def test_a_conversation_s_save_closes_its_notice_as_it_ends(env, ends):
+    """A turn in channel 7 declares that it writes `answers` alone, and its save fails: its notice
+    stands, and a purge would spare it. A minute later the save goes through, or a league admin
+    discards it. Its notice is closed, which that one save records: no lane is stopped, and a purge
+    has no notice to spare."""
+    from leaguebot.framework.services.queue.queue_records import notice_message_ids_on
+
+    async def _standing() -> frozenset[int]:
+        async with get_connection(env.db_path) as db:
+            return await notice_message_ids_on(db)
+
+    await _conversations(env)
+    api, broken = _api(), [RuntimeError("boom")]
+
+    async def _run(db, ctx):
+        if broken:
+            raise broken.pop()
+        await db.execute("INSERT INTO answers (channel, v) VALUES (?, 'save')",
+                         (ctx.payload["channel"],))
+        return api.StepResult()
+
+    _queue(env, dataclasses.replace(
+        _turn("turn", [api.Step("save", api.StepKind.SAVE, _run)]), writes=("answers",)))
+    await _ask(env, "turn", {"channel": 7})
+    await run_queue(env.bot)
+    job = await stopped_job(env.db_path)
+    assert await _standing() == {job["notice_message_id"]}
+
+    if ends == "discarded":
+        await _press_on(env, job, "discard")
+    else:
+        env.clock.advance(minutes=1)
+    await run_queue(env.bot)
+
+    assert await stopped_job(env.db_path) is None
+    assert await _standing() == frozenset()
+    assert await _answers(env) == ([] if ends == "discarded" else ["save"])
+
+
 async def test_a_conversation_save_s_mark_and_lines_pass_and_a_league_save_is_not_restricted(env):
     """A turn in channel 7 declares that it writes `answers` alone; its save writes an answer, an
     audit record and a log line, and asks nothing else. A league change declaring nothing saves a

@@ -301,6 +301,24 @@ async def test_pack_clears_the_confirmations_left_open(db_path):
     assert await _count(db_path, "open_confirmations") == 0
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: no table holds the stop notices or what is ending")
+async def test_pack_clears_the_stop_notices_and_what_is_being_ended(db_path):
+    """A stop notice was never closed and a season's ending never lifted, with no job left that
+    would do either. The pack clears both, so that the next league meets neither."""
+    await _seed(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute("INSERT INTO stop_notices (name, channel_id, message_id, words) "
+                         "VALUES ('queue:division:1', 101, 9001, 'stopped')")
+        await db.execute(
+            "INSERT INTO ending_marks (name, words) VALUES ('season:1', 'It is ending.')")
+        await db.commit()
+
+    await pack(db_path, _scheduler(), bot_packed=pack_hook(), now=NOW, **ACTOR)
+
+    assert await _count(db_path, "stop_notices") == 0
+    assert await _count(db_path, "ending_marks") == 0
+
+
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
     pytest.param(True, id="prompt-in-two-parts"),

@@ -1057,3 +1057,33 @@ async def test_a_restored_state_brings_back_no_queue(tmp_path):
     finally:
         db.close()
     assert counts == (0, 0)
+
+
+@pytest.mark.xfail(strict=True, reason="#1206: no table holds the stop notices or what is ending")
+async def test_a_restored_state_brings_back_no_stop_notice_and_nothing_being_ended(tmp_path):
+    """A state is saved while a queue is stopped, its notice up, and a season is being ended. The
+    restored state has neither the notice nor the mark of the ending, whose jobs are gone."""
+    from leaguebot.framework.db.database import run_migrations
+
+    live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
+    await run_migrations(str(live))
+    _database(jobs, wal=False, rows=1)
+    db = sqlite3.connect(str(live))
+    try:
+        db.execute("INSERT INTO stop_notices (name, channel_id, message_id, words) "
+                   "VALUES ('queue:division:1', 101, 9001, 'stopped')")
+        db.execute("INSERT INTO ending_marks (name, words) VALUES ('season:1', 'It is ending.')")
+        db.commit()
+    finally:
+        db.close()
+    bs.save(live, jobs)
+    bs.stage_restore(live, jobs)
+
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.APPLIED
+
+    db = sqlite3.connect(str(live))
+    try:
+        assert db.execute("SELECT COUNT(*) FROM stop_notices").fetchone() == (0,)
+        assert db.execute("SELECT COUNT(*) FROM ending_marks").fetchone() == (0,)
+    finally:
+        db.close()
