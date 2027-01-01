@@ -36,12 +36,8 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
 )
 from tests.support.queue_jobs import missing_access, until
 
-_NOT_MOVED = pytest.mark.xfail(
-    strict=True, reason="#1206: no post moves when its channel is changed yet")
 _LEFT_BEHIND = pytest.mark.xfail(
     strict=True, reason="#1206: what is left of a post somebody deleted a part of does not move yet")
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True, reason="#1206: the bot does not compare its posts as it starts yet")
 
 RAIN = "No 1: rain (by hand)"
 SUN = "No 1: sun (by hand)"
@@ -234,7 +230,6 @@ async def test_a_channel_changed_again_while_a_post_is_moving_has_it_follow(post
     assert await asked(posting_env) == []
 
 
-@_NOT_MOVED
 async def test_a_stop_as_a_post_moves_leaves_one_copy(posting_env, other):  # noqa: F811
     """The bot stops once Discord has taken a bulletin in its new channel and before that is recorded.
     Back within a minute, it finds the same message by its tag: one copy stands, in the new channel."""
@@ -273,7 +268,6 @@ async def test_a_move_does_not_bring_back_a_discarded_replacement(posting_env, o
     assert await asked(posting_env) == []
 
 
-@_NOT_COMPARED
 async def test_a_discarded_move_is_not_asked_for_again(posting_env, other):  # noqa: F811
     """A bulletin is up, and Pro's channel is changed to one the bot may not post in. A league admin
     discards the move. With the permission back, neither another save nor a restart moves the

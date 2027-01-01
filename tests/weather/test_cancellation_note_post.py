@@ -176,9 +176,8 @@ async def test_a_note_that_cannot_go_up_is_owed_only_so_long(tmp_path, why, repl
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("back, shows", [
-    pytest.param({"hours": 1}, ["note"], id="the race still ahead"),
+    pytest.param({"hours": 1}, ["note"], marks=_NOT_COMPARED, id="the race still ahead"),
     pytest.param({"hours": -1}, [], id="the race already started"),
 ])
 async def test_a_note_due_while_the_bot_was_off_goes_up_only_before_the_race(tmp_path, back, shows):

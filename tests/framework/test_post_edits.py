@@ -196,7 +196,6 @@ async def test_an_edit_stuck_on_a_bug_does_not_block_a_pack_which_ends_it(postin
     assert posting_env.pro.edit_tries == tried
 
 
-@_NOT_EDITED
 async def test_an_edit_stuck_on_a_bug_is_made_once_a_state_saved_meanwhile_is_restored(  # noqa: F811
         posting_env, tmp_path):
     """A bulletin's edit is stuck on a bug as the league's state is saved. With the bug gone, that

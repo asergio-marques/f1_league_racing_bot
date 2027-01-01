@@ -31,9 +31,6 @@ import pytest
 
 _MODULE = "leaguebot.framework.services.jobs.start_up"
 
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True, reason="#1206: the start-up has no post compared yet")
-
 
 def _fresh_start_up() -> Any:
     """The start-up module, reloaded so that its run-once guard has not yet been spent."""
@@ -410,7 +407,7 @@ def _failing_comparison(record: _Recorder, starting: Any, error: BaseException) 
     pytest.param(_failing_comparison, "comparison of the posts",
                  "❌ The bot's start-up step `comparison of the posts` failed — the bot hit an internal fault. "
                  "The details are in the host's log.",
-                 ["hub", "missed phases"], True, marks=_NOT_COMPARED,
+                 ["hub", "missed phases"], True,
                  id="the comparison of the posts"),
 ])
 async def test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_carry_on(
@@ -453,7 +450,6 @@ async def test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_
     assert record.calls.count("scheduler resumed") == 1
 
 
-@_NOT_COMPARED
 async def test_the_posts_are_compared_once_after_the_last_module_s_steps():
     """Core's hub step runs, then results' step and weather's. The bot then has every post compared
     with what should be up, once, while members' requests still wait, and the queue starts after

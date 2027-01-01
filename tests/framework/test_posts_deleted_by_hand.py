@@ -37,9 +37,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
 )
 from tests.support.queue_jobs import until
 
-_NOT_HEARD = pytest.mark.xfail(
-    strict=True, reason="#1206: the bot does not hear of a post deleted by hand yet")
-
 RAIN = "No 1: rain (by hand)"
 SUN = "No 1: sun (by hand)"
 #: Words too long for one message: three messages, beginning with "No 1", b and c.
@@ -60,7 +57,6 @@ async def _told_of(env, subject: str) -> int:
     return len([line for line in await _lines(env) if f"the bulletin of {subject}" in line])
 
 
-@_NOT_HEARD
 async def test_a_post_deleted_by_hand_stays_deleted_and_is_told_once(posting_env):  # noqa: F811
     """Somebody deletes a bulletin. It is recorded as gone, and one line in the log channel names it.
     Neither a changed number nor a restart brings it back or tells of it again; new words do bring a

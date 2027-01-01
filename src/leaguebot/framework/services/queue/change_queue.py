@@ -226,6 +226,7 @@ from leaguebot.framework.services.posting.comparer import Comparer
 from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.posting.wake_up import MARK, STEP, WakeUp
 from leaguebot.framework.services.posting.poster import (
+    COMPARE,
     DELETED,
     Poster,
     bring_back,
@@ -1514,6 +1515,25 @@ class ChangeQueue:
             )
             await db.commit()
         return True
+
+    async def compare_all(self) -> None:
+        """Ask for the comparison of every post with what should be up, as a save of the bot's
+        own, which the start-up sweep asks after its last step. Where one still waits to be done,
+        none is added."""
+        async with (
+            self._locks.taking_saves, self._locks.writing, get_connection(self._db_path) as db,
+        ):
+            await db.execute("BEGIN IMMEDIATE")
+            if await queue_store.unfinished_save(db, COMPARE):
+                await db.rollback()
+                return
+            await self._write_change(
+                db, self._type(COMPARE), {}, origin=ChangeOrigin.BOT, actor_id=None,
+                actor_name=None, actor_display=None,
+                what=self._type(COMPARE).doing({}), now=self._clock(),
+            )
+            await db.commit()
+        self._signal.set()
 
     async def run_until_idle(self, *, steps: int | None = None, lane: str | None = None) -> None:
         """Carry out what can run now, in order: until nothing can, or *steps* steps are done.

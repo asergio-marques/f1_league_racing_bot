@@ -58,13 +58,16 @@ async def test_each_phase_is_drawn_once_as_its_moment_comes_whatever_is_stuck(tm
     assert await stopped_job(env.db_path, division_queue(PRO)) is not None
 
 
-@_NOT_A_STEP
 @pytest.mark.parametrize("horizons, hours, mystery, phases, shows", [
-    pytest.param((7, 2, 2), 144, False, [1], [1], id="overdue by the league's longer deadline"),
+    pytest.param((7, 2, 2), 144, False, [1], [1], marks=_NOT_A_STEP,
+                 id="overdue by the league's longer deadline"),
     pytest.param((3, 2, 2), 96, False, [], [], id="not yet due by the league's shorter deadline"),
-    pytest.param((7, 3, 12), 6, False, [1, 2, 3], [3], id="every deadline of the league's passed"),
-    pytest.param(None, 96, False, [1], [1], id="no deadline set, so the usual ones"),
-    pytest.param((7, 3, 12), 6, True, [], ["mystery"], id="a mystery round"),
+    pytest.param((7, 3, 12), 6, False, [1, 2, 3], [3], marks=_NOT_A_STEP,
+                 id="every deadline of the league's passed"),
+    pytest.param(None, 96, False, [1], [1], marks=_NOT_A_STEP,
+                 id="no deadline set, so the usual ones"),
+    pytest.param((7, 3, 12), 6, True, [], ["mystery"], marks=_NOT_A_STEP,
+                 id="a mystery round"),
 ])
 async def test_a_restart_gives_what_fell_due_by_the_league_s_own_deadlines(
     tmp_path, horizons, hours, mystery, phases, shows,

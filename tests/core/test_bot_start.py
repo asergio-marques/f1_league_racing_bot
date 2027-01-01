@@ -76,6 +76,9 @@ async def test_a_second_ready_runs_no_start_up_step_and_syncs_nothing(tmp_path):
         async def sweeping(self) -> Any:
             yield
 
+        async def compare_all(self) -> None:
+            pass
+
         async def start(self) -> None:
             pass
 

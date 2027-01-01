@@ -9,8 +9,10 @@ core's own steps in the order they signed up, then turns to each module in sign-
 the module's switch and runs the module's steps one at a time in the module's own order; where the
 module is off it passes the module over, with a line in the host's log, save for the steps the
 module marked with `runs_while_off`, which it runs, in the module's order, all the same. Each
-enabled module thus catches up its own missed timed events in its turn; nothing interleaves the events of different
-modules by time. The hold the queue keeps on every ask is released on leaving `sweeping()`; then the
+enabled module thus catches up its own missed timed events in its turn; nothing interleaves the
+events of different modules by time. After the last module's steps, still inside `sweeping()`, it
+has the queue compare every post with what should be up (`compare_all`), once, so that what a stop
+or a restore left owed is put right without waiting for a save. The hold the queue keeps on every ask is released on leaving `sweeping()`; then the
 queue starts, and the scheduler resumes last: no scheduled job runs until start-up has ended, which
 is also why a restart's take-down of a standing season review is always asked before that review's
 expiry timer can fire.
@@ -19,8 +21,8 @@ expiry timer can fire.
 before the sweep's first step, once per process, by the same guard, each through the job runner.
 
 **Everything is contained, by the job runner.** The sweep goes through `run_job`, one step at a
-time [ARC-ERR-004]: a step, a module's switch read, a module's list of steps and the queue's start
-that raises is logged with its traceback, naming it, and reported to the log channel by one line
+time [ARC-ERR-004]: a step, a module's switch read, a module's list of steps, the comparison of
+the posts and the queue's start that raises is logged with its traceback, naming it, and reported to the log channel by one line
 (`start_up_failure_line`, in place of the runner's own); the rest carry on, the module's later
 steps included, so one failing recovery neither stops the others nor leaves the queue unstarted.
 `run_job` says whether the work succeeded, so a module whose switch or list of steps cannot be read
@@ -122,6 +124,7 @@ async def start_up(
                         steps = [step for step in steps if runs_whatever_the_switch_says(step)]
                     for name, step in steps:
                         await run(name, step)
+                await run("comparison of the posts", change_queue.compare_all)
             # Carry on the changes a stop cut off, once the sweep has asked its own: a change a
             # member or Discord asked for meanwhile has waited, held, until here.
             await run("change queue start", change_queue.start)

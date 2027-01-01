@@ -32,9 +32,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     step_states,
 )
 
-_NOTHING_WAKES = pytest.mark.xfail(
-    strict=True, reason="#1206: nothing works out what is due next or marks it as reached yet")
-
 #: Why the bot stands still, as restore staging gives it.
 STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
 
@@ -116,7 +113,6 @@ async def test_a_post_goes_up_as_its_moment_comes(posting_env):  # noqa: F811
     assert standing(posting_env.pro) == ["No 1: rain (by hand)"]
 
 
-@_NOTHING_WAKES
 async def test_what_fell_due_while_the_bot_was_off_is_done_in_the_order_it_fell_due(posting_env):  # noqa: F811
     """One bell rang before the bot stopped. While it was off, three more fell due, in two divisions.
     At the start each rings once, in the order they fell due, and the first does not ring again."""
@@ -133,7 +129,6 @@ async def test_what_fell_due_while_the_bot_was_off_is_done_in_the_order_it_fell_
     assert await _scratch(posting_env) == ["at 10", "at 60", "at 120", "at 180"]
 
 
-@_NOTHING_WAKES
 async def test_a_stop_between_a_moment_s_mark_and_its_step_loses_no_step(posting_env):  # noqa: F811
     """A bell's moment comes and is marked as reached, and the bot stops before it rings. After the
     restart it rings, once."""
@@ -171,7 +166,6 @@ async def test_nothing_is_marked_while_the_bot_stands_still(posting_env):  # noq
     assert await _scratch(posting_env) == ["bell"]
 
 
-@_NOTHING_WAKES
 @pytest.mark.parametrize("also_due", [
     pytest.param(False, id="before its time"), pytest.param(True, id="as its time comes"),
 ])
@@ -216,7 +210,6 @@ async def test_a_stuck_step_moved_later_waits_for_its_new_moment(posting_env):  
     assert await _scratch(posting_env) == ["bell"]
 
 
-@_NOTHING_WAKES
 async def test_a_discarded_step_is_done_only_once_a_rearming_brings_it_back(posting_env):  # noqa: F811
     """A bell is stuck on a bug, and a league admin discards it. Neither another save nor a restart
     rings it. A save that brings back what was discarded, as a re-arming does, has it ring at once."""

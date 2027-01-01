@@ -107,6 +107,9 @@ from leaguebot.framework.utils.log_lines import (
 #: The save that records what somebody else deleted.
 DELETED = "post.deleted"
 
+#: The save that has every post compared with what should be up, where no other save asks it.
+COMPARE = "post.compare"
+
 #: What the bot needs in a channel to post there.
 _NEEDS = ("view_channel", "send_messages")
 
@@ -172,7 +175,7 @@ class Poster:
         """The jobs, for the queue to register. Each on a post is asked with a payload naming its
         `kind`, `subject` and `queue`, what the lines call it (`called`), the `place` of its kind
         and when it was due (`due_at`, None: as asked); the save `DELETED` with what
-        `deletion_to_record` gives."""
+        `deletion_to_record` gives, and `COMPARE` with nothing."""
         return (
             PostJob(
                 kind=Work.PUT_UP.value, before=self._mark_waiting, run=self._put_up,
@@ -200,7 +203,12 @@ class Poster:
                 due_at=_due, waits_for=_waits_for,
             ),
             SaveJob(
-                kind=DELETED, check=self._check_deleted, run=self._record_deleted,
+                kind=COMPARE, check=self._check_save, run=self._compare,
+                doing=lambda _payload: "Comparing the posts",
+                queue=lambda _payload: "league", repeatable=True, name=lambda _payload: COMPARE,
+            ),
+            SaveJob(
+                kind=DELETED, check=self._check_save, run=self._record_deleted,
                 doing=lambda _payload: "Recording a deleted post",
                 queue=lambda _payload: "league", repeatable=True, waits_for=_waits_for,
                 name=lambda payload: (
@@ -208,8 +216,13 @@ class Poster:
             ),
         )
 
-    async def _check_deleted(self, _db: aiosqlite.Connection, _ctx: CheckContext) -> Verdict:
+    async def _check_save(self, _db: aiosqlite.Connection, _ctx: CheckContext) -> Verdict:
         return Verdict.go()
+
+    async def _compare(self, _db: aiosqlite.Connection, _ctx: StepContext) -> StepResult:
+        """Write nothing: the queue compares inside every save, and this one names no queue, so
+        every queue's posts are compared."""
+        return StepResult()
 
     async def _record_deleted(self, db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Record as gone each post the deletion took from, keeping the messages of it still

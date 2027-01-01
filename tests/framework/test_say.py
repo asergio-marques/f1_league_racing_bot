@@ -31,9 +31,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
 )
 from tests.support.queue_jobs import missing_access
 
-_NOTHING_SAID = pytest.mark.xfail(
-    strict=True, reason="#1206: no save can say a message of its own yet")
-
 WORDS = "No more bulletins."
 CALLED = "the notice that there are no more bulletins"
 RAIN = "No 1: rain (by hand)"
@@ -60,8 +57,7 @@ async def test_a_message_is_said_only_with_the_change_that_says_it(posting_env, 
 
 
 @pytest.mark.parametrize("then", [
-    "another save", pytest.param("a restart", marks=_NOTHING_SAID),
-    pytest.param("it is deleted by hand", marks=_NOTHING_SAID),
+    "another save", "a restart", "it is deleted by hand",
 ])
 async def test_a_message_is_said_once(posting_env, then):  # noqa: F811
     """A message was said. Another save of the same division, a restart, or somebody deleting it does
@@ -97,7 +93,6 @@ async def test_the_same_words_said_by_two_saves_are_said_twice(posting_env):  # 
     assert standing(posting_env.pro) == [WORDS, WORDS]
 
 
-@_NOTHING_SAID
 async def test_a_discarded_message_is_never_said(posting_env):  # noqa: F811
     """A message is refused by Discord, and a league admin discards it: the line names it. With the
     permission back, neither another save nor a restart says it."""
@@ -131,7 +126,6 @@ async def test_a_message_moves_with_its_channel(posting_env):  # noqa: F811
     assert [this.notifies for this in other.tries] == [[]]
 
 
-@_NOTHING_SAID
 @pytest.mark.parametrize("ends, left", [
     pytest.param("it goes up", [WORDS], id="until it is up"),
     pytest.param("it is discarded", [], id="until it is discarded"),
