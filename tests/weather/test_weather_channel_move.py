@@ -31,6 +31,13 @@ _NOT_MOVED = pytest.mark.xfail(
 
 #: The channels Pro's forecasts are sent to in place of their own.
 NEW, NEWER = 7051, 7052
+#: The command's own words as Pro's forecasts go to `NEW` in place of its first channel.
+CHANNEL_SET = f"✅ Weather forecast channel for **Pro** updated to <#{NEW}>."
+
+
+def _reply(asking) -> list[str]:
+    """Every line of the manager's reply as it reads now."""
+    return str(asking.edit_original_response.await_args_list[-1].kwargs["content"]).split("\n")
 
 
 @_NOT_MOVED
@@ -82,18 +89,48 @@ async def test_the_next_forecast_replaces_the_one_that_moved(tmp_path):
 async def test_a_forecast_stuck_in_the_old_channel_goes_up_in_the_new_at_once(tmp_path):
     """Pro's forecast channel refuses Phase 1's forecast, which is stuck. `/weather channel` sends Pro's
     forecasts to another channel, the old one refusing still. The forecast goes up there without
-    waiting for its next try, notifying Pro's role as it never was up, and nothing is stuck."""
+    waiting for its next try, notifying Pro's role as it never was up, and nothing is stuck. The
+    manager's reply says that the channel is set and, beneath, that round 3's forecast is posted."""
     env = await weather_league(tmp_path)
     new = league_channel(env, NEW)
     env.pro.fails = missing_access()
     await fall_due(env, 1)
     assert await stopped_job(env.db_path, division_queue(PRO)) is not None
 
-    await set_channel(env, NEW)
+    asking = await set_channel(env, NEW)
 
     assert showing(new) == [1]
     assert new.tries[0].notifies == [PRO_ROLE]
     assert await stopped_job(env.db_path) is None
+    own, beneath = _reply(asking)
+    assert own == CHANNEL_SET
+    assert "forecast of round 3" in beneath and "is posted" in beneath
+
+
+@_NOT_MOVED
+async def test_the_reply_says_that_the_new_channel_refuses_the_forecast(tmp_path):
+    """Phase 1's forecast is stuck in Pro's old channel. `/weather channel` names another, which refuses
+    it too. The manager's reply says that the channel is set and, beneath, that round 3's forecast
+    isn't up. Five minutes after that is put right it goes up, and the line beneath says that it is
+    posted, the command's own words still above it."""
+    env = await weather_league(tmp_path)
+    new = league_channel(env, NEW)
+    env.pro.fails = new.fails = missing_access()
+    await fall_due(env, 1)
+
+    asking = await set_channel(env, NEW)
+    assert showing(new) == []
+    own, beneath = _reply(asking)
+    assert own == CHANNEL_SET
+    assert "forecast of round 3" in beneath and "isn't up" in beneath
+
+    new.fails = None
+    env.clock.advance(minutes=5)
+    await run_queue(env.bot)
+    assert showing(new) == [1]
+    own, beneath = _reply(asking)
+    assert own == CHANNEL_SET
+    assert "forecast of round 3" in beneath and "is posted" in beneath
 
 
 @_NOT_MOVED
