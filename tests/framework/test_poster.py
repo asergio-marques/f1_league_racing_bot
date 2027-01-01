@@ -38,6 +38,7 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     row,
     save_bulletin,
     save_rows,
+    set_state,
     standing,
     states,
 )
@@ -136,7 +137,7 @@ async def test_a_post_whose_picture_and_text_both_fail_is_tried_as_a_picture_aga
     posting_env.clock.advance(minutes=1)
     await run_queue(posting_env.bot)
 
-    assert [each.file for each in posting_env.pro.posted] == ["rain.png"]
+    assert [each.file for each in posting_env.pro.posted] == ["rain-1.png"]
     assert await states(posting_env) == ["UP"]
 
 
@@ -351,3 +352,26 @@ async def test_a_refused_deletion_holds_nothing_up_and_its_discard_links_to_each
     await save_bulletin(posting_env, "round:5")
     await run_queue(posting_env.bot)
     assert [message.id for message in posting_env.pro.posted[:3]] == ids
+
+
+@_NOT_POSTED
+async def test_a_rearming_brings_back_a_discarded_post_and_none_deleted_by_hand(posting_env):  # noqa: F811
+    """Round 3's bulletin was discarded and round 4's deleted by hand. One save brings back what was
+    discarded of both rounds, as a re-arming does. Round 3's goes up, and round 4's does not."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.fails = missing_access()
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    await discard_job(posting_env.bot, lane=PRO)
+    posting_env.pro.fails = None
+    await save_bulletin(posting_env, "round:4", words="sun")
+    await run_queue(posting_env.bot)
+    posting_env.pro.posted.clear()
+    await set_state(posting_env, "GONE", "round:4")
+
+    await save_rows(posting_env, brings_back=["round:3", "round:4"])
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [RAIN]
+    assert (await states(posting_env))[-1] == "UP"
+    assert await states(posting_env, "round:4") == ["GONE"]
