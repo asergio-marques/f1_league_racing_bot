@@ -44,7 +44,7 @@ import json
 import sqlite3
 import threading
 import time
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -1172,6 +1172,22 @@ async def refuse_the_job(db_path: str, kind: str, job: str, refusing: bool) -> N
         else:
             await db.execute("DROP TRIGGER refuse_the_job")
         await db.commit()
+
+
+def one_database_fault(monkeypatch: Any, when: Callable[[str, tuple[Any, ...]], bool]) -> list[str]:
+    """The first statement *when* picks out, by its text (on one line) and its values, fails once,
+    as one does while another save holds the database. The list returned holds it once it has."""
+    execute = aiosqlite.Connection.execute
+    failed: list[str] = []
+
+    def _execute(self: Any, sql: str, parameters: Any = None) -> Any:
+        if not failed and when(" ".join(sql.split()), tuple(parameters or ())):
+            failed.append(sql)
+            raise sqlite3.OperationalError("database is locked")
+        return execute(self, sql, parameters)
+
+    monkeypatch.setattr(aiosqlite.Connection, "execute", _execute)
+    return failed
 
 
 async def refuse_notice_records(db_path: str, refusing: bool) -> None:

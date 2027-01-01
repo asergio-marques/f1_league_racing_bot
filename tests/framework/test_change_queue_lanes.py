@@ -30,6 +30,7 @@ from tests.support.change_queue import (
     league_double,
     maybe_await,
     member_interaction,
+    one_database_fault,
     refuse_notice_records,
     restart_queue,
     retry_job,
@@ -1038,10 +1039,10 @@ async def test_a_turn_whose_check_fails_after_the_league_ended_its_conversation_
 
 async def test_a_stopped_job_of_an_ended_conversation_stays_stopped_with_its_notice(env):
     """A turn in channel 7 stops at a post Discord refuses. The league then ends that conversation,
-    and Discord would now take the post. The bot carries on past the job's scheduled tries, an
-    hour and more. No scheduled try is made: the post is never made and the job's count of tries
-    does not rise. The turn's job stays stopped: it is not cleared or dropped, and its stop notice
-    keeps its Retry and Discard buttons, until an admin presses one of them."""
+    and Discord would now take the post. The bot runs on for two hours, restarts and runs on. It
+    makes no try of its own, nor one at the restart: the post is never made and the job's count of
+    tries does not rise. The turn's job stays stopped: it is not cleared or dropped, and its stop
+    notice keeps its Retry and Discard buttons, until an admin presses one of them [COR-QUE-024]."""
     await _conversations(env)
     holder = {"fail": True}
     ran: list[str] = []
@@ -1056,6 +1057,10 @@ async def test_a_stopped_job_of_an_ended_conversation_stays_stopped_with_its_not
     tries = (await _job(env, "post"))["tries"]
     holder["fail"] = False
     for minutes in (1, 4, 5, 5, 15, 30, 61):
+        env.clock.advance(minutes=minutes)
+        await run_queue(env.bot)
+    await restart_queue(env.bot)
+    for minutes in (0, 1, 5):
         env.clock.advance(minutes=minutes)
         await run_queue(env.bot)
 
@@ -1396,34 +1401,27 @@ async def test_a_fault_outside_a_change_pauses_only_its_lane(env, monkeypatch):
     any change (the database locked), so that lane's worker pauses, for an hour here. Turns in
     channel 8 and a league change, asked after it, are carried out all the same; the turn in
     channel 7 waits, still asked and not started."""
-    import sqlite3
-
     from leaguebot.framework.services.queue import change_queue
 
     monkeypatch.setattr(change_queue, "WORKER_PAUSE_AFTER_FAULT", 3600.0)
     ran: list[str] = []
     queue = _queue(env, _type("turn", steps=[_act("t", ran)], lane=_in_channel),
                    _type("dummy", steps=[_act("d", ran)]))
-    faults: list[str] = []
-    choose = queue._choose
-
-    async def _locked_for_channel_7(*args, **kwargs):
-        if TURNS_7 in (*args, *kwargs.values()) and not faults:
-            faults.append(TURNS_7)
-            raise sqlite3.OperationalError("database is locked")
-        return await choose(*args, **kwargs)
-
-    monkeypatch.setattr(queue, "_choose", _locked_for_channel_7)
     await _ask(env, "turn", {"channel": 7})
     await _ask(env, "turn", {"channel": 8})
     await _ask(env, "dummy")
+    before = asyncio.all_tasks()
     await maybe_await(queue.start())
+    # What the start itself made serves every lane: the fault is left to channel 7's own worker.
+    shared = asyncio.all_tasks() - before
+    failed = one_database_fault(monkeypatch, lambda sql, values: (
+        sql.startswith("SELECT") and TURNS_7 in values and asyncio.current_task() not in shared))
     try:
         async def _others_done() -> bool:
             return await _states(env) == ["QUEUED", "DONE", "DONE"]
 
         await _eventually(_others_done)
-        assert faults == [TURNS_7]
+        assert failed
     finally:
         await maybe_await(queue.stop())
 

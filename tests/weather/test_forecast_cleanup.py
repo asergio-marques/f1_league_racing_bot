@@ -18,7 +18,15 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.image.services.render.image_render_service import discard_attachment
-from tests.support.change_queue import in_a_job
+from tests.framework.test_change_queue import NOW, WHAT, _act, _type
+from tests.support.change_queue import (
+    attach_queue,
+    in_a_job,
+    league_double,
+    run_queue,
+    seed_server,
+    stopped_job,
+)
 
 #: The mentions a forecast for a division with role 1 is sent with.
 ROLE_1 = discord.AllowedMentions(everyone=False, users=False, roles=[discord.Object(1)])
@@ -398,6 +406,23 @@ def _refusal(cls: type[discord.HTTPException], status: int, text: str) -> discor
     return cls(response, text)
 
 
+async def _words_of_the_stop(tmp_path: Path, error: Exception) -> str:
+    """The words the change queue gives for a job that failed with *error*: a real queue, on a
+    database of its own, runs such a job and stops at it."""
+    from leaguebot.framework.models.change import ChangeOrigin
+
+    db_path = str(tmp_path / "queue.db")
+    await run_migrations(db_path)
+    await seed_server(db_path)
+    bot = league_double(db_path)
+    queue = attach_queue(bot, db_path, now=NOW, types=[_type(steps=[_act("post", [], fails=error)])])
+    await queue.ask("dummy", {}, what=WHAT, origin=ChangeOrigin.BOT)
+    await run_queue(bot)
+    job = await stopped_job(db_path)
+    assert job is not None
+    return job["last_failure"]
+
+
 class TestDiscordDelete:
 
     async def test_a_channel_not_cached_is_fetched_and_the_message_deleted(self, tmp_path):
@@ -554,7 +579,7 @@ async def test_a_text_forecast_goes_through_the_standing_post_handler_in_parts(
 )
 async def test_a_text_forecast_part_refused_keeps_the_parts_sent(tmp_path, monkeypatch, case):
     """The Phase 2 forecast is posted as text to channel 999, letting role 1 notify, and fails.
-    The stop notice is read as the change queue shows it (`ChangeQueue._fault_kind`), in plain
+    The stop notice is read as the change queue shows it, in plain
     words and never Discord's error:
     - second-part-refused: it is two parts long and Discord refuses the second. The stop notice
       reads "Discord refused or failed a request from the bot", raised from Discord's fault. The
@@ -564,7 +589,6 @@ async def test_a_text_forecast_part_refused_keeps_the_parts_sent(tmp_path, monke
     - channel-gone: the channel is not cached and Discord says it is not found: "the forecast
       channel <#999> is no longer on the server";
     - not-a-text-channel: the channel is a voice channel: "<#999> is not a text channel"."""
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.framework.services.posting.output_router import OutputRouter
     from leaguebot.weather.services.forecast_cleanup_service import post_phase_message
 
@@ -594,7 +618,7 @@ async def test_a_text_forecast_part_refused_keeps_the_parts_sent(tmp_path, monke
             await post_phase_message(bot, division_id=1, channel_id=999, phase_number=2,
                                      text=text, mentions=ROLE_1)
 
-    assert ChangeQueue._fault_kind(err.value) == words
+    assert await _words_of_the_stop(tmp_path, err.value) == words
     if in_parts:
         left = [501] if case == "first-part-undeletable" else []
         assert isinstance(err.value.__cause__, discord.Forbidden)
@@ -647,7 +671,7 @@ async def test_a_graphic_forecast_goes_through_the_standing_post_handler(tmp_pat
 )
 async def test_a_graphic_forecast_that_fails_stops_in_today_s_words(tmp_path, case):
     """The Phase 2 forecast is posted as a graphic to channel 999, letting role 1 notify, and
-    fails. The stop notice is read as the change queue shows it (`ChangeQueue._fault_kind`), in
+    fails. The stop notice is read as the change queue shows it, in
     plain words and never Discord's error:
     - channel-gone: the channel is not cached and Discord says it is not found: "the forecast
       channel <#999> is no longer on the server";
@@ -656,7 +680,6 @@ async def test_a_graphic_forecast_that_fails_stops_in_today_s_words(tmp_path, ca
     - refused: Discord refuses the upload: "Discord refused or failed a request from the bot", as
       today.
     The graphic is discarded in each."""
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.weather.services.forecast_cleanup_service import post_phase_message
 
     bot = _make_bot(await _make_db(str(tmp_path)))
@@ -684,7 +707,7 @@ async def test_a_graphic_forecast_that_fails_stops_in_today_s_words(tmp_path, ca
                 attachment=attachment, attachment_text="<@&1>", mentions=ROLE_1, drawing=DRAWING,
             )
 
-    assert ChangeQueue._fault_kind(err.value) == words
+    assert await _words_of_the_stop(tmp_path, err.value) == words
     assert not png.exists()
 
 
@@ -700,10 +723,8 @@ async def test_a_forecast_whose_channel_discord_will_not_give_stops_as_discord_s
 ):
     """The Phase 2 forecast is posted to channel 999, letting role 1 notify, as text or as a
     graphic. The channel is not cached, and Discord refuses to fetch it (403, Missing Access)
-    rather than saying it is gone. The stop notice, read as the change queue shows it
-    (`ChangeQueue._fault_kind`), says "Discord refused or failed a request from the bot", in both
-    manners; nothing is posted."""
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    rather than saying it is gone. The stop notice, read as the change queue shows it, says
+    "Discord refused or failed a request from the bot", in both manners; nothing is posted."""
     from leaguebot.weather.services.forecast_cleanup_service import post_phase_message
 
     bot = _make_bot(await _make_db(str(tmp_path)))
@@ -722,6 +743,6 @@ async def test_a_forecast_whose_channel_discord_will_not_give_stops_as_discord_s
             await post_phase_message(bot, division_id=1, channel_id=999, phase_number=2,
                                      text="phase 2 forecast", mentions=ROLE_1, **graphic)
 
-    assert ChangeQueue._fault_kind(err.value) == "Discord refused or failed a request from the bot"
+    assert await _words_of_the_stop(tmp_path, err.value) == "Discord refused or failed a request from the bot"
     bot.fetch_channel.assert_awaited_once_with(999)
     channel.send.assert_not_awaited()

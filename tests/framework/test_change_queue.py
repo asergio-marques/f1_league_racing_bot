@@ -10,15 +10,18 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import gc
 import json
 import logging
 import sqlite3
+import weakref
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
 import aiohttp
+import aiosqlite
 import discord
 import pytest
 
@@ -39,6 +42,7 @@ from tests.support.change_queue import (
     maybe_await,
     member,
     member_interaction,
+    one_database_fault,
     queued_log_lines,
     refuse_the_job,
     refused_empty_replies,
@@ -678,19 +682,25 @@ async def test_a_kept_reply_no_later_change_takes_over_is_let_go_once_it_cannot_
     approved asks none. Fifteen minutes on, when that reply could no longer be updated, a second
     opening keeps its own: the first is let go then, so that kept replies do not gather in memory
     until a restart, and the second, still updatable, stays."""
-    queue = _queue(env, _type("opener", steps=[_keeping_for(env)]))
+    _queue(env, _type("opener", steps=[_keeping_for(env)]))
 
-    await _ask(env, "opener", {"key": "first"})
-    await run_queue(env.bot)
-    [first] = list(queue._held)
+    async def _opened(key: str) -> Any:
+        """An opening carried out, and a reference to its reply that does not itself keep it."""
+        interaction = member_interaction(env.bot)
+        await _ask(env, "opener", {"key": key}, interaction=interaction)
+        await run_queue(env.bot)
+        return weakref.ref(interaction)
+
+    member_interaction(env.bot)  # the bot's double keeps the first interaction made with it
+    first = await _opened("first")
+    gc.collect()
+    assert first() is not None, "the first reply was not kept to begin with"
     env.clock.advance(minutes=15)
-    await _ask(env, "opener", {"key": "second"})
-    await run_queue(env.bot)
+    second = await _opened("second")
+    gc.collect()
 
-    [second] = list(queue._held)
-    assert second != first
-    assert queue._held[second].kept
-    assert queue._held[second].keep_for == ("lapse", "second")
+    assert first() is None
+    assert second() is not None
 
 
 async def test_an_acknowledgement_that_cannot_be_updated_does_not_fail_the_change(env, caplog):
@@ -1635,6 +1645,31 @@ async def _eventually(predicate, *, within: float = 5.0) -> None:
     await asyncio.wait_for(_poll(), within)
 
 
+async def _comes_to_rest(queue) -> None:
+    """Start *queue*'s worker, see it stop reading the database, and stop it. One woken again and
+    again for a try whose time has passed reads it several times a second, and never rests."""
+    statements = {"n": 0}
+    execute = aiosqlite.Connection.execute
+
+    def _counted(self, *args):
+        statements["n"] += 1
+        return execute(self, *args)
+
+    async def _quiet() -> bool:
+        before = statements["n"]
+        await asyncio.sleep(0.3)
+        return statements["n"] == before
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(aiosqlite.Connection, "execute", _counted)
+        await maybe_await(queue.start())
+        try:
+            await _eventually(_quiet)
+        finally:
+            await maybe_await(queue.stop())
+    assert statements["n"], "the worker never looked at the queue"
+
+
 async def test_a_change_whose_acknowledgement_fails_still_runs_and_holds_nothing(env):
     """The change is saved before the member is answered, so an answer Discord refuses does not
     undo it: it runs, and with no acknowledgement to update its outcome stands in the log channel."""
@@ -1664,7 +1699,7 @@ async def test_a_change_whose_acknowledgement_fails_still_runs_and_holds_nothing
 
 
 async def test_a_fault_acknowledging_a_saved_change_still_returns_its_id_and_runs_it(
-    env, caplog
+    env, caplog, monkeypatch
 ):
     """A database fault while the saved change is acknowledged (here the look-up of a stopped job
     the acknowledgement would name) is not the request's failure: `ask` still returns the change's
@@ -1672,17 +1707,18 @@ async def test_a_fault_acknowledging_a_saved_change_still_returns_its_id_and_run
     told of no failure; and the fault is logged on the host with its traceback."""
     ran: list[str] = []
     queue = _queue(env, _type(steps=[_act("a", ran)]))
-    looked_up = queue._stopped_jobs
-    faults = {"left": 1}
+    asker = asyncio.current_task()
+    saved: list[str] = []
 
-    async def _stopped_jobs(*args, **kwargs):
-        # Only the acknowledgement's look-up, by lane, faults: the dispatcher's is left alone.
-        if faults["left"] and "lane" in kwargs and not kwargs.get("without_notice"):
-            faults["left"] -= 1
-            raise sqlite3.OperationalError("database is locked")
-        return await looked_up(*args, **kwargs)
+    def _first_read_after_the_save(sql, _values) -> bool:
+        # The request's own alone: the worker's reads are left.
+        if asyncio.current_task() is not asker:
+            return False
+        if sql.startswith("INSERT INTO queued_change"):
+            saved.append(sql)
+        return bool(saved) and sql.startswith("SELECT")
 
-    queue._stopped_jobs = _stopped_jobs
+    failed = one_database_fault(monkeypatch, _first_read_after_the_save)
     interaction = member_interaction(env.bot)
 
     await maybe_await(queue.start())
@@ -1690,6 +1726,7 @@ async def test_a_fault_acknowledging_a_saved_change_still_returns_its_id_and_run
         await asyncio.sleep(0.05)  # the worker has found nothing to do and sleeps until woken
         with caplog.at_level(logging.ERROR):
             change_id = await _ask(env, interaction=interaction)
+        assert failed
 
         async def _done() -> bool:
             return await _states(env) == ["DONE"]
@@ -1701,7 +1738,6 @@ async def test_a_fault_acknowledging_a_saved_change_still_returns_its_id_and_run
     [row] = await change_rows(env.db_path)
     assert change_id == row["id"]
     assert ran == ["a"]
-    assert faults["left"] == 0
     assert _acknowledges(acknowledgement(interaction))
     assert "fail" not in (acknowledgement(interaction) + updated_reply(interaction)).lower()
     assert any(
@@ -2182,8 +2218,7 @@ async def test_a_change_asked_while_the_queue_is_stopped_joins_the_back_and_says
 @pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 async def test_a_job_stuck_on_a_fault_of_the_bot_is_tried_once_more_and_then_waits(env):
     """A job fails on a bug in the bot. It is tried again a minute later, and fails again: no try
-    follows, a day on included, nothing says so in a line of its own, and the worker is set to wake
-    for none."""
+    follows, a day on included, and nothing says so in a line of its own."""
     ran: list[str] = []
     _queue(env, _type(steps=[_fails_while({"fail": RuntimeError("boom")}, ran=ran)]))
 
@@ -2202,7 +2237,6 @@ async def test_a_job_stuck_on_a_fault_of_the_bot_is_tried_once_more_and_then_wai
 
     assert ran == ["post", "post"]
     assert await _lines(env) == lines
-    assert await env.bot.change_queue._seconds_to_next_try() is None
 
 
 @pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
@@ -2301,16 +2335,8 @@ async def test_a_fault_while_recording_a_stop_is_logged_and_the_job_is_tried_aga
     monkeypatch.setattr(change_queue, "WORKER_PAUSE_AFTER_FAULT", 0.01)
     ran: list[str] = []
     queue = _queue(env, _type(steps=[_fails_while({"fail": RuntimeError("boom")}, ran=ran)]))
-    record_stop = queue._stop
-    calls = {"n": 0}
-
-    async def _locked_once(*args, **kwargs):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            raise sqlite3.OperationalError("database is locked")
-        return await record_stop(*args, **kwargs)
-
-    monkeypatch.setattr(queue, "_stop", _locked_once)
+    failed = one_database_fault(
+        monkeypatch, lambda sql, _values: sql.startswith("UPDATE") and "failing_since" in sql)
 
     await _ask(env)
     await maybe_await(queue.start())
@@ -2322,6 +2348,7 @@ async def test_a_fault_while_recording_a_stop_is_logged_and_the_job_is_tried_aga
     finally:
         await maybe_await(queue.stop())
 
+    assert failed
     assert ran == ["post", "post"]
     assert (await stopped_job(env.db_path))["tries"] == 1
     assert any("database is locked" in str(r.exc_info[1]) for r in _host_errors(caplog))
@@ -2406,7 +2433,7 @@ async def test_a_change_ended_at_its_check_leaves_no_timer_behind(env):
     await discard_job(env.bot)
     env.clock.advance(minutes=2)
 
-    assert await queue._seconds_to_next_try() is None
+    await _comes_to_rest(queue)
 
     await _stopped_at_check("raise", payload={"n": 2}, origin=api.ChangeOrigin.BOT)
     mode["verdict"] = "not_due"
@@ -2414,7 +2441,7 @@ async def test_a_change_ended_at_its_check_leaves_no_timer_behind(env):
     await run_queue(env.bot)
     env.clock.advance(minutes=2)
 
-    assert await queue._seconds_to_next_try() is None
+    await _comes_to_rest(queue)
 
     await _stopped_at_check("raise", payload={"n": 3})
     mode["verdict"] = "refuse"
@@ -2422,7 +2449,7 @@ async def test_a_change_ended_at_its_check_leaves_no_timer_behind(env):
     await run_queue(env.bot)
     env.clock.advance(minutes=2)
 
-    assert await queue._seconds_to_next_try() is None
+    await _comes_to_rest(queue)
     assert await _states(env) == ["DISCARDED", "DROPPED", "REFUSED"]
     assert ran == []
 
@@ -2528,11 +2555,11 @@ async def test_a_change_stopped_at_its_check_and_then_refused_or_dropped_leaves_
 
     await _stopped_at_check("refuse", "not_due", origin=api.ChangeOrigin.BOT)
 
-    assert await queue._seconds_to_next_try() is None
+    await _comes_to_rest(queue)
 
     await _stopped_at_check("raise", "refuse", payload={"n": 2})
 
-    assert await queue._seconds_to_next_try() is None
+    await _comes_to_rest(queue)
     env.bot.log_channel.fails = None
     await run_queue(env.bot)
 

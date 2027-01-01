@@ -37,7 +37,9 @@ id 6500 and records what it is sent.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import sqlite3
 from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -1937,9 +1939,20 @@ async def test_a_withdrawal_disarms_the_signup_s_24_hours_and_writes_one_withdra
     assert f"<@{SIGNING_UP}>" in withdrawn[0]
 
 
+def _a_save_is_open(db_path: str) -> bool:
+    """Whether a save holds the database as this is called: a second one cannot begin."""
+    with contextlib.closing(sqlite3.connect(db_path, timeout=0, isolation_level=None)) as asker:
+        try:
+            asker.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError:
+            return True
+        asker.execute("ROLLBACK")
+        return False
+
+
 async def test_a_signup_s_end_looks_the_driver_up_before_its_save_not_in_it(tmp_path, monkeypatch):
     """Kevin presses Cancel Signup and the queue runs. The driver is named by a job of his own
-    (`name_driver`) before `end`, with the queue's write lock not held, so the save that ends the
+    (`name_driver`) before `end`, while no save holds the database, so the save that ends the
     signup waits on no second connection [ARC-DAT-006]; the line it writes still names him."""
     from leaguebot.signup.services import wizard_changes
 
@@ -1948,7 +1961,7 @@ async def test_a_signup_s_end_looks_the_driver_up_before_its_save_not_in_it(tmp_
     real = wizard_changes.name_of_member
 
     async def _spy(bot: Any, member_id: Any) -> str:
-        held.append(league.bot.change_queue._writing.locked())
+        held.append(_a_save_is_open(league.db_path))
         return await real(bot, member_id)
 
     monkeypatch.setattr(wizard_changes, "name_of_member", _spy)

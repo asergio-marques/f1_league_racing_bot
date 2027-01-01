@@ -1,7 +1,7 @@
 """Retry and Discard: the buttons on the stop notice of the job the queue is stopped at (#439).
 
 The owner's rule (2026-10-02): a job that fails stops the queue until it is cleared. A league
-manager or admin may press Retry at any time, and after the hour it is the only way on; a league
+manager or admin may press Retry at any time, beside the tries the bot makes on its own; a league
 admin may press Discard, which drops the job and lets the queue run on, recorded with what was not
 done. The buttons sit on the one ❌ message the stop posts to the log channel, and still work after
 a restart. `docs/design/architecture.md`, "How a change is carried out", designs it. The dummy
@@ -38,6 +38,7 @@ from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the f
     env,
 )
 from tests.support.change_queue import (
+    ADMIN_ROLE_ID,
     LOG_CHANNEL_WARNING,
     SERVER_ID,
     discard_job,
@@ -451,7 +452,7 @@ async def test_the_stop_notice_loses_its_buttons_once_the_job_clears(env):
 
 
 async def test_a_stop_notice_that_cannot_be_formed_leaves_the_stop_and_is_posted_at_a_later_try(
-    env, caplog
+    env, caplog, monkeypatch
 ):
     """A database fault forming a stop notice (here the look-up of whether it is to mention the
     league admins) leaves the stop standing with no notice landed, the fault logged on the host;
@@ -459,16 +460,16 @@ async def test_a_stop_notice_that_cannot_be_formed_leaves_the_stop_and_is_posted
     holder = {"fail": RuntimeError("boom")}
     queue = _queue(env, _type(steps=[_fails_while(holder,
                                                   describe=_described("posting the dummy"))]))
-    looked_up = queue._admins_to_notify
     faults = {"left": 1}
 
-    async def _admins_to_notify(*args, **kwargs):
+    def _admin_role(_config):
         if faults["left"]:
             faults["left"] -= 1
             raise sqlite3.OperationalError("database is locked")
-        return await looked_up(*args, **kwargs)
+        return ADMIN_ROLE_ID
 
-    queue._admins_to_notify = _admins_to_notify
+    config = env.bot.config_service.get_server_config.return_value
+    monkeypatch.setattr(type(config), "league_admin_role_id", property(_admin_role), raising=False)
 
     await _ask(env)
     with caplog.at_level(logging.ERROR):
@@ -1175,8 +1176,8 @@ async def test_retry_still_clears_an_undiscardable_job(env):
 
 
 async def test_the_stop_notice_of_an_undiscardable_job_keeps_both_buttons(env):
-    """The stop notice of an undiscardable job carries Retry and Discard as any notice does, the
-    one persistent view serving every notice, and keeps both after a Discard is refused."""
+    """The stop notice of an undiscardable job carries Retry and Discard, as every notice but a
+    failed edit's does, and keeps both after a Discard is refused."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     job = await _stop_undiscardable(env, holder, ran)
