@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the fixture
+    NAMED,
     _lines,
     _queue,
     _scratch,
@@ -24,6 +25,7 @@ from tests.support.change_queue import (
     updated_reply,
 )
 from tests.support.queue_jobs import (
+    WHAT,
     World,
     ask_job,
     busy_database,
@@ -41,11 +43,12 @@ PRO = "division:1"
 
 
 def _told_nothing_was_saved(interaction: Any) -> bool:
-    """Whether the member was told that nothing was saved, that the fault is the bot's, to ask
-    again, and where it is recorded."""
+    """Whether the member was told what failed, that nothing was saved, that the fault is the
+    bot's, to ask again, and where it is recorded."""
     reply = updated_reply(interaction)
-    return (reply.startswith("❌") and "othing was saved" in reply and "fault in the bot" in reply
-            and "again" in reply and "recorded in the log channel" in reply)
+    return (reply.startswith("❌") and WHAT in reply and "othing was saved" in reply
+            and "fault in the bot" in reply and "again" in reply
+            and "recorded in the log channel" in reply)
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_SAVES)
@@ -140,17 +143,21 @@ async def test_a_save_that_meets_a_busy_database_is_tried_three_times_at_once(en
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_SAVES)
-@pytest.mark.parametrize("where, error, tries", [
-    pytest.param("fails", busy_database(), 3, id="the database still busy at the third try"),
-    pytest.param("fails", RuntimeError("boom"), 1, id="a bug in the save"),
-    pytest.param("check_fails", RuntimeError("boom"), 0, id="a bug in the check"),
+@pytest.mark.parametrize("where, error, tries, fault", [
+    pytest.param("fails", busy_database(), 3, "the bot could not read or write its database",
+                 id="the database still busy at the third try"),
+    pytest.param("fails", RuntimeError("boom"), 1, "the bot hit an internal fault",
+                 id="a bug in the save"),
+    pytest.param("check_fails", RuntimeError("boom"), 0, "the bot hit an internal fault",
+                 id="a bug in the check"),
 ])
 async def test_a_member_s_save_that_fails_is_undone_and_they_are_told_to_ask_again(
-    env, where, error, tries,
+    env, where, error, tries, fault,
 ):
-    """A member's save fails as it runs. What it wrote is undone; the member is told that nothing
-    was saved, that the fault is the bot's, to ask again, and where it is recorded; the log channel
-    names it. It is not tried again, and the save behind it goes through [COR-QUE-043]."""
+    """A member's save fails as it runs. What it wrote is undone; the member is told what failed,
+    that nothing was saved, that the fault is the bot's, to ask again, and where it is recorded; one
+    line in the log channel names the command, the member and the kind of fault. It is not tried
+    again, and the save behind it goes through [COR-QUE-043, COR-FLT-004]."""
     world = World()
     _queue(env, save_kind(world))
     interaction = member_interaction(env.bot)
@@ -167,7 +174,7 @@ async def test_a_member_s_save_that_fails_is_undone_and_they_are_told_to_ask_aga
     assert await unfinished(env) == []
     assert _told_nothing_was_saved(interaction)
     [line] = [line for line in await _lines(env) if "❌" in line]
-    assert "`/made-up`" in line and "`Admin`" in line
+    assert all(named in line for named in (WHAT, NAMED, fault))
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_SAVES)
@@ -266,7 +273,8 @@ async def test_what_was_done_on_discord_for_a_save_that_does_not_go_through_is_u
 async def test_a_member_s_save_whose_work_on_discord_fails_is_dropped_without_another_try(env):
     """A member's save needs a channel made and a role given, and Discord refuses the role. Nothing
     is saved, the member is told so and to ask again, the channel is undone, and the role is not
-    tried again later [COR-QUE-043]."""
+    tried again later. One line in the log channel names the command, the member and that Discord
+    refused [COR-QUE-043, COR-FLT-004]."""
     world = World(fails={"role": missing_access()})
     _queue(env, save_kind(world), work_kind(world))
     interaction = member_interaction(env.bot)
@@ -282,3 +290,5 @@ async def test_a_member_s_save_whose_work_on_discord_fails_is_dropped_without_an
     assert await _scratch(env) == []
     assert await unfinished(env) == []
     assert _told_nothing_was_saved(interaction)
+    [line] = [line for line in await _lines(env) if "❌" in line]
+    assert all(named in line for named in (WHAT, NAMED, "Discord refused"))
