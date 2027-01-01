@@ -804,7 +804,8 @@ class ChangeQueue:
             async with self._locks.writing, get_connection(self._db_path) as db:
                 await db.execute("BEGIN IMMEDIATE")
                 saved = await self._insert(
-                    db, change_type, payload, origin=origin, member=member, what=what
+                    db, change_type, payload, origin=origin, member=member, what=what,
+                    now=self._clock(),
                 )
                 if saved is not None:
                     await db.commit()
@@ -838,6 +839,7 @@ class ChangeQueue:
         origin: ChangeOrigin,
         member: Any,
         what: str,
+        now: datetime,
         check_repeat: bool = True,
     ) -> tuple[int, int | None] | None:
         """Write *change_type*'s change and its opening steps on *db*, whose transaction is open:
@@ -849,7 +851,7 @@ class ChangeQueue:
         return await self._write_change(
             db, change_type, payload, origin=origin, actor_id=getattr(member, "id", None),
             actor_name=None if member is None else str(member),
-            actor_display=getattr(member, "display_name", None), what=what,
+            actor_display=getattr(member, "display_name", None), what=what, now=now,
         )
 
     async def _write_change(
@@ -863,14 +865,18 @@ class ChangeQueue:
         actor_name: str | None,
         actor_display: str | None,
         what: str,
+        now: datetime,
         needed_by: int | None = None,
     ) -> tuple[int, int | None]:
         """Write the row of *change_type*'s change and its opening steps on *db*: its id and the id
         of its first job. A post that already waits is not written again: the id of the change
         that waits for it is given, with no job. A save is written with the work on Discord it
         needs first, each a job of the bot's own marked as done for it (*needed_by*), and takes its
-        turn once nothing is left for it to wait for."""
-        columns = change_type.job_columns(payload, self._clock())
+        turn once nothing is left for it to wait for.
+
+        *now* is read once by the save that writes, and handed to everything it writes: posts one
+        save makes due at once share their due time, so that their places and parts order them."""
+        columns = change_type.job_columns(payload, now)
         if needed_by is not None:
             columns = dataclasses.replace(columns, needed_by=needed_by)
         if columns.work is WorkKind.POST and columns.name is not None:
@@ -894,7 +900,7 @@ class ChangeQueue:
                 await self._write_change(
                     db, self._type(work.do.kind), work.do.payload, origin=ChangeOrigin.BOT,
                     actor_id=actor_id, actor_name=actor_name, actor_display=actor_display,
-                    what=work.do.what, needed_by=change_id,
+                    what=work.do.what, now=now, needed_by=change_id,
                 )
             await queue_store.give_turns(db)
         return change_id, first_job
@@ -1068,6 +1074,7 @@ class ChangeQueue:
             async with self._locks.writing, get_connection(self._db_path) as db:
                 await db.execute("BEGIN IMMEDIATE")
                 first = saved = None
+                now = self._clock()
                 # The change asked for is checked for a repeat first, for what is written ahead of
                 # it would otherwise be the last change on its lane.
                 if not await self._repeats(db, change_type, payload):
@@ -1075,11 +1082,11 @@ class ChangeQueue:
                         first = await self._insert(
                             db, ahead_type, ahead.payload, origin=ahead.origin,
                             member=member if ahead.origin is ChangeOrigin.MEMBER else None,
-                            what=ahead.what,
+                            what=ahead.what, now=now,
                         )
                     saved = await self._insert(
                         db, change_type, payload, origin=origin, member=member, what=what,
-                        check_repeat=False,
+                        now=now, check_repeat=False,
                     )
                 if saved is not None:
                     await db.commit()
@@ -1808,8 +1815,9 @@ class ChangeQueue:
                     if change["work"] == WorkKind.SAVE.value:
                         await queue_store.drop_first_work(db, change["id"], failed=failed_work)
                         undoing = await self._undoing(db, change)
+                    now = self._clock()
                     for follow_on in (*follow_ons, *undoing):
-                        await self._ask_on(db, change, follow_on)
+                        await self._ask_on(db, change, follow_on, now=now)
                 await db.commit()
             except BaseException:
                 await db.rollback()
@@ -2631,8 +2639,9 @@ class ChangeQueue:
         where the mark updated no row: the change was removed under the worker (by a factory
         reset), so nothing of the step is saved and the host's log says so.
         """
+        now = self._clock()
         if not await queue_store.finish_job(
-            db, change["id"], row["position"], result.result, at=self._clock()
+            db, change["id"], row["position"], result.result, at=now
         ):
             log.warning(
                 "change %s was removed while its step %r ran, so nothing of the step was saved",
@@ -2660,7 +2669,7 @@ class ChangeQueue:
                     linked_id = line_id
         await self._plan_steps(db, change, row, result.then)
         for follow_on in result.follow_ons:
-            await self._ask_on(db, change, follow_on)
+            await self._ask_on(db, change, follow_on, now=now)
         return SavedLines(ids, linked_id)
 
     @staticmethod
@@ -2684,9 +2693,11 @@ class ChangeQueue:
             )
 
     async def _ask_on(
-        self, db: aiosqlite.Connection, change: aiosqlite.Row, follow_on: FollowOn
+        self, db: aiosqlite.Connection, change: aiosqlite.Row, follow_on: FollowOn, *,
+        now: datetime,
     ) -> None:
-        """Queue *follow_on* as a change of the bot's for the same actor, in the step's save.
+        """Queue *follow_on* as a change of the bot's for the same actor, in the step's save, made
+        at that save's *now*.
 
         It is never refused as a repeat: the step that asks for it has just run, so what it asks
         for is wanted whatever was asked for before.
@@ -2695,7 +2706,7 @@ class ChangeQueue:
         change_id, _first_job = await self._write_change(
             db, change_type, follow_on.payload, origin=ChangeOrigin.BOT,
             actor_id=change["actor_id"], actor_name=change["actor_name"],
-            actor_display=change["actor_display"], what=follow_on.what,
+            actor_display=change["actor_display"], what=follow_on.what, now=now,
         )
         if (change["work"] == WorkKind.SAVE.value and isinstance(change_type, JobType)
                 and isinstance(change_type.job, PostJob)):
@@ -2749,15 +2760,16 @@ class ChangeQueue:
                 line_id = await self._router.queue_log_on(db, line)
                 if line_id is not None:
                     line_ids.append(line_id)
+            now = self._clock()
             if told is not None:
-                await self._ask_on(db, change, told)
+                await self._ask_on(db, change, told, now=now)
             if change["needed_by"] is not None:
                 save = await queue_store.change_row(db, change["needed_by"])
                 if save is not None and save["state"] in (
                     ChangeState.REFUSED.value, ChangeState.DROPPED.value,
                 ):
                     for undo in await self._undoing(db, save, change):
-                        await self._ask_on(db, save, undo)
+                        await self._ask_on(db, save, undo, now=now)
             await db.commit()
         await self._tell_off_worker(
             lambda: self._tell_finished(change, step_rows, line_ids))
@@ -2937,7 +2949,7 @@ def make_change_queue(
         type_of=lambda kind: queue._types.get(kind),
         name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
         owed_pictures=lambda change, row, kept: queue._owed_pictures(change, row, kept),
-        ask_on=lambda db, change, follow_on: queue._ask_on(db, change, follow_on),
+        ask_on=lambda db, change, follow_on, now: queue._ask_on(db, change, follow_on, now=now),
         undoing=lambda db, save: queue._undoing(db, save),
         tell=ChangeQueue._tell,
         forget_retry=lambda job_id: queue._forget_retry(job_id),

@@ -80,7 +80,7 @@ class Discards:
         owed_pictures: Callable[
             [aiosqlite.Row, aiosqlite.Row, dict[str, Any] | None], PictureLines
         ],
-        ask_on: Callable[[aiosqlite.Connection, aiosqlite.Row, FollowOn], Awaitable[None]],
+        ask_on: Callable[[aiosqlite.Connection, aiosqlite.Row, FollowOn, datetime], Awaitable[None]],
         undoing: Callable[
             [aiosqlite.Connection, aiosqlite.Row], Awaitable[tuple[FollowOn, ...]]
         ],
@@ -104,7 +104,7 @@ class Discards:
         self._name_job = name_job
         # What the log is still owed of the pictures of a job that will post nothing more.
         self._owed_pictures = owed_pictures
-        # Queues a follow-on of a change in the caller's save.
+        # Queues a follow-on of a change in the caller's save, made at that save's time.
         self._ask_on = ask_on
         # What undoes the work on Discord done for a save that will not go through.
         self._undoing = undoing
@@ -391,7 +391,7 @@ class Discards:
                         now=now,
                     )
                     for follow_on in follow_ons:
-                        await self._ask_on(db, change, follow_on)
+                        await self._ask_on(db, change, follow_on, now)
                 await db.commit()
             except BaseException:
                 await db.rollback()

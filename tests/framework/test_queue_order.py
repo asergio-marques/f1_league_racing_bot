@@ -164,3 +164,34 @@ async def test_a_failed_edit_or_deletion_holds_back_no_post_even_one_that_waits_
 
     assert world.done == ["sheet", "review"]
     assert await unfinished(env) == ["call"]
+
+
+async def test_posts_one_save_asks_for_go_up_by_their_place_however_the_clock_reads(env):
+    """A save asks for the calendar and then the verdicts, whose place is ahead of the calendar's,
+    while the clock moves on at every reading. The verdicts go up first."""
+    from dataclasses import replace
+
+    from leaguebot.framework.models.change import FollowOn, StepResult
+
+    world = World()
+
+    async def _run(db, ctx):
+        world.done.append("save")
+        return StepResult(follow_ons=tuple(
+            FollowOn(name, {"name": name, "queue": ctx.payload["queue"]}, name)
+            for name in ("calendar", "verdicts")
+        ))
+
+    _queue(env, replace(save_kind(world), run=_run), post_kind(world, "calendar", place=5),
+           post_kind(world, "verdicts", place=2))
+
+    def _ticking():
+        env.clock.advance(microseconds=1)
+        return env.clock.now
+
+    env.bot.change_queue._clock = _ticking
+    await ask_job(env, "save", "result", queue=PRO)
+
+    await run_queue(env.bot)
+
+    assert world.done == ["save", "verdicts", "calendar"]
