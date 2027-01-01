@@ -32,8 +32,6 @@ from tests.support.queue_jobs import (
     work_kind,
 )
 
-_NO_WORK = "#1206: no one class does the bot's work on Discord, and no job is made for it"
-
 LIAM = 101
 DIVISION_ROLE = 801
 TEAM_ROLE = 811
@@ -168,7 +166,6 @@ async def test_a_refused_role_holds_only_what_names_it_and_is_tried_again(env):
     assert world.done[3:] == ["role", "welcome"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WORK)
 async def test_discarding_a_role_names_what_to_do_by_hand_and_ends_the_wait_for_it(env):
     """A league admin discards the role Discord refuses. The log channel says what is left to do by
     hand, the role is not tried again, and the post that waited for it goes up."""

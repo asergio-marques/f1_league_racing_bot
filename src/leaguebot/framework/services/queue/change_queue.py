@@ -2785,6 +2785,7 @@ def make_change_queue(
         name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
         owed_pictures=lambda change, row, kept: queue._owed_pictures(change, row, kept),
         ask_on=lambda db, change, follow_on: queue._ask_on(db, change, follow_on),
+        undoing=lambda db, save: queue._undoing(db, save),
         tell=ChangeQueue._tell,
         forget_retry=lambda job_id: queue._forget_retry(job_id),
         release=lambda change: queue._release(change),

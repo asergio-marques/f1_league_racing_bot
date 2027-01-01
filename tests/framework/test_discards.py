@@ -47,8 +47,6 @@ from tests.support.queue_jobs import (
     work_kind,
 )
 
-_NO_DISCARDS = "#1206: the queue has no posts, saves and work on Discord of its own to discard"
-
 PRO = "division:1"
 CHECK_IN = 602
 
@@ -127,7 +125,6 @@ async def test_discarding_a_post_the_league_needs_is_refused_saying_what_would_b
     assert world.done == ["review message", "sheet"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 async def test_a_discarded_deletion_names_the_message_to_delete_by_hand(env):
     """Discord refuses the deletion of an old calendar. Its notice has both buttons, unlike that of a
     failed edit. A league admin discards it: the line names the message to delete by hand

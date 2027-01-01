@@ -38,6 +38,7 @@ from leaguebot.framework.services.queue.change_types import (
     DiscardedContext,
     SavedLines,
 )
+from leaguebot.framework.services.queue.job_kinds import JobType
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import worker_of
 from leaguebot.framework.services.queue.replies import Replies
@@ -80,6 +81,9 @@ class Discards:
             [aiosqlite.Row, aiosqlite.Row, dict[str, Any] | None], PictureLines
         ],
         ask_on: Callable[[aiosqlite.Connection, aiosqlite.Row, FollowOn], Awaitable[None]],
+        undoing: Callable[
+            [aiosqlite.Connection, aiosqlite.Row], Awaitable[tuple[FollowOn, ...]]
+        ],
         tell: Callable[[discord.Interaction, str], Awaitable[None]],
         forget_retry: Callable[[int], None],
         release: Callable[[aiosqlite.Row], None],
@@ -101,6 +105,8 @@ class Discards:
         self._owed_pictures = owed_pictures
         # Queues a follow-on of a change in the caller's save.
         self._ask_on = ask_on
+        # What undoes the work on Discord done for a save that will not go through.
+        self._undoing = undoing
         # Answers the member who pressed, seen by them alone.
         self._tell = tell
         self._forget_retry = forget_retry
@@ -125,7 +131,8 @@ class Discards:
         done, the mark holding as `standing` a link to each message the job left standing, where
         it left any (`StepView.left_standing`), and the request's later jobs run on; a change that had not started, which stopped
         at its check, ends DISCARDED whole. The same save writes the log line naming the admin,
-        job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. Then the
+        job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. A save is dropped
+        whole, and what was done on Discord for it is undone by jobs asked in the same save. Then the
         worker is woken and the notice loses its buttons.
 
         A press that is not refused at once is acknowledged, then waits for the stopped lane's own
@@ -183,8 +190,9 @@ class Discards:
                     name = await self._name_job(change, steps, job)
                     # A job that waits to be tried again reads as not started, and is its
                     # step's to discard all the same.
+                    # A save goes whole too, with the work done on Discord for it undone.
                     started = (change["state"] == ChangeState.RUNNING.value
-                               or change["work"] != WorkKind.STEPS.value)
+                               or change["work"] in (WorkKind.POST.value, WorkKind.DISCORD.value))
                     now = self._now()
                     follow_ons = () if started else self._discard_follow_ons(change)
                     saved = await self._save_discard(
@@ -259,6 +267,14 @@ class Discards:
                       change["id"], exc_info=True)
             return ()
 
+    def _left_by_hand(self, change: aiosqlite.Row) -> str | None:
+        """What is left to do by hand where the job of *change* is discarded, as its kind says
+        (`job_kinds`); None where there is nothing, and for a change with a chain of steps."""
+        change_type = self._type_of(change["kind"])
+        if not isinstance(change_type, JobType) or change_type.job is None:
+            return None
+        return change_type.job.by_hand(json.loads(change["payload"]))
+
     async def _standing_links(self, job: aiosqlite.Row) -> tuple[str, ...]:
         """A link to each message the job *job* keeps as left standing (`new`, one id or a list,
         in `channel_id`), for its Discard's line and for the change's outcome to name. They are
@@ -309,10 +325,16 @@ class Discards:
                     dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
                 else:
                     dropped = await queue_store.discard_change(db, change["id"])
+                    if dropped and change["work"] == WorkKind.SAVE.value:
+                        await queue_store.drop_first_work(db, change["id"], failed=None)
+                        follow_ons = (*follow_ons, *await self._undoing(db, change))
                 if dropped:
                     line_id = await self._router.queue_log_on(
                         db,
-                        discarded_line(presser, job["id"], name, change["what"], standing),
+                        discarded_line(
+                            presser, job["id"], name, change["what"], standing,
+                            self._left_by_hand(change),
+                        ),
                     )
                     if line_id is not None:
                         ids.append(line_id)

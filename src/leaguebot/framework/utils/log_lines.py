@@ -66,7 +66,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.member_names import interaction_member, member_named  # noqa: F401
-from leaguebot.utils.messages import CODE_SPAN, chunk_message
+from leaguebot.utils.messages import CODE_SPAN, ROLE_MENTION, USER_MENTION, chunk_message
 
 log = logging.getLogger(__name__)
 
@@ -429,14 +429,21 @@ def retry_failed_line(
 
 
 def discarded_line(
-    named: str, job_id: int, job: str, request: str, standing: Sequence[str] = ()
+    named: str, job_id: int, job: str, request: str, standing: Sequence[str] = (),
+    by_hand: str | None = None,
 ) -> str:
     """The log channel's line for *named*, a league admin, discarding job *job_id*, *job* being
     what it does and *request* the change it belongs to: what was not done is beneath it, and
-    then a link to each message of *standing*, those the job's post left standing."""
+    then a link to each message of *standing*, those the job's post left standing, and what is
+    left to do *by_hand*, where there is anything. Words naming a member or a role are set as code,
+    so that they name without notifying and read as written."""
     line = f"{named} | Discard job #{job_id} | Discarded\n  not done: {job} for {request}"
     if standing:
         line += f"\n  left standing, to delete by hand: {', '.join(standing)}"
+    if by_hand:
+        mentions = re.search(f"{USER_MENTION}|{ROLE_MENTION}", by_hand)
+        said = f"`{by_hand}`" if mentions and "`" not in by_hand else by_hand
+        line += f"\n  to do by hand: {said}"
     return line
 
 
