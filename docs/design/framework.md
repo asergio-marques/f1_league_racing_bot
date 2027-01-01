@@ -268,7 +268,7 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   picture names the one line of its result that holds the picture's notices (`StepResult.linked`);
   once the job's save has committed and its lines are delivered (`OutputRouter.deliver_queued`
   returns each delivered line's link), the queue keeps the link for the job on the change's held
-  reply (`_Held`) and hands it to the outcome as `StepView.log_link`, so the log message is written
+  reply (`Held`) and hands it to the outcome as `StepView.log_link`, so the log message is written
   before the reply that points at it. A restart loses it with the reply it feeds, and a log channel
   that refuses costs the link alone. An outcome lists the notices through `drawn_notices_of` or
   `drawn_notices_in` and `drawn_notices_section`, so every reply words them alike [ARC-ERR-012], in
@@ -296,13 +296,13 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   *Rejected:* registering by the change's id after the ask, which leaves a moment in which the
   change can finish; and making the command's reply the change's own, which would change its words
   and its refusals (`test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done`).
-- **A note added to a reply stays in it** (`_Held.notes`): the change's own later updates, a stop
+- **A note added to a reply stays in it** (`Held.notes`): the change's own later updates, a stop
   and the outcome after a retry, carry it again, so a follow-on on another lane that finishes
   between two of them is not overwritten. One that the new words leave no room for is sent on its
   own then. *Rejected:* keeping only the notes that arrive before the first update, which loses one
   added to a stop's words
   (`test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again`).
-- **A note the reply has no room for is sent on its own** (`ChangeQueue._add_note`), a private
+- **A note the reply has no room for is sent on its own** (`Replies._add_note`), a private
   follow-up to the same member, the reply left as it stands. *Rejected:* rewriting the reply with
   the note: an update sends every part after the first as a new message, so a long reply noted
   twice would repeat its tail

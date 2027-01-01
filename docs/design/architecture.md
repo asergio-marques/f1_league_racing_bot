@@ -1250,9 +1250,9 @@ set a channel and press Retry, and a stop that cannot be discarded would hold th
 that setting waited behind it. No stopped job, its own remedy's or another's, may hold either kind
 up. Each change type gives `overtakes_a_stop=True` (`Setting.repairs_the_bot`, set on each such
 setting and read once by `setting_change`, never a list of kinds kept by the queue). Where a lane's
-head is stopped and not yet due for a try, and a queued change behind it is of such a kind, `_heads`
-and `_choose` take that change instead: the lane still works one change at a time, and the choice is
-still deterministic, but a repair jumps the queue behind a stop rather than wait with everything
+head is stopped and not yet due for a try, and a queued change behind it is of such a kind,
+`QueueOrder.heads` and `_choose` take that change instead: the lane still works one change at a time,
+and the choice is still deterministic, but a repair jumps the queue behind a stop rather than wait with everything
 else. The stopped head itself stays stopped, and every ordinary change still waits its turn behind
 it. Every other setting, the module switches and the base and driver roles among them, keeps the
 plain rule, one change at a time in the order asked.
@@ -1318,8 +1318,8 @@ reporting through `post_log`), and leave the swap unrecorded on the change's job
   *Held by:* in part:
   `test_amendment_revert.py::test_the_sweep_skips_an_amendment_whose_stage_is_in_hand`.
 
-Nothing else overtakes a stopped job, so what runs outside the queue asks the queue what is in hand
-(`unfinished` or `in_hand`). Where Discord answers that a message is already gone, a job that
+No other change with a chain of steps on its lane overtakes a stopped one, so what runs outside the
+queue asks the queue what is in hand (`unfinished` or `in_hand`). Where Discord answers that a message is already gone, a job that
 deletes it is done, and one that edits it is done too, with a line in the log channel saying the
 message was gone [ARC-CHG-029].
 
@@ -1379,9 +1379,10 @@ well, which a setting running past the stop may hold, reads the job again under 
 lets the asking lock go and delivers its lines under the lane's alone, so that the lane's worker
 cannot write the change's reply before them and no other lane's request waits for the log channel.
 *Rejected:* delivering under the asking lock, which holds every lane's requests behind a slow log
-channel; and under no lock, where the reply can be written before the lines it links to. A press on a save takes the save worker's
-own lock where this says the asking lock [ARC-CHG-046], and a Discard of one tells its lines with
-the worker's lock let go, so that the save worker waits for nothing on Discord.
+channel; and under no lock, where the reply can be written before the lines it links to. A press on
+a save takes the save worker's own lock where this says the asking lock [ARC-CHG-046], and a Discard
+of one tells its lines with the worker's lock let go, so that the save worker waits for nothing on
+Discord: a save goes whole, so no worker is left to write its reply before them.
 
 **A stopped job keeps what its pictures said** on its result, beside what else a failure kept: the
 lines and notices of each picture drawn, each picture never posted with why and what became of the
@@ -2204,7 +2205,7 @@ lane where it fails [ARC-CHG-023]. The rule has two halves:
   reasons. One is the owner's own `!sync` command (`guild_sync` in the entry point): it deletes the
   owner's message and posts a note that deletes itself, which is a prefix command's reply. The other
   is the queue's edit of a member's own acknowledgement, or of a command's reply lent to a change
-  (`ChangeQueue._update_reply`), which answers the member and posts in no channel.
+  (`Replies.update`), which answers the member and posts in no channel.
 
 The four kinds excepted, each with its reason:
 
