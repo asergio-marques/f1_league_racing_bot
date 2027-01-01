@@ -32,6 +32,7 @@ is left empty here and the division delete runs.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Iterable
@@ -50,6 +51,7 @@ from tests.support.delete_hooks import (
     delete_hooks,
 )
 from tests.support.driver_transitions import REASSIGNED_AT, reassigned
+from tests.support.weather_posts import DRAW, FORECAST, division_queue, phase_subject, round_subject
 
 #: A column with no foreign key that names a core row all the same, by what it is called.
 REFERENCE_BY_NAME = {
@@ -365,6 +367,69 @@ async def test_every_delete_leaves_no_orphan(tmp_path, deleted):
         if _sorted(after[table]) != _sorted(expected[table])
     }
     assert left == {}, f"tables not as the delete should leave them: {sorted(left)}"
+
+
+#: The rounds of `test_the_posts_steps_and_jobs_of_what_is_deleted_go_with_it`, each with its
+#: division: divisions 1 and 2 are of season 1, in setup, and division 3 of the completed season 2.
+_ROUNDS = {1: 1, 10: 1, 3: 2, 4: 3}
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1206: there is no record of posts and timed steps to delete yet")
+@pytest.mark.parametrize("deleted, left", [
+    pytest.param("round", {10, 3, 4}, id="a round"),
+    pytest.param("division", {3, 4}, id="a division"),
+    pytest.param("season", {4}, id="a season"),
+])
+async def test_the_posts_steps_and_jobs_of_what_is_deleted_go_with_it(tmp_path, deleted, left):
+    """Each of four rounds has a forecast up and an earlier one discarded, a draw that was reached
+    and a forecast waiting to be posted. Round 1 is deleted, or its division with round 10, or its
+    season with a second division as well. The records of the posts and the draws of each round gone,
+    and their waiting jobs, go in the same save, and those of every other round stay as they were:
+    round 1's deletion takes nothing of round 10's."""
+    db_path = os.path.join(str(tmp_path), "posts.db")
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO seasons (id, start_date, status, stage, season_number) VALUES "
+            "(1, '2026-09-05', 'SETUP', 'PLACEMENTS', 2), "
+            "(2, '2026-01-10', 'COMPLETED', 'COMPLETED', 1)")
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, mention_role_id) VALUES "
+            "(1, 1, 'Pro', 11), (2, 1, 'Am', 12), (3, 2, 'Pro', 13)")
+        for round_id, division_id in _ROUNDS.items():
+            await db.execute(
+                "INSERT INTO rounds (id, division_id, round_number, format, scheduled_at) "
+                "VALUES (?, ?, ?, 'NORMAL', '2026-10-01T18:00:00+00:00')",
+                (round_id, division_id, round_id))
+            subject, queue = round_subject(round_id), division_queue(division_id)
+            for state in ("DISCARDED", "UP"):
+                await db.execute(
+                    "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, "
+                    "state) VALUES (?, ?, ?, 600, '[601]', '{}', ?)",
+                    (FORECAST, subject, queue, state))
+            await db.execute(
+                "INSERT INTO timed_steps (kind, subject, due_at, state) "
+                "VALUES (?, ?, '2026-09-26T18:00:00+00:00', 'DONE')",
+                (DRAW, phase_subject(round_id, 1)))
+            await db.execute(
+                "INSERT INTO queued_changes (kind, dedup_key, payload, origin, state, what, lane, "
+                "work, name) VALUES ('post.put_up', ?, ?, 'BOT', 'QUEUED', 'a forecast', ?, 'POST', ?)",
+                (subject, json.dumps({"kind": FORECAST, "subject": subject}), queue, subject))
+        await db.commit()
+
+    await _delete(db_path, deleted, 1)
+
+    async with get_connection(db_path) as db:
+        async def _all(sql: str) -> list[str]:
+            return sorted(row[0] for row in await (await db.execute(sql)).fetchall())
+
+        assert await _all("SELECT subject FROM posts") == sorted(
+            [round_subject(each) for each in left] * 2)
+        assert await _all("SELECT subject FROM timed_steps") == sorted(
+            phase_subject(each, 1) for each in left)
+        assert await _all("SELECT name FROM queued_changes WHERE state IN ('QUEUED', 'RUNNING')"
+                          ) == sorted(round_subject(each) for each in left)
 
 
 async def test_a_merge_leaves_nothing_naming_the_driver_absorbed(tmp_path):

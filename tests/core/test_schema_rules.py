@@ -332,6 +332,10 @@ async def test_a_tier_holds_one_colour_per_slot(db_path):
 
 # ── The change queue (#439) ───────────────────────────────────────────────────
 
+_NO_POSTS_TABLE = pytest.mark.xfail(
+    strict=True, reason="#1206: the tables of posts and timed steps are not there yet")
+
+
 def _check_list(db_path: str, table: str, column: str) -> set[str]:
     """The values a closed `CHECK (<column> IN (...))` on *table* allows, words and whole numbers
     alike, each as text, read from the schema."""
@@ -458,16 +462,6 @@ def _round_of_pro(db: sqlite3.Connection) -> None:
     )
 
 
-async def test_the_kinds_of_forecast_message_match_the_clean_up_s(db_path):
-    """The kinds of post recorded in `forecast_messages` are written twice, in the CHECK list on
-    `forecast_messages.phase_number` and in weather's `CLEAN_UP_PHASES`, and must not drift: a kind
-    the clean-up does not name would stand for good, and one the schema refuses never be kept."""
-    from leaguebot.weather.models.forecast_kinds import CLEAN_UP_PHASES
-
-    assert _check_list(db_path, "forecast_messages", "phase_number") == {
-        str(kind) for kind in CLEAN_UP_PHASES}
-
-
 async def test_phase_result_statuses_match_the_schema(db_path):
     """A stored draw's status is written twice, in the CHECK list on `phase_results.status` and in
     weather's `PhaseResultStatus`, and must not drift; its phase number's CHECK list allows
@@ -579,6 +573,17 @@ async def test_a_running_change_keeps_out_only_another_of_today_s_kind(db_path):
     db.close()
 
 
+@_NO_POSTS_TABLE
+async def test_a_post_s_and_a_timed_step_s_states_match_their_enums(db_path):
+    """Each written twice, in the CHECK list and in its enum, and must not drift."""
+    from leaguebot.framework.models.posts import PostState, StepState
+
+    assert _check_list(db_path, "posts", "state") == {s.value for s in PostState} == {
+        "WAITING", "UP", "DISCARDED", "GONE", "COMING_DOWN", "LEFT", "CLOSED"}
+    assert _check_list(db_path, "timed_steps", "state") == {s.value for s in StepState} == {
+        "REACHED", "DONE", "DISCARDED", "GIVEN_UP"}
+
+
 async def test_a_change_s_steps_go_with_it(db_path):
     db = _connect(db_path)
     change_id = _queue_change(db)
@@ -653,10 +658,9 @@ POSTED_IN = {
         "constructor_standings_message_channel_id",
     ("divisions", "calendar_message_ids"): "calendar_message_channel_id",
     ("divisions", "lineup_message_id"): "lineup_message_channel_id",
-    ("forecast_messages", "message_id"): "channel_id",
-    ("forecast_messages", "message_ids"): "channel_id",
     ("penalty_records", "announcement_message_id"): "announcement_channel_id",
     ("penalty_records", "announcement_message_ids"): "announcement_channel_id",
+    ("posts", "message_ids"): "channel_id",
     ("review_lock_warnings", "message_id"): "channel_id",
     ("round_standings_posts", "standings_message_id"): "standings_message_channel_id",
     ("round_standings_posts", "standings_message_ids"): "standings_message_channel_id",
@@ -697,6 +701,7 @@ POSTED_IN_EXEMPT = {
 _MESSAGE_ID_COLUMN = re.compile(r"(message|msg)_ids?$")
 
 
+@_NO_POSTS_TABLE
 async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_path):
     """Every column of the built schema keeping a posted message's id is named in `POSTED_IN`
     with a channel column the schema has, or in `POSTED_IN_EXEMPT` with its reason; an entry of

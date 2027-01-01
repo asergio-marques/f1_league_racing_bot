@@ -113,16 +113,23 @@ async def _core_messages(db) -> frozenset[int]:
     return frozenset({1001, 1011, 1012, 1013, 1021, 1022, 1031, 1032, 1033, 1041})
 
 
-async def _weather_messages(db) -> frozenset[int]:
-    """Weather's: each forecast, every part of one posted in parts, and the one message of a
-    forecast recorded before parts were kept."""
-    await db.execute(
-        "INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id, "
-        "posted_at, channel_id, message_ids) VALUES "
-        "(1, 1, 1, 2001, ?, 800, '[2001, 2002]'), (2, 2, 2, 2011, ?, 801, NULL)",
-        (_POSTED_AT, _POSTED_AT),
-    )
-    return frozenset({2001, 2002, 2011})
+async def _posted_messages(db) -> frozenset[int]:
+    """Those of the posts on the shared part, as weather's are: a completed season's post in two
+    messages, one up in the current season, one about to be deleted and one whose deletion was
+    discarded; and one not posted yet, which has none."""
+    for subject, queue, messages, state in (
+        ("round:1", "division:1", "[2001, 2002]", "UP"),
+        ("round:2", "division:2", "[2011]", "UP"),
+        ("round:2", "division:2", "[2012]", "COMING_DOWN"),
+        ("round:2", "division:2", "[2013]", "LEFT"),
+        ("round:3", "division:3", "[]", "WAITING"),
+    ):
+        await db.execute(
+            "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
+            "VALUES ('weather.forecast', ?, ?, 800, ?, '{}', ?)",
+            (subject, queue, messages, state),
+        )
+    return frozenset({2001, 2002, 2011, 2012, 2013})
 
 
 async def _results_messages(db) -> frozenset[int]:
@@ -243,8 +250,7 @@ async def _signup_messages(db) -> frozenset[int]:
 _PARTS = {
     "core": ("leaguebot.core.services.test_mode.test_mode_purge", "core_held_messages",
              _core_messages),
-    "weather": ("leaguebot.weather.services.forecast_cleanup_service", "held_messages",
-                _weather_messages),
+    "posts": ("leaguebot.framework.services.posting.poster", "held_messages", _posted_messages),
     "results": ("leaguebot.results.services.module.results_purge_service", "held_messages",
                 _results_messages),
     "attendance": ("leaguebot.attendance.services.hooks.attendance_hooks", "held_messages",
@@ -253,15 +259,19 @@ _PARTS = {
                _signup_messages),
 }
 
+_NO_RECORD_OF_POSTS = pytest.mark.xfail(
+    strict=True, reason="#1206: there is no record of posts on the shared part to hand the purge yet")
+
 _HELD_CASES = [
     pytest.param("core", id="core"),
-    pytest.param("weather", id="weather"),
+    pytest.param("posts", id="posts on the shared part"),
     pytest.param("results", id="results"),
     pytest.param("attendance", id="attendance"),
     pytest.param("signup", id="signup"),
 ]
 
 
+@_NO_RECORD_OF_POSTS
 @pytest.mark.parametrize("part", _HELD_CASES)
 async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
     """Each part hands back exactly the messages it holds a record of, in any season, and no
@@ -291,8 +301,7 @@ _MESSAGE_COLUMNS = {
     ("season_review_prompts", "message_id"): "core",
     ("season_review_prompts", "report_message_ids"): "core",
     ("stop_notices", "message_id"): "core",
-    ("forecast_messages", "message_id"): "weather",
-    ("forecast_messages", "message_ids"): "weather",
+    ("posts", "message_ids"): "posts",
     ("session_results_posts", "results_message_id"): "results",
     ("session_results_posts", "results_message_ids"): "results",
     ("round_standings_posts", "standings_message_id"): "results",
@@ -332,6 +341,7 @@ _MESSAGE_COLUMNS = {
 }
 
 
+@_NO_RECORD_OF_POSTS
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

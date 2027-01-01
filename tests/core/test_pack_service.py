@@ -20,6 +20,7 @@ from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.upkeep.pack_service import PackRefused, pack
 from tests.support.pack_hook import pack_hook
 from tests.support.review_prompts import store_review_prompt
+from tests.support.weather_posts import DRAW, FORECAST, phase_subject
 
 SERVER = 4242
 
@@ -59,8 +60,6 @@ async def _seed(db_path: str, *, stage: str = "COMPLETED", test_mode: int = 0) -
             VALUES (1, 1, 'Pro', 50, 51, 52, 53, '[54]');
             INSERT INTO rounds (id, division_id, round_number, format, scheduled_at)
             VALUES (1, 1, 1, 'NORMAL', '2026-01-08T18:00:00+00:00');
-            INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id,
-                posted_at) VALUES (1, 1, 1, 60, '2026-01-03');
             INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id,
                 posted_at) VALUES (1, 1, '61', '62', '2026-01-03');
             INSERT INTO attendance_division_config (division_id, attendance_channel_id,
@@ -318,6 +317,31 @@ async def test_pack_clears_the_stop_notices_and_what_is_being_ended(db_path):
     assert await _count(db_path, "ending_marks") == 0
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1206: there is no record of posts and timed steps to empty yet")
+async def test_pack_empties_the_records_of_posts_and_timed_steps(db_path):
+    """The past season's record holds a post still up, one discarded and one deleted by hand, and
+    two draws reached. Packing leaves no row of either record, as the posts are in the server the
+    bot leaves."""
+    await _seed(db_path)
+    async with get_connection(db_path) as db:
+        for message_id, state in ((60, "UP"), (61, "DISCARDED"), (62, "GONE")):
+            await db.execute(
+                "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
+                "VALUES (?, 'round:1', 'division:1', 59, ?, '{}', ?)",
+                (FORECAST, f"[{message_id}]", state))
+        for phase, state in ((1, "DONE"), (2, "DISCARDED")):
+            await db.execute(
+                "INSERT INTO timed_steps (kind, subject, due_at, state) "
+                "VALUES (?, ?, '2026-01-03T18:00:00+00:00', ?)", (DRAW, phase_subject(1, phase), state))
+        await db.commit()
+
+    await pack(db_path, _scheduler(), bot_packed=pack_hook(), now=NOW, **ACTOR)
+
+    assert await _count(db_path, "posts") == 0
+    assert await _count(db_path, "timed_steps") == 0
+
+
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
     pytest.param(True, id="prompt-in-two-parts"),
@@ -333,7 +357,6 @@ async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path, split):
 
     await pack(db_path, _scheduler(), bot_packed=pack_hook(), now=NOW, **ACTOR)
 
-    assert await _count(db_path, "forecast_messages") == 0
     assert await _count(db_path, "rsvp_embed_messages") == 0
     division = await _one(db_path, "SELECT * FROM divisions")
     assert (division["lineup_message_id"], division["calendar_message_ids"]) == (None, None)
