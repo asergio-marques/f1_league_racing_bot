@@ -18,8 +18,8 @@ divisions' forecast channels, as `bulletin_channel` makes them, so that the help
 `pictures_due` turns them on.
 
 `come_to` moves the clock to a time before the race and runs what can run, and `fall_due` to the
-moment of each phase in turn. `amend`, `rearmed` and `change` change the round. `drawn`,
-`calculations`, `said` and `showing` are what came of it.
+moment of each phase in turn. `amend`, `rearmed`, `race_too`, `set_channel` and `change` change the
+league. `drawn`, `calculations`, `said` and `showing` are what came of it.
 """
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ from tests.support.season_league import (
     amend_round,
     ongoing_league,
     round_id,
+    run_division_channel_command,
 )
 
 FORECAST = "weather.forecast"
@@ -109,6 +110,7 @@ async def weather_league(tmp_path: Any, *, days: float = 10, mystery: bool = Fal
                 "INSERT INTO sessions (round_id, session_type) VALUES (?, ?)", each, session)
     for name, division in (("pro", PRO), ("am", AM)):
         channel = bulletin_channel(env, DIVISIONS[division][3].forecast)
+        channel.name, channel.guild = f"channel-{channel.id}", league.guild
         league.channels[channel.id] = channel
         setattr(env, name, channel)
     register(env.bot, write_kind(env))
@@ -154,6 +156,24 @@ async def change(env: Any, sql: str, *values: Any) -> None:
     """One save writes *sql*, as a command of the league's would; the bot does what it can."""
     await save_rows(env, (sql, values))
     await run_queue(env.bot)
+
+
+async def race_too(env: Any, round_: int) -> None:
+    """Another round, *round_*, is raced when the league's is: one save gives it that date, and the bot
+    does what it can."""
+    await change(env, "UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+                 env.race.astimezone(timezone.utc).isoformat(), round_)
+
+
+async def set_channel(env: Any, channel_id: int) -> Any:
+    """The league manager runs `/weather channel` for Pro with the channel *channel_id*; the bot does
+    what it can. Gives their interaction."""
+    from leaguebot.weather.cogs.weather_cog import WeatherCog
+
+    interaction = await run_division_channel_command(
+        env.league, WeatherCog, WeatherCog.channel, "weather channel", channel_id)
+    await run_queue(env.bot)
+    return interaction
 
 
 def breaking_draws(monkeypatch: Any) -> dict[int, BaseException]:
