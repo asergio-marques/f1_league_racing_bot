@@ -573,7 +573,6 @@ async def test_a_running_change_keeps_out_only_another_of_today_s_kind(db_path):
     db.close()
 
 
-@_NO_POSTS_TABLE
 async def test_a_post_s_and_a_timed_step_s_states_match_their_enums(db_path):
     """Each written twice, in the CHECK list and in its enum, and must not drift."""
     from leaguebot.framework.models.posts import PostState, StepState

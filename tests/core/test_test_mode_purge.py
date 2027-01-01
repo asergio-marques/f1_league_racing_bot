@@ -271,7 +271,6 @@ _HELD_CASES = [
 ]
 
 
-@_NO_RECORD_OF_POSTS
 @pytest.mark.parametrize("part", _HELD_CASES)
 async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
     """Each part hands back exactly the messages it holds a record of, in any season, and no

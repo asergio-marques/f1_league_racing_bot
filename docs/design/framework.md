@@ -491,6 +491,8 @@ code to it.
 | `queued_change_steps` | `queue_store` | a change's jobs, their results and their tries; every job deleted from a restored database |
 | `stop_notices` | `stop_notice_store` | a notice recorded where it landed, with what it says; a job's deleted as its tries start afresh, a lane's or a channel's once no job of theirs is stopped or as a new problem starts there, and every one from a restored database or a packed one |
 | `ending_marks` | `ending_mark_store` | a name marked as being ended, and its mark lifted; every mark deleted from a restored database or a packed one |
+| `posts` | `post_store` | every post deleted, from a packed database |
+| `timed_steps` | `step_store` | every moment reached deleted, from a packed database |
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `log_line_store` | a line queued in the save it belongs to, or kept because it could not be posted; its tries; a line delivered, cleared, or carried into a restored database |
 | `open_confirmations` | `open_confirmation_store` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |

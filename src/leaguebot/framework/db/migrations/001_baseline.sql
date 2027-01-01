@@ -1229,6 +1229,37 @@ CREATE TABLE ending_marks (
     words TEXT NOT NULL
 );
 
+-- posts
+-- One row for each time a post is issued. `kind` and `subject` are the words its module gave it,
+-- and `queue` the queue it goes through. `channel_id` and `message_ids` (a JSON list, every
+-- message of it) say where it stands, `facts` (a JSON object) what it shows, `due_at` when it was
+-- due and `first_up_at` when it first went up. `state` is a `PostState`. A pack clears the table.
+CREATE TABLE posts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT    NOT NULL,
+    subject     TEXT    NOT NULL,
+    queue       TEXT    NOT NULL,
+    channel_id  INTEGER,
+    message_ids TEXT    NOT NULL DEFAULT '[]',
+    facts       TEXT    NOT NULL DEFAULT '{}',
+    due_at      TEXT,
+    first_up_at TEXT,
+    state       TEXT    NOT NULL CHECK (state IN
+                ('WAITING', 'UP', 'DISCARDED', 'GONE', 'COMING_DOWN', 'LEFT', 'CLOSED'))
+);
+CREATE INDEX posts_by_subject ON posts (kind, subject);
+
+-- timed_steps
+-- One row for each moment reached, of a timed step or of a kind of post: the kind, the subject and
+-- the time it was due. `state` is a `StepState`. A pack clears the table.
+CREATE TABLE timed_steps (
+    kind    TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    due_at  TEXT NOT NULL,
+    state   TEXT NOT NULL CHECK (state IN ('REACHED', 'DONE', 'DISCARDED', 'GIVEN_UP')),
+    PRIMARY KEY (kind, subject, due_at)
+);
+
 -- season_review_prompts
 -- One row per standing review prompt, keyed by the prompt message: two reviews may stand at
 -- once, and one ending must not clear the other's record. `review` is the command whose question

@@ -52,10 +52,11 @@ on is read with `queue_records.pending_job_on`, the log lines still waiting for 
 cleared with `retry_service.clear_pending_on`, the confirmations left open with
 `open_confirmations.clear_open_confirmations_on`, recording no lapse for them, the stop notices by
 `queue_records.clear_stop_notices_on`, the marks of what is being ended by
-`queue_records.clear_ending_marks_on`, and the audit entry is written by
-`audit_service.record_change_on`, each on the pack's one connection and so in its one
-transaction. The pack holds no SQL of its own against `queued_changes`, `queued_change_steps`,
-`pending_messages`, `open_confirmations` or `audit_entries`.
+`queue_records.clear_ending_marks_on`, the records of posts and timed steps by
+`poster.clear_records`, and the audit entry is written by `audit_service.record_change_on`, each
+on the pack's one connection and so in its one transaction. The pack holds no SQL of its own
+against `queued_changes`, `queued_change_steps`, `pending_messages`, `open_confirmations`, `posts`,
+`timed_steps` or `audit_entries`.
 
 The Discord side is left as it is: the old server keeps the bot's messages and buttons, which
 refuse from then on (see `leaguebot.framework.utils.league_server.LeagueView`). Pack touches only the database.
@@ -73,6 +74,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import LEAGUE_LANE
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.framework.services.posting.open_confirmations import clear_open_confirmations_on
+from leaguebot.framework.services.posting.poster import clear_records
 from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -289,6 +291,7 @@ async def pack(
             await clear_open_confirmations_on(db)
             await clear_stop_notices_on(db)
             await clear_ending_marks_on(db)
+            await clear_records(db)
             await season_store.clear_questions(db)
             # No change is open (refused above, the panel's own note dropped), so the queue holds only
             # history, which stays.

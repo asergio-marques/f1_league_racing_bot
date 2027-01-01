@@ -419,12 +419,15 @@ def _sign_up_to_setting_channels_read(bot: LeagueBot) -> None:
 
 def _sign_up_to_held_messages_read(bot: LeagueBot) -> None:
     """Make the hook the test-mode purge asks each part through for the messages it holds a record
-    of, and sign core's part and each module's up to it, handed the database's path: core's first,
-    then in the order a division's channels read [ARC-LAY-018]."""
+    of, and sign core's part, the framework's posts and each module's up to it, handed the
+    database's path: core's first, then the posts, then in the order a division's channels read
+    [ARC-LAY-018]."""
     from leaguebot.core.services.test_mode import test_mode_purge
+    from leaguebot.framework.services.posting import poster
 
     bot.held_messages_read = AwaitedHook()
     bot.held_messages_read.subscribe(partial(test_mode_purge.core_held_messages, bot.db_path))
+    bot.held_messages_read.subscribe(partial(poster.held_messages, bot.db_path))
     weather_wiring.sign_up_to_held_messages_read(bot)
     results_wiring.sign_up_to_held_messages_read(bot)
     attendance_wiring.sign_up_to_held_messages_read(bot)

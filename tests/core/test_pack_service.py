@@ -317,8 +317,6 @@ async def test_pack_clears_the_stop_notices_and_what_is_being_ended(db_path):
     assert await _count(db_path, "ending_marks") == 0
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1206: there is no record of posts and timed steps to empty yet")
 async def test_pack_empties_the_records_of_posts_and_timed_steps(db_path):
     """The past season's record holds a post still up, one discarded and one deleted by hand, and
     two draws reached. Packing leaves no row of either record, as the posts are in the server the

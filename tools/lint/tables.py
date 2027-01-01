@@ -25,6 +25,7 @@ TABLE_OWNER: dict[str, str] = {
     "queued_changes": "framework", "queued_change_steps": "framework",
     "open_confirmations": "framework", "stop_notices": "framework",
     "ending_marks": "framework",
+    "posts": "framework", "timed_steps": "framework",
     # results
     "session_results": "results", "qualifying_session_results": "results",
     "race_session_results": "results", "driver_standings_snapshots": "results",
