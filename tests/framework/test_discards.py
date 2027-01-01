@@ -7,6 +7,7 @@ presses on today's kinds of change are in `test_change_queue_controls.py`.
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -20,6 +21,7 @@ from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the f
 from tests.framework.test_change_queue_controls import (
     ADMIN,
     ADMIN_NAMED,
+    MANAGER_NAMED,
     _admin,
     _buttons,
     _discard_audits,
@@ -27,7 +29,14 @@ from tests.framework.test_change_queue_controls import (
     _press_on,
     _private,
 )
-from tests.support.change_queue import member_interaction, restart_queue, run_queue, tier_member
+from tests.support.change_queue import (
+    discard_job,
+    member_interaction,
+    restart_queue,
+    retry_job,
+    run_queue,
+    tier_member,
+)
 from tests.support.queue_jobs import (
     World,
     ask_job,
@@ -189,3 +198,104 @@ async def test_a_press_by_who_may_not_make_it_changes_nothing(env, kind, action,
     assert world.tried == ["stuck"]
     assert await unfinished(env) == ["stuck"]
     assert len(_buttons(notice)) == 2
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
+@pytest.mark.parametrize("goes_up", [
+    pytest.param(True, id="the try posts it"), pytest.param(False, id="the try fails"),
+])
+@pytest.mark.parametrize("press, presser, named", [
+    pytest.param(discard_job, _admin, ADMIN_NAMED, id="discard"),
+    pytest.param(retry_job, _manager, MANAGER_NAMED, id="retry"),
+])
+async def test_a_press_while_the_post_is_being_tried_is_refused_and_the_try_s_outcome_stands(
+    env, press, presser, named, goes_up,
+):
+    """Pro's calendar is stuck, and is being tried again a minute later when a league admin presses
+    Discard, or a league manager Retry. The press is refused, privately and on the record, saying to
+    press again after the try. The try then ends as it would have: the calendar is up, or still
+    stuck and next tried five minutes on [COR-QUE-066]."""
+    world = World(fails={"calendar": missing_access()})
+    _queue(env, post_kind(world))
+    notice = await _stuck(env, "post", "calendar")
+    if goes_up:
+        world.fails.clear()
+    in_hand = world.hold("calendar")
+
+    env.clock.advance(minutes=1)
+    trying = asyncio.create_task(run_queue(env.bot))
+    try:
+        await asyncio.wait_for(in_hand.entered.wait(), timeout=5)
+        interaction = await press(env.bot, user=presser(), run=False)
+    finally:
+        in_hand.release.set()
+        await trying
+
+    [told] = _private(interaction)
+    assert told.startswith("⛔") and "being tried" in told and "again" in told
+    assert [named in line for line in await _lines(env) if line.startswith("⛔")] == [True]
+    assert await _discard_audits(env) == []
+    assert world.tried == ["calendar"] * 2
+    assert world.done == ["calendar"] * goes_up
+    assert await unfinished(env) == ["calendar"] * (not goes_up)
+    assert len(_buttons(notice)) == (0 if goes_up else 2)
+
+    await _try_at(env, 5)
+    assert len(world.tried) == 2
+    await _try_at(env, 6)
+    assert len(world.tried) == (2 if goes_up else 3)
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
+@pytest.mark.parametrize("over", ["it went up", "it was discarded", "it is no longer needed"])
+async def test_a_press_on_the_notice_of_a_post_that_is_over_is_refused(env, over):
+    """Pro's calendar was stuck, and has since gone up, been discarded, or been dropped as no longer
+    needed. Retry and Discard pressed on its old notice are each refused, privately and on the
+    record, and nothing is posted or discarded [COR-QUE-066]."""
+    world = World(fails={"calendar": missing_access()})
+    _queue(env, post_kind(world))
+    notice = await _stuck(env, "post", "calendar")
+    world.fails.clear()
+    if over == "it was discarded":
+        await _press_on(env, "discard", notice.id, _admin())
+    elif over == "it is no longer needed":
+        world.unneeded.add("calendar")
+    await _try_at(env, 1)
+    assert await unfinished(env) == []
+    tried, audits = list(world.tried), await _discard_audits(env)
+
+    retried = await _press_on(env, "retry", notice.id, _manager())
+    discarded = await _press_on(env, "discard", notice.id, _admin())
+
+    assert all(told.startswith("⛔") for press in (retried, discarded) for told in _private(press))
+    assert _private(retried) and _private(discarded)
+    refusals = [line for line in await _lines(env) if line.startswith("⛔")]
+    assert len(refusals) == 2
+    assert MANAGER_NAMED in refusals[0] and ADMIN_NAMED in refusals[1]
+    assert world.tried == tried
+    assert await _discard_audits(env) == audits
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
+async def test_a_retry_of_a_stuck_post_that_fails_is_recorded_and_moves_no_later_try(env):
+    """Pro's calendar has failed twice, and is next tried at six minutes. A league manager's Retry
+    at three minutes fails too: one line says so, naming them, the calendar and the kind of fault,
+    the same notice stands, and the bot's own next try still falls at six minutes [COR-QUE-076]."""
+    world = World(fails={"calendar": missing_access()})
+    _queue(env, post_kind(world))
+    notice = await _stuck(env, "post", "calendar")
+    await _try_at(env, 1)
+    before = await _lines(env)
+
+    env.clock.advance(minutes=2)
+    await _press_on(env, "retry", notice.id, _manager())
+
+    assert len(world.tried) == 3
+    [line] = [line for line in (await _lines(env))[len(before):] if "❌" in line]
+    assert all(named in line for named in (MANAGER_NAMED, "calendar", "Discord refused"))
+    assert [message for message in env.bot.log_channel.posted if _buttons(message)] == [notice]
+
+    await _try_at(env, 5)
+    assert len(world.tried) == 3
+    await _try_at(env, 6)
+    assert len(world.tried) == 4
