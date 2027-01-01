@@ -96,6 +96,7 @@ class _Setup:
     router: Any
     real_types: bool
     types: list[Any] = field(default_factory=list)
+    post_kinds: tuple[Any, ...] = ()
 
 
 _SETUP = "_change_queue_test_setup"
@@ -108,6 +109,8 @@ def _register(bot: Any, queue: Any, setup: _Setup) -> None:
         register_change_types(bot)
     for change_type in setup.types:
         queue.register(change_type)
+    for kind in setup.post_kinds:
+        queue.post_register.add(kind)
 
 
 def make_queue(db_path: str, bot: Any, router: Any, config: Any, *, tiers: Any,
@@ -127,12 +130,14 @@ def make_queue(db_path: str, bot: Any, router: Any, config: Any, *, tiers: Any,
 
 
 def attach_queue(bot: Any, db_path: str, *, now: datetime | Clock, router: Any = None,
-                 types: Any = None) -> Any:
+                 types: Any = None, post_kinds: Any = ()) -> Any:
     """Build a real `ChangeQueue` on *db_path* for *bot*, attach it as `bot.change_queue`.
 
     It is handed *router*, or the bot's own `output_router`, and *now* as its clock. With no
     *types*, the bot's real change types are registered through `register_change_types`, as the
-    builder registers them; with *types*, those alone.
+    builder registers them; with *types*, those alone. *post_kinds* are the made-up kinds of post
+    and timed step added to the queue's register (`tests/support/posts.py`), and again on every
+    queue `restart_queue` builds.
     """
     clock = now if isinstance(now, Clock) else Clock(now)
     chosen = router if router is not None else bot.output_router
@@ -141,7 +146,8 @@ def attach_queue(bot: Any, db_path: str, *, now: datetime | Clock, router: Any =
     queue = make_queue(db_path, bot, chosen, bot.config_service, tiers=ConfigService(db_path),
                        clock=clock)
     bot.change_queue = queue
-    setup = _Setup(db_path, clock, chosen, real_types=types is None, types=list(types or ()))
+    setup = _Setup(db_path, clock, chosen, real_types=types is None, types=list(types or ()),
+                   post_kinds=tuple(post_kinds))
     setattr(bot, _SETUP, setup)
     _register(bot, queue, setup)
     return queue
