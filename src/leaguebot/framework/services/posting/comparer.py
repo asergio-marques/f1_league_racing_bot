@@ -9,7 +9,11 @@ written it for the event.
 **The last issue of a post says what may happen to it.** One discarded or deleted by hand comes
 back only for a fact that needs a new post, one left never, and one closed at once, whatever it
 showed. An earlier issue still standing comes down only once the last one is up, so a post that
-cannot go up leaves the one before it in place.
+cannot go up leaves the one before it in place. One that a later issue up has already replaced
+comes down whatever became of the posts after.
+
+**A post standing in another channel than its queue's moves** (`to_move`), whatever is to become of
+it besides, save that one about to be posted anew is posted in the new channel instead.
 
 **A bug in working out one post leaves that post alone.** The others are compared as ever, and the
 save goes through. It is reported once: again only after it has worked in between, or after a
@@ -27,9 +31,10 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.framework.models.posts import (
-    LEAVE,
+    NOTHING,
     Comparison,
     Difference,
+    NoPost,
     PostRecord,
     PostState,
     Unworked,
@@ -56,30 +61,59 @@ def _differs(facts: Mapping[str, Any], shown: Mapping[str, Any]) -> bool:
     return any(name not in shown or shown[name] != value for name, value in as_saved.items())
 
 
-def work_for(records: Sequence[PostRecord], wanted: Wanted | None) -> list[Work]:
-    """What a post with the issues *records*, oldest first, needs where *wanted* should be up
-    (None: nothing should).
+def superseded(records: Sequence[PostRecord]) -> list[PostRecord]:
+    """The issues of *records*, oldest first, that still stand although a later one is up."""
+    up = [index for index, record in enumerate(records) if record.state is PostState.UP]
+    return [record for record in records[:up[-1]] if stands(record)] if up else []
+
+
+def to_move(records: Sequence[PostRecord], channel_id: int | None) -> PostRecord | None:
+    """The issue of *records*, oldest first, that stands as the post and is not in *channel_id*,
+    the channel its queue now posts to (None: none is set, and nothing moves).
+
+    It is the latest one up, past any after it that did not go up. A move to *channel_id* that a
+    league admin discarded is such an issue too, and is not asked for again."""
+    if channel_id is None:
+        return None
+    for record in reversed(records):
+        if record.state is PostState.UP:
+            moves = bool(record.message_ids) and record.channel_id != channel_id
+            return record if moves else None
+        passed = record.state in (PostState.WAITING, PostState.GONE) or (
+            record.state is PostState.DISCARDED and record.channel_id != channel_id)
+        if not passed:
+            return None
+    return None
+
+
+def work_for(
+    records: Sequence[PostRecord], wanted: Wanted | NoPost, channel_id: int | None = None
+) -> list[Work]:
+    """What a post with the issues *records*, oldest first, needs where the answer of its kind is
+    *wanted* and its queue posts to *channel_id*.
 
     An issue still waiting is passed over: nothing of it is up, and judged by it a stuck post
     whose facts came back to what is already up would be posted again."""
     records = [each for each in records if each.state is not PostState.WAITING]
-    if wanted is None:
+    if wanted is NOTHING:
         return [Work.TAKE_DOWN] if any(stands(each) for each in records) else []
+    move = [Work.MOVE] if to_move(records, channel_id) is not None else []
+    if not isinstance(wanted, Wanted):
+        return move
     if not records:
         return [Work.PUT_UP]
     last = records[-1]
     if last.state in (PostState.CLOSED, PostState.COMING_DOWN):
         return [Work.PUT_UP]
-    if last.state in (PostState.DISCARDED, PostState.GONE):
-        return [Work.PUT_UP] if _differs(wanted.new, last.facts) else []
     if last.state is PostState.LEFT:
         return []
     if _differs(wanted.new, last.facts):
         return [Work.PUT_UP]
-    found = [Work.EDIT] if _differs(wanted.edit, last.facts) else []
-    if any(stands(each) for each in records[:-1]):
-        found.append(Work.TAKE_DOWN)
-    return found
+    if last.state is PostState.UP and _differs(wanted.edit, last.facts):
+        move.append(Work.EDIT)
+    if superseded(records):
+        move.append(Work.TAKE_DOWN)
+    return move
 
 
 class Comparer:
@@ -106,6 +140,8 @@ class Comparer:
                 records: dict[str, list[PostRecord]] = {}
                 for record in await post_store.of_kind(db, kind.kind):
                     records.setdefault(record.subject, []).append(record)
+                #: The channel of each queue read for this kind.
+                channels: dict[str, int | None] = {}
             except Exception:  # noqa: BLE001 — that kind is left as it is
                 log.exception("could not work out the posts of the kind %s", kind.kind)
                 self._bug(kind.kind, None, f"the {kind.kind} posts", unworked)
@@ -121,14 +157,17 @@ class Comparer:
                 try:
                     called = kind.called(read, subject)
                     answer = kind.wanted(read, subject)
-                    if answer is not LEAVE:
-                        wanted = answer if isinstance(answer, Wanted) else None
-                        due_at = None if wanted is None else wanted.due_at
-                        differences.extend(
-                            Difference(
-                                work, kind.kind, subject, queue, called, kind.place, due_at)
-                            for work in work_for(records.get(subject, ()), wanted)
-                        )
+                    issued = records.get(subject, [])
+                    channel_id = None
+                    if any(each.state is PostState.UP for each in issued):
+                        if queue not in channels:
+                            channels[queue] = await kind.channel.read(db, queue)
+                        channel_id = channels[queue]
+                    due_at = answer.due_at if isinstance(answer, Wanted) else None
+                    differences.extend(
+                        Difference(work, kind.kind, subject, queue, called, kind.place, due_at)
+                        for work in work_for(issued, answer, channel_id)
+                    )
                 except Exception:  # noqa: BLE001 — that post is left as it is
                     log.exception("could not work out the %s post of %s", kind.kind, subject)
                     self._bug(kind.kind, subject, called, unworked)

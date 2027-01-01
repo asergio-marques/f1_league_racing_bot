@@ -30,6 +30,12 @@ tag for, the log channel says a second copy may stand.
 picture, or puts the text in its place where the picture fails and the picture back once it can.
 One that finds a message deleted by somebody else records the post as gone and puts nothing back.
 
+**A move posts what the post shows in the new channel,** notifying nobody, and records it as a new
+issue, so that the one in the old channel comes down as any post replaced does. Where the old
+channel is gone from the server there is nothing to move, and the post is recorded as gone. The
+waiting issue of a move names the channel it is bound for, so that one discarded is not asked for
+again.
+
 **A post that mentions nobody is sent silently**, and one that has been up before with the same
 facts mentions nobody: it is the same news brought back.
 """
@@ -48,7 +54,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord, StepResult, left_standing
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix
 from leaguebot.framework.models.posts import (
-    LEAVE,
+    NOTHING,
     NoPost,
     PostRecord,
     PostState,
@@ -56,7 +62,12 @@ from leaguebot.framework.models.posts import (
     Work,
 )
 from leaguebot.framework.services.posting.bulk_delete import delete_several
-from leaguebot.framework.services.posting.comparer import stands, work_for
+from leaguebot.framework.services.posting.comparer import (
+    stands,
+    superseded,
+    to_move,
+    work_for,
+)
 from leaguebot.framework.services.posting.post_kinds import PostKind
 from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.posting.standing_post_handler import (
@@ -135,6 +146,12 @@ class Poster:
                 due_at=_due,
             ),
             PostJob(
+                kind=Work.MOVE.value, before=self._mark_moving, run=self._move,
+                record=self._record_move, discarded=self._discarded_put_up,
+                name=_named(Work.MOVE), queue=_queue,
+                called=lambda payload: f"moving {payload['called']}", place=_place, due_at=_due,
+            ),
+            PostJob(
                 kind=Work.EDIT.value, run=self._edit, record=self._record_edit, holds_up=False,
                 name=_named(Work.EDIT), queue=_queue,
                 called=lambda payload: f"editing {payload['called']}", place=_place, due_at=_due,
@@ -160,22 +177,30 @@ class Poster:
 
     async def _mark_waiting(self, db: aiosqlite.Connection, ctx: StepContext) -> None:
         """Record as waiting the post about to be put up, with what it is to show."""
-        payload = ctx.payload
         kind, records, answer = await self._looked(db, ctx)
         if not isinstance(answer, Wanted) or Work.PUT_UP not in work_for(records, answer):
             return
-        facts = _facts(answer)
-        due_at = answer.due_at or _due(payload)
+        await self._waiting(
+            db, ctx, kind, records, _facts(answer), answer.due_at or _due(ctx.payload))
+
+    async def _waiting(
+        self, db: aiosqlite.Connection, ctx: StepContext, kind: PostKind,
+        records: Sequence[PostRecord], facts: Mapping[str, Any], due_at: datetime | None,
+        channel_id: int | None = None,
+    ) -> None:
+        """Record as waiting the post about to be sent, noting on the job that it is sending."""
+        payload = ctx.payload
         await queue_store.keep_result(
             db, ctx.change_id, {**(ctx.kept or {}), "sending": ctx.now.isoformat()})
         waiting = [each for each in records if each.state is PostState.WAITING]
         if waiting:
             await post_store.reword(
-                db, waiting[-1].id, queue=payload["queue"], facts=facts, due_at=due_at)
+                db, waiting[-1].id, queue=payload["queue"], facts=facts, due_at=due_at,
+                channel_id=channel_id)
         else:
             await post_store.issue(
                 db, kind=kind.kind, subject=payload["subject"], queue=payload["queue"],
-                facts=facts, due_at=due_at, state=PostState.WAITING)
+                facts=facts, due_at=due_at, state=PostState.WAITING, channel_id=channel_id)
 
     async def _put_up(self, ctx: StepContext) -> StepResult:
         """Post what should be up, where it still is not."""
@@ -184,14 +209,21 @@ class Poster:
             if not isinstance(answer, Wanted) or Work.PUT_UP not in work_for(records, answer):
                 return StepResult(result={"dropped": True})
             channel_id = await kind.channel.read(db, ctx.payload["queue"])
+        notify = () if _shown_before(records, answer) else answer.notify
+        return await self._post(ctx, kind, channel_id, _facts(answer), notify, "posted")
+
+    async def _post(
+        self, ctx: StepContext, kind: PostKind, channel_id: int | None, facts: dict[str, Any],
+        notify: Sequence[int], done: str,
+    ) -> StepResult:
+        """Send the post of *facts* to *channel_id*, mentioning *notify*; *done* is what a
+        failure says could not be done to it."""
         # What the job keeps for its next try. A note that it was sending is left off: a try
         # that fails says so itself.
         kept = {name: value for name, value in (ctx.kept or {}).items() if name != "sending"}
         kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
         kept["tags"] = dict(kept.get("tags") or {})
         await self._remove_kept(ctx, kept)
-        facts = _facts(answer)
-        notify = () if _shown_before(records, answer) else answer.notify
         channel: discord.TextChannel | None = None
         places: list[int] = []
         missed: list[str] = []
@@ -207,7 +239,7 @@ class Poster:
             if channel is not None:
                 kept["channel_id"] = channel.id
             raise self._failed(
-                error, channel, f"{ctx.payload['called']} could not be posted", kept,
+                error, channel, f"{ctx.payload['called']} could not be {done}", kept,
                 notice=(
                     "its picture and its text both failed, and the next try may be a picture again"
                     if missed else None
@@ -351,7 +383,8 @@ class Poster:
             facts=made["facts"], due_at=_due(payload), state=PostState.WAITING)
         await post_store.put_up(
             db, post_id, channel_id=made["channel_id"], message_ids=made["posted"],
-            facts=made["facts"], at=ctx.now)
+            facts=made["facts"],
+            at=datetime.fromisoformat(made["first_up_at"]) if "first_up_at" in made else ctx.now)
 
     async def _discarded_put_up(
         self, db: aiosqlite.Connection, payload: Payload, _now: datetime
@@ -359,6 +392,62 @@ class Poster:
         for each in await post_store.of_post(db, payload["kind"], payload["subject"]):
             if each.state is PostState.WAITING:
                 await post_store.mark(db, each.id, PostState.DISCARDED)
+
+    async def _moving(
+        self, db: aiosqlite.Connection, ctx: StepContext
+    ) -> tuple[PostKind, list[PostRecord], PostRecord | None, int | None]:
+        """The kind and record of the post a move is for, the issue to move, None where none is
+        to, and the channel it is to go to."""
+        kind, records, answer = await self._looked(db, ctx)
+        channel_id = await kind.channel.read(db, ctx.payload["queue"])
+        moves = Work.MOVE in work_for(records, answer, channel_id)
+        return kind, records, to_move(records, channel_id) if moves else None, channel_id
+
+    async def _mark_moving(self, db: aiosqlite.Connection, ctx: StepContext) -> None:
+        kind, records, moved, channel_id = await self._moving(db, ctx)
+        if moved is not None:
+            await self._waiting(db, ctx, kind, records, moved.facts, moved.due_at, channel_id)
+
+    async def _move(self, ctx: StepContext) -> StepResult:
+        """Post in the new channel what stands in the old one."""
+        async with get_connection(ctx.db_path) as db:
+            kind, _records, moved, channel_id = await self._moving(db, ctx)
+        if moved is None:
+            return StepResult(result={"dropped": True})
+        try:
+            old = (
+                None if moved.channel_id is None
+                else await _channel(ctx.bot, moved.channel_id)
+            )
+        except Exception as error:  # noqa: BLE001 — sorted by what raised it
+            raise self._failed(
+                error, None, f"{ctx.payload['called']} could not be moved", dict(ctx.kept or {}))
+        if old is None:
+            return StepResult(result={"gone": moved.id, "standing": []})
+        sent = await self._post(ctx, kind, channel_id, dict(moved.facts), (), "moved")
+        return StepResult(
+            result={
+                **sent.result, "moved": moved.id,
+                "first_up_at": (moved.first_up_at or ctx.now).isoformat(),
+            },
+            lines=sent.lines,
+        )
+
+    async def _record_move(
+        self, db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+    ) -> None:
+        """Record the post moved as up in the new channel. What did not go up after the issue it
+        replaces stays the newest, so that a post discarded is not brought back by the move."""
+        made = result.result
+        if "gone" in made:
+            await post_store.mark(db, made["gone"], PostState.GONE, message_ids=[])
+        await self._record_put_up(db, ctx, result)
+        if "moved" not in made:
+            return
+        records = await post_store.of_post(db, ctx.payload["kind"], ctx.payload["subject"])
+        for each in records:
+            if each.id > made["moved"] and each.state in (PostState.DISCARDED, PostState.GONE):
+                await post_store.put_last(db, each.id)
 
     async def _edit(self, ctx: StepContext) -> StepResult:
         """Change the messages that are up to show what they should."""
@@ -450,11 +539,10 @@ class Poster:
         """Record as coming down every issue whose messages are to stand no longer: all of them
         where nothing should be up, and else those before the one that is."""
         _kind, records, answer = await self._looked(db, ctx)
-        wanted = answer if isinstance(answer, Wanted) else None
-        if answer is LEAVE or Work.TAKE_DOWN not in work_for(records, wanted):
+        if Work.TAKE_DOWN not in work_for(records, answer):
             return
         issued = [each for each in records if each.state is not PostState.WAITING]
-        for each in issued if wanted is None else issued[:-1]:
+        for each in issued if answer is NOTHING else superseded(issued):
             if stands(each):
                 await post_store.mark(db, each.id, PostState.COMING_DOWN)
 

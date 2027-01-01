@@ -58,23 +58,27 @@ async def of_post(db: aiosqlite.Connection, kind: str, subject: str) -> list[Pos
 async def issue(
     db: aiosqlite.Connection, *, kind: str, subject: str, queue: str,
     facts: Mapping[str, Any], due_at: datetime | None, state: PostState,
+    channel_id: int | None = None,
 ) -> int:
-    """Record a new issue of a post, with no message of it yet, and give its id."""
+    """Record a new issue of a post, with no message of it yet, and give its id. *channel_id* is
+    the channel a post being moved is to go to."""
     cursor = await db.execute(
-        "INSERT INTO posts (kind, subject, queue, message_ids, facts, due_at, state) "
-        "VALUES (?, ?, ?, '[]', ?, ?, ?)",
-        (kind, subject, queue, json.dumps(dict(facts)), _stored(due_at), state.value))
+        "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, due_at, state) "
+        "VALUES (?, ?, ?, ?, '[]', ?, ?, ?)",
+        (kind, subject, queue, channel_id, json.dumps(dict(facts)), _stored(due_at),
+         state.value))
     return inserted_id(cursor)
 
 
 async def reword(
     db: aiosqlite.Connection, post_id: int, *, queue: str, facts: Mapping[str, Any],
-    due_at: datetime | None,
+    due_at: datetime | None, channel_id: int | None = None,
 ) -> None:
-    """Have the waiting issue *post_id* show *facts*, due at *due_at* in *queue*."""
+    """Have the waiting issue *post_id* show *facts*, due at *due_at* in *queue*, and, where it
+    is being moved, bound for *channel_id*."""
     await db.execute(
-        "UPDATE posts SET queue = ?, facts = ?, due_at = ? WHERE id = ?",
-        (queue, json.dumps(dict(facts)), _stored(due_at), post_id))
+        "UPDATE posts SET queue = ?, facts = ?, due_at = ?, channel_id = ? WHERE id = ?",
+        (queue, json.dumps(dict(facts)), _stored(due_at), channel_id, post_id))
 
 
 async def put_up(
@@ -110,6 +114,12 @@ async def mark(
         await db.execute(
             "UPDATE posts SET message_ids = ? WHERE id = ?",
             (json.dumps(list(message_ids)), post_id))
+
+
+async def put_last(db: aiosqlite.Connection, post_id: int) -> None:
+    """Have the issue *post_id* count as the newest of all, unchanged."""
+    await db.execute(
+        "UPDATE posts SET id = (SELECT MAX(id) + 1 FROM posts) WHERE id = ?", (post_id,))
 
 
 async def forget(db: aiosqlite.Connection, post_id: int) -> None:
