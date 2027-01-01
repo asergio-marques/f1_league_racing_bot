@@ -1,0 +1,347 @@
+"""How one post is put up and taken down (#1206): the new one before the old, the picture or its text,
+the same message whatever a try met, and what became of it recorded.
+
+The posts are the made-up bulletins of `tests/support/posts.py`. Edits are in `test_post_edits.py`,
+moves in `test_post_moves.py`, and posts deleted by hand in `test_posts_deleted_by_hand.py`.
+"""
+from __future__ import annotations
+
+import asyncio
+
+import discord
+import pytest
+
+from leaguebot.framework.db.database import get_connection
+from tests.framework.test_change_queue import _lines
+from tests.framework.test_change_queue_controls import _buttons
+from tests.support.change_queue import (
+    discard_job,
+    http_error,
+    restart_queue,
+    run_queue,
+    stopped_job,
+)
+from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
+    COMMAND,
+    PRO,
+    PRO_CHANNEL,
+    Bulletins,
+    asked,
+    bulletin_channel,
+    bulletin_kind,
+    channel_row,
+    no_server,
+    only_a_picture,
+    post_queue,
+    post_rows,
+    posting_env,
+    row,
+    save_bulletin,
+    save_rows,
+    standing,
+    states,
+)
+from tests.support.queue_jobs import missing_access, until
+
+_NOT_POSTED = pytest.mark.xfail(
+    strict=True, reason="#1206: nothing puts a post up or takes it down from its record yet")
+
+RAIN = "No 1: rain (by hand)"
+SUN = "No 1: sun (by hand)"
+#: Words too long for one message: three messages, beginning with "No 1", b and c.
+LONG = "|".join(letter * 1500 for letter in "abc")
+
+
+def _too_large() -> discord.HTTPException:
+    """Discord's refusal of a picture that is too big for it."""
+    return http_error(status=413, text="Request entity too large", code=40005)
+
+
+async def _saved(env, words: str) -> None:
+    """Wait until the bulletin's *words* are saved by the started queue."""
+    async def _wait() -> None:
+        while True:
+            async with get_connection(env.db_path) as db:
+                cursor = await db.execute("SELECT 1 FROM bulletins WHERE words = ?", (words,))
+                if await cursor.fetchone() is not None:
+                    return
+            await asyncio.sleep(0.01)
+
+    await asyncio.wait_for(_wait(), 5)
+
+
+def _kinds_of(events) -> list[str]:
+    return [what for what, _channel, _message in events]
+
+
+@_NOT_POSTED
+async def test_a_new_post_goes_up_before_the_old_one_comes_down(posting_env):  # noqa: F811
+    """A bulletin is up and its words change. The new one is posted, mentioning the role again, and
+    the old one is deleted after it; the record names the message now up."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_bulletin(posting_env, role=900)
+    await run_queue(posting_env.bot)
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+
+    assert _kinds_of(posting_env.events) == ["post", "post", "delete"]
+    [left] = posting_env.pro.posted
+    assert left.content == f"<@&900> {SUN}"
+    assert [this.notifies for this in posting_env.pro.tries] == [[900], [900]]
+    up = [each for each in await post_rows(posting_env) if each["state"] == "UP"]
+    assert [(each["message_ids"], each["channel_id"]) for each in up] == [([left.id], PRO_CHANNEL)]
+
+
+@_NOT_POSTED
+@pytest.mark.parametrize("fault", ["it cannot be drawn", "Discord refuses it",
+                                   "the bot may not attach files"])
+async def test_a_picture_that_fails_goes_up_as_text_in_the_same_try(posting_env, fault):  # noqa: F811
+    """A bulletin has a picture, and it cannot be drawn, is too big for Discord, or the bot may not
+    attach files in the channel. Its text goes up at once, under the tag the picture had; nothing is
+    stuck, and one line in the log channel names the bulletin."""
+    world = Bulletins(picture="drawn")
+    if fault == "it cannot be drawn":
+        world.picture = RuntimeError("no such template")
+    elif fault == "Discord refuses it":
+        posting_env.pro.fails = only_a_picture(_too_large())
+    else:
+        posting_env.pro = bulletin_channel(posting_env, PRO_CHANNEL, attach_files=False)
+        posting_env.pro.fails = only_a_picture(missing_access())
+    post_queue(posting_env, bulletin_kind(world))
+
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+
+    assert [(each.content, each.file) for each in posting_env.pro.posted] == [(RAIN, None)]
+    tags = {this.nonce for this in posting_env.pro.tries}
+    assert len(tags) == 1 and None not in tags
+    assert await states(posting_env) == ["UP"]
+    assert await stopped_job(posting_env.db_path, PRO) is None
+    assert len([line for line in await _lines(posting_env) if "the bulletin of round:3" in line]) == 1
+
+
+@_NOT_POSTED
+async def test_a_post_whose_picture_and_text_both_fail_is_tried_as_a_picture_again(posting_env):  # noqa: F811
+    """A bulletin's picture cannot be drawn and its text is refused, the bot lacking a permission. A
+    minute later both are put right, and it goes up as a picture."""
+    world = Bulletins(picture=RuntimeError("no such template"))
+    post_queue(posting_env, bulletin_kind(world))
+    posting_env.pro.fails = missing_access()
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    assert await stopped_job(posting_env.db_path, PRO) is not None
+    assert await states(posting_env) == ["WAITING"]
+
+    world.picture, posting_env.pro.fails = "drawn", None
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    assert [each.file for each in posting_env.pro.posted] == ["rain.png"]
+    assert await states(posting_env) == ["UP"]
+
+
+@_NOT_POSTED
+async def test_a_post_in_several_messages_is_recorded_replaced_and_deleted_whole(posting_env):  # noqa: F811
+    """A bulletin too long for one message goes up as three, all of them recorded. A shorter one
+    replaces it, and all three come down."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+    three = [message.id for message in posting_env.pro.posted]
+    assert len(three) == 3
+    assert [each["message_ids"] for each in await post_rows(posting_env)] == [three]
+
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [SUN]
+
+
+@_NOT_POSTED
+async def test_where_one_part_of_a_post_is_refused_those_already_up_come_down(posting_env):  # noqa: F811
+    """Discord takes two of a bulletin's three messages and refuses the third. The two come down at
+    once. A minute later the whole of it goes up: three messages stand, all recorded."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.fails = lambda this: no_server() if this.content.startswith("c") else None
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+    assert standing(posting_env.pro) == []
+
+    posting_env.pro.fails = None
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    assert [each[:4] for each in standing(posting_env.pro)] == ["No 1", "bbbb", "cccc"]
+    [record] = await post_rows(posting_env)
+    assert record["message_ids"] == [message.id for message in posting_env.pro.posted]
+
+
+@_NOT_POSTED
+@pytest.mark.parametrize("picture", [None, "drawn"])
+async def test_a_post_discord_took_without_saying_so_is_not_posted_twice(posting_env, picture):  # noqa: F811
+    """Discord posts a bulletin and its answer is lost on the way. The bot tries again a minute later
+    under the same tag, and Discord gives back the message it took: one stands, and is recorded."""
+    post_queue(posting_env, bulletin_kind(Bulletins(picture=picture)))
+    posting_env.pro.loses_the_answer = TimeoutError()
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    [stands] = posting_env.pro.posted
+    [record] = await post_rows(posting_env)
+    assert (record["state"], record["message_ids"]) == ("UP", [stands.id])
+
+
+@_NOT_POSTED
+@pytest.mark.parametrize("minutes, copies", [
+    pytest.param(1, 1, id="back within a minute"), pytest.param(10, 2, id="back after ten"),
+])
+async def test_a_stop_after_posting_and_before_recording_loses_no_post(posting_env, minutes, copies):  # noqa: F811
+    """The bot stops once Discord has taken a bulletin and before it is recorded. Back within a
+    minute, it finds the same message by its tag, and one stands. Back after ten, Discord no longer
+    knows the tag: a second copy goes up, and a line in the log channel says that one may stand."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.loses_the_answer = asyncio.CancelledError()
+    await save_bulletin(posting_env)
+    with pytest.raises(asyncio.CancelledError):
+        await run_queue(posting_env.bot)
+
+    posting_env.clock.advance(minutes=minutes)
+    await restart_queue(posting_env.bot)
+    await until(lambda: len(posting_env.pro.tries) == 2)
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [RAIN] * copies
+    [record] = await post_rows(posting_env)
+    assert (record["state"], record["message_ids"]) == ("UP", [posting_env.pro.posted[-1].id])
+    said = [line for line in await _lines(posting_env)
+            if "second copy" in line and "the bulletin of round:3" in line]
+    assert len(said) == copies - 1
+
+
+@_NOT_POSTED
+async def test_a_change_while_a_post_is_being_sent_brings_one_more(posting_env):  # noqa: F811
+    """Discord is slow to take a bulletin, and its words change twice meanwhile; both saves go
+    through before Discord answers. It then goes up once more, with the last words, and the first
+    comes down."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    sending = posting_env.pro.hold()
+    await restart_queue(posting_env.bot)
+    await save_bulletin(posting_env)
+    await until(sending.entered.is_set)
+
+    for words in ("hail", "sun"):
+        await save_bulletin(posting_env, words=words)
+    await _saved(posting_env, "sun")
+    assert standing(posting_env.pro) == []
+    sending.release.set()
+    await until(lambda: standing(posting_env.pro) == [SUN])
+
+    assert [this.content for this in posting_env.pro.tries] == [RAIN, SUN]
+
+
+@_NOT_POSTED
+@pytest.mark.parametrize("stuck", [
+    pytest.param(False, id="not yet tried"), pytest.param(True, id="stuck"),
+])
+async def test_a_post_no_longer_wanted_by_the_time_it_runs_is_not_posted(posting_env, stuck):  # noqa: F811
+    """A bulletin waits to go up, or is stuck, and a save makes it unwanted. It is never posted, no
+    notice of it keeps its buttons, and the bulletin after it goes up."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_bulletin(posting_env)
+    if stuck:
+        posting_env.pro.fails = missing_access()
+        await run_queue(posting_env.bot)
+        posting_env.pro.fails = None
+
+    await save_rows(posting_env, row("round:3", state="nothing"), row("round:4", words="sun"))
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [SUN]
+    assert await asked(posting_env) == []
+    assert not any(_buttons(message) for message in posting_env.bot.log_channel.posted)
+
+
+@_NOT_POSTED
+async def test_a_post_with_no_channel_set_waits_and_goes_up_as_soon_as_it_is_set(posting_env):  # noqa: F811
+    """Pro has no bulletin channel. Its bulletin waits, with a notice naming the command that sets
+    one. A save sets it, and the bulletin goes up at once, without waiting for the bot's next try."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_rows(posting_env, channel_row(PRO, None), row("round:3"))
+    await run_queue(posting_env.bot)
+    assert await states(posting_env) == ["WAITING"]
+    [notice] = posting_env.bot.log_channel.posted
+    assert COMMAND in notice.content and "bulletin channel" in notice.content
+
+    await save_rows(posting_env, channel_row(PRO, PRO_CHANNEL))
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [RAIN]
+
+
+@_NOT_POSTED
+async def test_a_discarded_post_is_recorded_and_the_one_it_would_replace_stays(posting_env):  # noqa: F811
+    """A bulletin is up, and the one that would replace it is stuck. A league admin discards it: the
+    old one stays up and is still recorded as up, and a later save that changes nothing on it
+    brings nothing."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    posting_env.pro.fails = missing_access()
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+
+    await discard_job(posting_env.bot, lane=PRO)
+    posting_env.pro.fails = None
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+
+    assert await states(posting_env) == ["UP", "DISCARDED"]
+    assert standing(posting_env.pro) == [RAIN]
+    assert await asked(posting_env) == []
+
+
+@_NOT_POSTED
+@pytest.mark.parametrize("gone", [0, 1, 2])
+async def test_a_deletion_passes_over_what_is_gone_already(posting_env, gone):  # noqa: F811
+    """A bulletin in three messages is to come down, and one of them is no longer there. The other
+    two are deleted, nothing is stuck and the log channel says nothing."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+    del posting_env.pro.posted[gone]
+
+    await save_bulletin(posting_env, state="nothing")
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == []
+    assert await asked(posting_env) == []
+    assert await _lines(posting_env) == []
+
+
+@_NOT_POSTED
+async def test_a_refused_deletion_holds_nothing_up_and_its_discard_links_to_each_message(posting_env):  # noqa: F811
+    """Discord refuses to delete a bulletin that stands in three messages. The next bulletin goes up
+    all the same. A league admin discards the deletion: the line names the bulletin and links to
+    each of the three, and the bot does not try to delete them again."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+    posting_env.pro.fails_delete = missing_access()
+
+    await save_rows(posting_env, row("round:3", state="nothing"), row("round:4", words="sun"))
+    await run_queue(posting_env.bot)
+    assert standing(posting_env.pro)[3:] == [SUN]
+    ids = [message.id for message in posting_env.pro.posted[:3]]
+
+    await discard_job(posting_env.bot, lane=PRO)
+    [line] = [line for line in await _lines(posting_env) if "| Discarded" in line]
+    assert "the bulletin of round:3" in line
+    assert all(f"/{PRO_CHANNEL}/{message_id}" in line for message_id in ids)
+    posting_env.pro.fails_delete = None
+    await save_bulletin(posting_env, "round:5")
+    await run_queue(posting_env.bot)
+    assert [message.id for message in posting_env.pro.posted[:3]] == ids

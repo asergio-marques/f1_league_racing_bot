@@ -49,7 +49,7 @@ import itertools
 import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 
@@ -73,7 +73,9 @@ PRO = "division:1"
 AM = "division:2"
 PRO_CHANNEL = 501
 AM_CHANNEL = 502
-#: What `/made-up` is to a bulletin: the command its channel is set with.
+#: How long Discord knows a message again by its nonce: a few minutes.
+NONCE_KEPT = timedelta(minutes=5)
+#: The command a bulletin's channel is set with.
 COMMAND = "/bulletin channel"
 WHAT = "`/bulletin`"
 
@@ -336,7 +338,8 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
 
     `tries` is each message sent to it, refused ones included: its `content`, its `file`'s name,
     the roles it notifies (`notifies`) and its `nonce`. As on Discord, a message sent again with the
-    nonce of one that stands is not posted: the one standing is given back. The test sets:
+    nonce of one it took in the last `NONCE_KEPT` is not posted: the earlier one is given back, even
+    one deleted since. The test sets:
 
     - `fails`, what it raises, or a function of a try giving that or None;
     - `loses_the_answer`, what it raises once having posted the message all the same;
@@ -350,7 +353,7 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
     channel.tries = []
     channel.fails = channel.loses_the_answer = channel.fails_edit = channel.fails_delete = None
     gates: list[Any] = []
-    by_nonce: dict[Any, Any] = {}
+    by_nonce: dict[Any, tuple[Any, datetime]] = {}
 
     def _hold() -> SimpleNamespace:
         gates.append(SimpleNamespace(entered=asyncio.Event(), release=asyncio.Event()))
@@ -371,16 +374,17 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
         refusal = channel.fails(this) if callable(channel.fails) else channel.fails
         if refusal is not None:
             raise refusal
-        earlier = by_nonce.get(this.nonce) if this.nonce is not None else None
-        if earlier is not None and earlier in channel.posted:
-            return earlier
+        if this.nonce is not None and this.nonce in by_nonce:
+            earlier, taken = by_nonce[this.nonce]
+            if env.clock.now - taken < NONCE_KEPT:
+                return earlier
         refuses, channel.fails = channel.fails, None  # `text_channel` raises `fails` as it is
         try:
             message = await send_plain(content or "")
         finally:
             channel.fails = refuses
         _as_bulletin(env, channel, message, this.file)
-        by_nonce[this.nonce] = message
+        by_nonce[this.nonce] = (message, env.clock.now)
         env.events.append(("post", channel_id, message.id))
         if channel.loses_the_answer is not None:
             lost, channel.loses_the_answer = channel.loses_the_answer, None
