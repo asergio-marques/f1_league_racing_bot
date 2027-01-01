@@ -974,11 +974,16 @@ started; a change that must also be refused while the first is under way, or sto
     but its connection [ARC-DAT-006].
     *Held by:* in part: `test_queue_saves.py::test_a_save_is_checked_again_in_its_own_transaction`.
   - [ARC-CHG-041] Every save job shall be carried out by one worker, which waits for nothing on
-    Discord.
+    Discord. While a change with a chain of steps is acknowledged, which holds the asking lock, a
+    request not yet saved still waits, and so does a save whose work on Discord a lane has yet to
+    finish.
     *Held by:*
     `test_queue_order.py::test_saves_are_done_oldest_first_whichever_queue_they_were_asked_in`,
     `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_a_post_of_its_queue`,
-    `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_be_told_of_an_earlier_one`.
+    `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_be_told_of_an_earlier_one`,
+    `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_an_acknowledgement`,
+    `test_queue_saves.py::test_a_save_waiting_to_be_done_goes_through_while_a_change_s_acknowledgement_is_slow`,
+    `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_a_retry_s_line`.
   - [ARC-CHG-042] At most one job shall wait for each post.
     *Held by:* `test_schema_rules.py::test_only_one_job_waits_for_each_post`,
     `test_queue_posts.py::test_a_post_already_waiting_is_not_added_again`.
@@ -998,7 +1003,8 @@ started; a change that must also be refused while the first is under way, or sto
   reads no database) shall each be a class of its own.
   *Held by:* none.
 - [ARC-CHG-046] The queue's locks shall be `QueueLocks`', taken in one order: a lane's, then the
-  asking lock, then the writing lock.
+  asking lock, then the save worker's, then the writing lock. The save worker shall choose under
+  its own and never take the asking lock, and no one shall hold its own across a call to Discord.
   *Held by:* in part: `test_change_queue_lanes.py::test_two_lanes_saves_never_overlap`.
 - [ARC-CHG-047] The framework shall read no meaning into a job's name, what it is about or what it
   waits for; of the lanes' names it knows only the league's and a conversation's [ARC-LAY-006].
@@ -1370,7 +1376,9 @@ well, which a setting running past the stop may hold, reads the job again under 
 lets the asking lock go and delivers its lines under the lane's alone, so that the lane's worker
 cannot write the change's reply before them and no other lane's request waits for the log channel.
 *Rejected:* delivering under the asking lock, which holds every lane's requests behind a slow log
-channel; and under no lock, where the reply can be written before the lines it links to.
+channel; and under no lock, where the reply can be written before the lines it links to. A press on a save takes the save worker's
+own lock where this says the asking lock [ARC-CHG-046], and a Discard of one tells its lines with
+the worker's lock let go, so that the save worker waits for nothing on Discord.
 
 **A stopped job keeps what its pictures said** on its result, beside what else a failure kept: the
 lines and notices of each picture drawn, each picture never posted with why and what became of the

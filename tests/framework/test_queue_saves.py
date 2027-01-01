@@ -464,6 +464,110 @@ async def test_a_save_goes_through_while_discord_is_slow_to_be_told_of_an_earlie
     await until(lambda: bool(arrived))
 
 
+def _slow(call: Any, *, refused: bool = False) -> Any:
+    """Hold *call*, a call to Discord already stood in for, until `release` is set, `held` being set
+    once it is under way; `answered` then says it returned, or, where *refused*, it raises."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from tests.support.change_queue import maybe_await
+
+    taken = call.side_effect
+    slow = SimpleNamespace(held=asyncio.Event(), release=asyncio.Event(), answered=[])
+
+    async def _hold(*args: Any, **kwargs: Any) -> Any:
+        slow.held.set()
+        await slow.release.wait()
+        slow.answered.append(True)
+        if refused:
+            raise RuntimeError("Discord refused it")
+        return None if taken is None else await maybe_await(taken(*args, **kwargs))
+
+    call.side_effect = _hold
+    return slow
+
+
+@pytest.mark.parametrize("refused", [False, True], ids=["taken", "refused"])
+async def test_a_save_goes_through_while_discord_is_slow_to_take_an_acknowledgement(env, refused):
+    """Discord is slow to take the acknowledgement of a member's save. That save, and another asked
+    meanwhile, are saved before it answers. The member's reply is then updated once the
+    acknowledgement is taken, and a save asked after is told as ever where it was refused."""
+    import asyncio
+
+    world = World()
+    _queue(env, save_kind(world))
+    await restart_queue(env.bot)
+    interaction, later = member_interaction(env.bot), member_interaction(env.bot)
+    slow = _slow(interaction.response.send_message, refused=refused)
+
+    asking = asyncio.create_task(
+        ask_job(env, "save", "first", queue=PRO, interaction=interaction)
+    )
+    await until(slow.held.is_set)
+    await asyncio.wait_for(ask_job(env, "save", "second", queue=AM, by_bot=True), 5)
+    await until(lambda: world.done == ["first", "second"])
+    assert not slow.answered
+    assert not interaction.edit_original_response.await_args_list
+
+    slow.release.set()
+    await asking
+    await ask_job(env, "save", "third", queue=PRO, interaction=later)
+    await until(lambda: bool(later.edit_original_response.await_args_list))
+    assert bool(interaction.edit_original_response.await_args_list) is not refused
+
+
+async def test_a_save_waiting_to_be_done_goes_through_while_a_change_s_acknowledgement_is_slow(
+    env,
+):
+    """A member's save is saved and not yet done. Discord is slow to take the acknowledgement of
+    another member's change with steps. The save goes through before Discord answers."""
+    import asyncio
+
+    from tests.framework.test_change_queue import _ask, _type
+
+    world = World()
+    _queue(env, save_kind(world), _type(steps=[]))
+    await ask_job(env, "save", "placement", queue=PRO)
+    interaction = member_interaction(env.bot)
+    slow = _slow(interaction.response.send_message)
+    asking = asyncio.create_task(_ask(env, "dummy", interaction=interaction))
+    await until(slow.held.is_set)
+
+    await env.bot.change_queue.start()
+    await until(lambda: "placement" in world.done)
+    assert not slow.answered
+
+    slow.release.set()
+    await asking
+    await env.bot.change_queue.stop()
+
+
+async def test_a_save_goes_through_while_discord_is_slow_to_take_a_retry_s_line(env):
+    """A calendar is stuck, and the log channel is slow to take the line of a manager's Retry. A
+    member's save asked meanwhile is saved before it answers."""
+    import asyncio
+
+    world = World(fails={"calendar": missing_access()})
+    _queue(env, save_kind(world), post_kind(world))
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    await run_queue(env.bot)
+    [notice] = [message for message in env.bot.log_channel.posted if _buttons(message)]
+    await restart_queue(env.bot)
+    await until(lambda: world.tried.count("calendar") == 2)
+    slow = _slow(env.bot.log_channel.send)
+    presser = member_interaction(env.bot, user=_admin())
+    presser.message.id = notice.id
+    pressing = asyncio.create_task(env.bot.change_queue.retry(notice.id, presser))
+    await until(slow.held.is_set)
+
+    await asyncio.wait_for(ask_job(env, "save", "placement", queue=AM), 5)
+    await until(lambda: "placement" in world.done)
+    assert not slow.answered
+
+    slow.release.set()
+    await pressing
+
+
 async def test_a_cleared_league_is_told_nothing_more_of_the_saves_made_before_it(env):
     """Discord is slow to take the edit of a saved change's reply, and a second save, which fails,
     waits to be told after it. The league's state is then cleared, as a factory reset clears it.

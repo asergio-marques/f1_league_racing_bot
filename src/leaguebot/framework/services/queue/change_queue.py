@@ -28,8 +28,12 @@ and one whose try fails waits again, `QUEUED` (`queue_store.wait_again`). Pinned
 `tests/framework/test_queue_posts.py`.
 
 **One worker does every save** (`SaveJob`), oldest turn first across the lanes, so that a stuck post
-holds none and Discord never holds up anybody's save: what it saved is told off the worker
-(`_tell_off_worker`). A save is checked again inside its own
+holds none and the worker waits for nothing on Discord: it chooses its next save under a lock of
+its own (`queue_locks`), what it saved is told off the worker (`_tell_off_worker`), and a member's
+reply is held before the worker can choose their save, its updates waiting for the acknowledgement
+(`Replies.expect`). While a change with a chain of steps is acknowledged, which holds `asking`, a
+request not yet saved still waits, and so does a save whose work on Discord a lane has yet to
+finish. A save is checked again inside its own
 transaction and starts no other way. One that meets a busy database is tried `SAVE_TRIES` times at
 once. A member's save that fails is undone and they are told to ask again, never tried later; one of
 the bot's own stops and is tried as any job is, holding no other save. Pinned by
@@ -249,6 +253,7 @@ from leaguebot.framework.services.queue.queue_order import (
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import (
     FollowedPost,
+    Held,
     LentReply,
     PostStands,
     Replies,
@@ -340,6 +345,11 @@ async def _confine(db: aiosqlite.Connection, writes: Collection[str] | None) -> 
         return sqlite3.SQLITE_OK
 
     await never_lend(db, _authorise)
+
+
+def _is_save(change_type: ChangeType) -> bool:
+    """Whether *change_type* is a save job, which the save worker carries out."""
+    return isinstance(change_type, JobType) and isinstance(change_type.job, SaveJob)
 
 
 def _refusal_text(verdict: Verdict) -> str:
@@ -821,40 +831,52 @@ class ChangeQueue:
                          verdict.reply or verdict.reason)
                 return None
 
-        # The worker passes over this lock to choose its next change, so it cannot pick the
-        # change up before its acknowledgement is recorded and the interaction is held.
+        alone = _is_save(change_type)
+        # A lane's worker passes over this lock to choose its next change, so it cannot pick a
+        # change with a chain of steps up before it is acknowledged. The save worker takes its own.
         async with self._locks.asking:
             if self._standstill_reason is not None:
                 raise _StoodStill
             lane = change_type.lane(payload)
-            async with self._locks.writing, get_connection(self._db_path) as db:
-                await db.execute("BEGIN IMMEDIATE")
-                saved = await self._insert(
-                    db, change_type, payload, origin=origin, member=member, what=what,
-                    now=self._clock(),
-                )
+            async with self._locks.taking_saves:
+                async with self._locks.writing, get_connection(self._db_path) as db:
+                    await db.execute("BEGIN IMMEDIATE")
+                    saved = await self._insert(
+                        db, change_type, payload, origin=origin, member=member, what=what,
+                        now=self._clock(),
+                    )
+                    if saved is not None:
+                        await db.commit()
+                    else:
+                        await db.rollback()
                 if saved is not None:
-                    await db.commit()
-                else:
-                    await db.rollback()
+                    if lent is not None and lent.held.acknowledged is not None:
+                        self._replies.lend(
+                            saved[0], change_type, lent.held, lent.held.acknowledged
+                        )
+                    held = self._hold_reply(saved[0], change_type, payload, interaction)
+            if saved is not None and not alone:
+                try:
+                    await self._acknowledge_saved(
+                        saved[0], change_type, payload, held=held, lane=lane,
+                        first_job=saved[1],
+                    )
+                finally:
+                    self._signal.set()
 
-            if saved is None:
-                await self._refuse_repeat(
-                    change_type, payload, interaction=interaction, origin=origin,
-                    what=what, refusal_what=refusal_what,
-                )
-                return None
-            change_id, first_job = saved
-            if lent is not None and lent.held.acknowledged is not None:
-                self._replies.lend(change_id, change_type, lent.held, lent.held.acknowledged)
-            try:
-                await self._acknowledge_saved(
-                    change_id, change_type, payload, interaction=interaction, lane=lane,
-                    first_job=first_job,
-                )
-            finally:
-                self._signal.set()
-            return change_id
+        if saved is None:
+            await self._refuse_repeat(
+                change_type, payload, interaction=interaction, origin=origin,
+                what=what, refusal_what=refusal_what,
+            )
+            return None
+        change_id, first_job = saved
+        if alone:
+            self._signal.set()
+            await self._acknowledge_saved(
+                change_id, change_type, payload, held=held, lane=lane, first_job=first_job,
+            )
+        return change_id
 
     async def _insert(
         self,
@@ -975,28 +997,42 @@ class ChangeQueue:
         else:
             log.info("%s was not asked for again: %s", what, reason)
 
+    def _hold_reply(
+        self,
+        change_id: int,
+        change_type: ChangeType,
+        payload: dict[str, Any],
+        interaction: discord.Interaction | None,
+    ) -> Held | None:
+        """Hold the reply of a change just saved, before its worker can choose it: the member's
+        *interaction*, which is then to be acknowledged (`_acknowledge_saved`), or else the reply
+        kept for a change of its kind and key. Gives what is to be acknowledged."""
+        if interaction is None:
+            self._replies.adopt_kept(change_id, change_type.kind, change_type.key(payload))
+            return None
+        return self._replies.expect(change_id, interaction)
+
     async def _acknowledge_saved(
         self,
         change_id: int,
         change_type: ChangeType,
         payload: dict[str, Any],
         *,
-        interaction: discord.Interaction | None,
+        held: Held | None,
         lane: str,
         first_job: int | None,
     ) -> None:
-        """Acknowledge a change just saved to *interaction*, or adopt the reply kept for it.
+        """Acknowledge the change just saved through the reply *held* for it, where it has one.
 
-        The change is saved, so nothing here raises to the request, as `_acknowledge` holds for the
-        answer itself: a fault is logged on the host with its traceback and the change goes ahead.
-        A fault looking up whether its lane is stopped still answers the member, without naming
-        the stop, which the stop notice and the log channel already carry. The queue's own telling
-        of a change's outcome never fails the change.
+        The change is saved, so nothing here raises to the request, as `Replies.acknowledge` holds
+        for the answer itself: a fault is logged on the host with its traceback and the change goes
+        ahead. A fault looking up whether its lane is stopped still answers the member, without
+        naming the stop, which the stop notice and the log channel already carry. The queue's own
+        telling of a change's outcome never fails the change.
         """
+        if held is None:
+            return
         try:
-            if interaction is None:
-                self._replies.adopt_kept(change_id, change_type.kind, change_type.key(payload))
-                return
             try:
                 # A job waits behind no stopped change with a chain of steps, so none is named.
                 stopped = [] if isinstance(change_type, JobType) else await stopped_jobs(
@@ -1009,7 +1045,7 @@ class ChangeQueue:
                 )
                 stopped = []
             await self._replies.acknowledge(
-                change_id, change_type, payload, interaction,
+                change_id, change_type, payload, held,
                 first_job=first_job, stopped_at=stopped[0][2]["id"] if stopped else None,
                 lane=lane, overtaking=change_type.overtakes_a_stop,
             )
@@ -1018,6 +1054,9 @@ class ChangeQueue:
                 "could not acknowledge change %s; it goes ahead all the same", change_id,
                 exc_info=True,
             )
+        finally:
+            # Whatever happened, nothing is left waiting for the acknowledgement.
+            self._replies.settle(change_id, held)
 
     async def ask_after(
         self,
@@ -1094,52 +1133,59 @@ class ChangeQueue:
             await self.check(ahead.kind, ahead.payload, origin=ahead.origin)
         ).kind is VerdictKind.GO
 
+        alone = _is_save(change_type)
         async with self._locks.asking:
             if self._standstill_reason is not None:
                 raise _StoodStill
             lane = change_type.lane(payload)
-            async with self._locks.writing, get_connection(self._db_path) as db:
-                await db.execute("BEGIN IMMEDIATE")
-                first = saved = None
-                now = self._clock()
-                # The change asked for is checked for a repeat first, for what is written ahead of
-                # it would otherwise be the last change on its lane.
-                if not await self._repeats(db, change_type, payload):
-                    if ahead_due:
-                        first = await self._insert(
-                            db, ahead_type, ahead.payload, origin=ahead.origin,
-                            member=member if ahead.origin is ChangeOrigin.MEMBER else None,
-                            what=ahead.what, now=now,
+            async with self._locks.taking_saves:
+                async with self._locks.writing, get_connection(self._db_path) as db:
+                    await db.execute("BEGIN IMMEDIATE")
+                    first = saved = None
+                    now = self._clock()
+                    # The change asked for is checked for a repeat first, for what is written
+                    # ahead of it would otherwise be the last change on its lane.
+                    if not await self._repeats(db, change_type, payload):
+                        if ahead_due:
+                            first = await self._insert(
+                                db, ahead_type, ahead.payload, origin=ahead.origin,
+                                member=member if ahead.origin is ChangeOrigin.MEMBER else None,
+                                what=ahead.what, now=now,
+                            )
+                        saved = await self._insert(
+                            db, change_type, payload, origin=origin, member=member, what=what,
+                            now=now, check_repeat=False,
                         )
-                    saved = await self._insert(
-                        db, change_type, payload, origin=origin, member=member, what=what,
-                        now=now, check_repeat=False,
-                    )
+                    if saved is not None:
+                        await db.commit()
+                    else:
+                        await db.rollback()
                 if saved is not None:
-                    await db.commit()
-                else:
-                    await db.rollback()
-
-            if saved is None:
-                await self._refuse_repeat(
-                    change_type, payload, interaction=interaction, origin=origin,
-                    what=what, refusal_what=refusal_what,
-                )
-                return None
-            change_id, first_job = saved
-            try:
-                if first is not None:
+                    if first is not None:
+                        self._hold_reply(first[0], ahead_type, ahead.payload, None)
+                    held = self._hold_reply(saved[0], change_type, payload, interaction)
+            if saved is not None and not alone:
+                try:
                     await self._acknowledge_saved(
-                        first[0], ahead_type, ahead.payload, interaction=None,
-                        lane=ahead_type.lane(ahead.payload), first_job=first[1],
+                        saved[0], change_type, payload, held=held, lane=lane,
+                        first_job=saved[1],
                     )
-                await self._acknowledge_saved(
-                    change_id, change_type, payload, interaction=interaction, lane=lane,
-                    first_job=first_job,
-                )
-            finally:
-                self._signal.set()
-            return change_id
+                finally:
+                    self._signal.set()
+
+        if saved is None:
+            await self._refuse_repeat(
+                change_type, payload, interaction=interaction, origin=origin,
+                what=what, refusal_what=refusal_what,
+            )
+            return None
+        change_id, first_job = saved
+        if alone:
+            self._signal.set()
+            await self._acknowledge_saved(
+                change_id, change_type, payload, held=held, lane=lane, first_job=first_job,
+            )
+        return change_id
 
     def lend_reply(self, interaction: discord.Interaction) -> LentReply:
         """The reply a command is about to send through *interaction*, which it has deferred, to
@@ -1455,7 +1501,7 @@ class ChangeQueue:
         Returns True where a job was done, False for other progress, and None where nothing
         can run now.
         """
-        async with self._locks.asking, get_connection(self._db_path) as db:
+        async with self._locks.choosing(lane), get_connection(self._db_path) as db:
             change = await self._choose(db, lane)
             if change is None:
                 return None
@@ -2585,35 +2631,20 @@ class ChangeQueue:
             )
             return
         presser = interaction_member(interaction)
-        # Under the asking lock, as a Discard is: the worker holds it as it chooses a change and
-        # takes it in hand under it, so a Retry is saved before the worker chooses, or finds the
-        # change in hand and is refused. A press saved while a try is under way would leave its entry
-        # behind once the try had cleared the stop, and a later failure would be read as the
-        # Retry's.
-        async with self._locks.asking:
+        # Under both locks a worker chooses under, as a Discard is under its worker's: a worker
+        # holds its own as it chooses a change and takes it in hand, so a Retry is saved before the
+        # worker chooses, or finds the change in hand and is refused. A press saved while a try is
+        # under way would leave its entry behind once the try had cleared the stop, and a later
+        # failure would be read as the Retry's. Nothing is sent to Discord under either.
+        line_ids: list[int] = []
+        named: list[str] = []
+        async with self._locks.asking, self._locks.taking_saves:
             busy = next(
                 ((change, job) for change, _steps, job in await self._retried(notice_message_id)
                  if self._locks.in_hand(worker_of(change), change["id"])),
                 None,
             )
-            if busy is not None:
-                await refuse(
-                    interaction,
-                    f"⛔ Job #{busy[1]['id']} is being tried now. Press Retry again once the "
-                    f"try has ended, if {self._notices.still_stuck(busy[0])}.",
-                    what="Retry of a stopped job",
-                )
-                return
-            tried = await self._retried(notice_message_id)
-            if not tried:
-                await refuse(
-                    interaction,
-                    "⛔ That job is no longer stuck, so there is nothing to retry.",
-                    what=what,
-                )
-                return
-            line_ids: list[int] = []
-            named: list[str] = []
+            tried = [] if busy is not None else await self._retried(notice_message_id)
             for change, steps, job in tried:
                 name = await self._name_stopped(change, steps, job)
                 named.append(f"#{job['id']} ({name})")
@@ -2633,9 +2664,25 @@ class ChangeQueue:
                         await db.rollback()
                         raise
                 self._retrying[job["id"]] = (presser, before)
-            # Delivered under the lock the worker takes to choose its next change, so that the
-            # line saying the job is tried again stands above whatever its try then writes.
-            await self._router.deliver_queued(line_ids, interaction=interaction)
+        if busy is not None:
+            await refuse(
+                interaction,
+                f"⛔ Job #{busy[1]['id']} is being tried now. Press Retry again once the "
+                f"try has ended, if {self._notices.still_stuck(busy[0])}.",
+                what="Retry of a stopped job",
+            )
+            return
+        if not tried:
+            await refuse(
+                interaction,
+                "⛔ That job is no longer stuck, so there is nothing to retry.",
+                what=what,
+            )
+            return
+        # Nothing is awaited between letting the locks go and this call, which is therefore first
+        # for the lock every delivery goes through one at a time: the line saying the job is tried
+        # again stands above whatever its try then writes.
+        await self._router.deliver_queued(line_ids, interaction=interaction)
         which = (f"Job {named[0]} is" if len(named) == 1
                  else f"Jobs {', '.join(named[:-1])} and {named[-1]} are")
         await self._tell(interaction, f"🔁 {which} being tried again now.")

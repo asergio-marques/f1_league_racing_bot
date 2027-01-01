@@ -9,7 +9,9 @@ tests in `tests/framework/test_change_queue.py`.
 the change id, and only while fewer than 14 minutes (a minute short of Discord's token) have passed
 since the acknowledgement. An interaction already answered is acknowledged through a follow-up,
 and that message is what the outcome updates. After a restart, or later, nothing is updated and the
-log channel alone records the outcome: every change type writes its outcome line as a step.
+log channel alone records the outcome: every change type writes its outcome line as a step. It is
+held before the worker can choose the change (`expect`), and what would update it waits until the
+acknowledgement has gone out, so that a save done while Discord is slow to take it is still told.
 
 **A save's reply speaks of the posts that follow it** (`follow`, worded by `followed_text`): it says
 they are being posted, then that they are up, or why one is not. Each post keeps which saves to tell
@@ -32,6 +34,7 @@ and its refusals. Pinned by `test_a_reply_lent_to_an_ask_is_noted_once_the_chang
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -142,7 +145,10 @@ class Held:
     note to leave it alone too: the follow-on's own steps say nothing of that channel.
 
     *following* is set while a post the reply speaks of is still to go up, which holds it past its
-    change (`follow`)."""
+    change (`follow`).
+
+    *sending* is set for a reply held before its acknowledgement went out (`Replies.expect`), and
+    is set off once that has been sent or has failed: until then an update waits."""
 
     interaction: discord.Interaction
     message: discord.WebhookMessage | None
@@ -155,6 +161,7 @@ class Held:
     log_links: dict[int, str] = field(default_factory=dict)
     gone: bool = False
     following: bool = False
+    sending: asyncio.Event | None = None
 
 
 @dataclass(frozen=True)
@@ -186,7 +193,11 @@ class Replies:
         self._held: dict[int, Held] = {}
 
     def forget(self) -> None:
-        """Drop every interaction held to update."""
+        """Drop every interaction held to update, and let what waits on one go without it."""
+        for held in self._held.values():
+            if held.sending is not None and not held.sending.is_set():
+                held.gone = True
+                held.sending.set()
         self._held.clear()
 
     def release(self, change_id: int) -> None:
@@ -287,19 +298,39 @@ class Replies:
                 self._held[change_id] = held
                 return
 
+    def expect(self, change_id: int, interaction: discord.Interaction) -> Held:
+        """Hold the member's *interaction* for change *change_id* before it is acknowledged, as
+        its worker may finish the change while Discord is still taking the acknowledgement: what
+        would update the reply waits for it (`update`). `acknowledge` then sends it, and `settle`
+        is called whatever happened."""
+        held = Held(interaction, None, acknowledged=self._now(), sending=asyncio.Event())
+        self._held[change_id] = held
+        return held
+
+    def settle(self, change_id: int, held: Held) -> None:
+        """Where the acknowledgement of *held* did not go out, let go of it, so that nothing is
+        sent to a member who was told nothing, and free what waits for it."""
+        if held.sending is None or held.sending.is_set():
+            return
+        held.gone = True
+        if self._held.get(change_id) is held:
+            del self._held[change_id]
+        held.sending.set()
+
     async def acknowledge(
         self,
         change_id: int,
         change_type: ChangeType,
         payload: dict[str, Any],
-        interaction: discord.Interaction,
+        held: Held,
         *,
         first_job: int | None,
         stopped_at: int | None,
         lane: str = LEAGUE_LANE,
         overtaking: bool = False,
     ) -> None:
-        """Tell the member their saved change is under way, and hold the interaction to update.
+        """Tell the member their saved change is under way, through the interaction *held* for it
+        (`expect`).
 
         The acknowledgement names the request's first job, *first_job*, and where its *lane* is
         stopped, at the job *stopped_at*, says so — that the request runs once that job is
@@ -307,7 +338,7 @@ class Replies:
         stop instead, which stays as it was.
 
         The change is already saved, so a failed acknowledgement is not the request's failure:
-        it is logged with its details, nothing is held and `acknowledged_at` stays unset, and the
+        it is logged with its details, nothing is held (`settle`) and `acknowledged_at` stays unset, and the
         change runs all the same, its outcome standing in the log channel alone. The queue's own
         telling of a change's outcome never fails the change.
         """
@@ -319,6 +350,7 @@ class Replies:
             text += f" It begins with job #{first_job}."
         if stopped_at is not None:
             text += f" {held_behind_text(stopped_at, lane, overtaking=overtaking)}"
+        interaction = held.interaction
         message: discord.WebhookMessage | None = None
         try:
             if interaction.response.is_done():
@@ -337,7 +369,9 @@ class Replies:
                 "channel alone", change_id, exc_info=True,
             )
             return
-        self._held[change_id] = Held(interaction, message, acknowledged=self._now())
+        held.message, held.acknowledged = message, self._now()
+        if held.sending is not None:
+            held.sending.set()
 
     def to_lend(self, change: aiosqlite.Row) -> tuple[Held, datetime] | None:
         """The reply a follow-on of *change* is lent, with when its time began: the reply *change*
@@ -354,9 +388,12 @@ class Replies:
 
     def answerable(self, change: aiosqlite.Row) -> discord.Interaction | None:
         """The change's interaction where it is held and under 14 minutes since it was
-        acknowledged, otherwise None."""
+        acknowledged, otherwise None. None too while the acknowledgement is still going out, as a
+        message sent to the press before it would take the response the acknowledgement needs."""
         held = self.updatable(change)
-        return None if held is None else held.interaction
+        if held is None or (held.sending is not None and not held.sending.is_set()):
+            return None
+        return held.interaction
 
     async def answerable_in_place(self, change: aiosqlite.Row) -> discord.Interaction | None:
         """`answerable`, less where the change took down the channel the interaction was answered
@@ -493,6 +530,11 @@ class Replies:
             held = self.updatable(change)
         if held is None:
             return
+        if held.sending is not None and not held.sending.is_set():
+            # The acknowledgement is what is updated, so it goes out first.
+            await held.sending.wait()
+            if held.gone:
+                return
         taken_down = None if change is None else await self._taken_down(change)
         if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
             held.gone = True

@@ -144,7 +144,7 @@ of its own [ARC-CHG-045], made and handed to it by `make_change_queue`:
 
 | Part | Its one job |
 |---|---|
-| `QueueLocks` | the three locks, their one order, and which job is in hand [ARC-CHG-046] |
+| `QueueLocks` | the locks, their one order, and which job is in hand [ARC-CHG-046] |
 | `QueueOrder` | which save is next, and which job is next in a lane; it reads only |
 | `StopNotice` | posts, edits, replaces and closes the one notice of each problem |
 | `Discards` | carries out Discard, or refuses it |

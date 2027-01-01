@@ -141,9 +141,9 @@ class Discards:
         worker is woken and the notice loses its buttons.
 
         A press that is not refused at once is acknowledged, then waits for the stopped lane's own
-        lock (`QueueLocks.working`, before `asking`, as the lock order has it), which a repair running past
-        the stop may hold for a while. The job is read again and saved under both; `asking` is
-        let go, and the lines are delivered with the lane's lock still held, so that the lane's
+        lock (`QueueLocks.working`, before the lock its worker chooses under, `QueueLocks.choosing`,
+        as the lock order has it), which a repair running past the stop may hold for a while. The
+        job is read again and saved under both; `asking` is let go, and the lines are delivered with the lane's lock still held, so that the lane's
         worker cannot finish the change, and write its reply, before the lines are in the log
         channel, while no other lane's request waits for it. A save's are delivered with its
         worker's lock let go. Pinned by
@@ -174,19 +174,20 @@ class Discards:
             await refuse(interaction, refusal, what=what)
             return
         gone = "⛔ That job is no longer stuck, so there is nothing to discard."
-        # Under the asking lock, which the worker holds as it chooses a change and takes it in hand.
-        async with self._locks.asking:
-            if self._locks.in_hand(worker_of(change), change["id"]):
-                await refuse(
-                    interaction,
-                    f"⛔ Job #{found[2]['id']} is being tried now. Press Discard again once the "
-                    f"try has ended, if {self._notices.still_stuck(change)}.",
-                    what=what,
-                )
-                return
+        # Under the lock the worker holds as it chooses a change and takes it in hand.
+        async with self._locks.choosing(worker_of(change)):
+            busy = self._locks.in_hand(worker_of(change), change["id"])
+        if busy:
+            await refuse(
+                interaction,
+                f"⛔ Job #{found[2]['id']} is being tried now. Press Discard again once the "
+                f"try has ended, if {self._notices.still_stuck(change)}.",
+                what=what,
+            )
+            return
         await self._hold_the_press(interaction)
         async with self._locks.working(worker_of(change)):
-            async with self._locks.asking:
+            async with self._locks.choosing(worker_of(change)):
                 # Read again under the locks: a try that ended while this press waited for them
                 # may have kept more of its partial result, and the discard is saved from what
                 # stands now.
