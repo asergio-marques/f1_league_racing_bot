@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import pytest
 
-from tests.framework.test_change_queue import _queue, env  # noqa: F401 — `env` is the fixture
+from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the fixture
+    _lines,
+    _queue,
+    env,
+)
 from tests.framework.test_change_queue_controls import _buttons
 from tests.support.change_queue import restart_queue, run_queue, stopped_job
 from tests.support.queue_jobs import (
@@ -120,7 +124,7 @@ async def test_a_post_asked_for_while_it_is_being_sent_goes_up_once_more(env):
 async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck, says_so):
     """A check-in call waits to go up, or is stuck, and its round is cancelled; or the call itself
     finds so as it is being posted. It is dropped, no notice of it stands, and the sheet behind it
-    goes up."""
+    goes up. Where it was stuck, one line in the log channel says it no longer stops the queue."""
     world = World(fails={"call": missing_access()})
     _queue(env, post_kind(world))
     await ask_job(env, "post", "call", queue=PRO, by_bot=True)
@@ -128,6 +132,7 @@ async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck
     if stuck:
         await run_queue(env.bot)
         assert await unfinished(env) == ["call", "sheet"]
+        job = await stopped_job(env.db_path, PRO)
 
     if says_so:
         from leaguebot.framework.models.fault import NoLongerNeeded
@@ -143,6 +148,10 @@ async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck
     posted = env.bot.log_channel.posted
     assert len(posted) >= stuck
     assert not any(_buttons(message) for message in posted)
+    cleared = [line for line in await _lines(env) if "no longer stops" in line]
+    assert len(cleared) == stuck
+    if stuck:
+        assert f"#{job['id']}" in cleared[0] and "call" in cleared[0]
     assert await stopped_job(env.db_path, PRO) is None
     assert await unfinished(env) == []
 
