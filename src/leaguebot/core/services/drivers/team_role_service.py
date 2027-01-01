@@ -2,9 +2,9 @@
 
 The bot's own part of the roles a driver holds. It owns the `team_role_configs` table (each team's
 shorthand mapped to the Discord role the league made for it) and the helpers that give and take
-Discord roles, which a job on the change queue calls: `grant_roles` and `revoke_roles` **raise**
-where Discord will not, and the job that calls them settles whether the queue stops there
-(`season_approval_change.driver_roles_step`) or goes on, naming the roles
+Discord roles, which a job on the change queue calls: `grant_roles` and `revoke_roles`, done by
+`DiscordWork`, **raise** where Discord will not, and the job that calls them settles whether the
+queue stops there (`season_approval_change.driver_roles_step`) or goes on, naming the roles
 (`role_moves.role_move_step`); `grant_to_every_driver` records each driver Discord refuses and goes
 on to the rest. It posts nothing. The seats are
 `PlacementService`'s, which is handed this service by the builder, as is every change that gives or
@@ -24,9 +24,9 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.framework.models.refusal import Refused
+from leaguebot.framework.services.queue.discord_work import DiscordWork
 from leaguebot.core.models.team import TeamRoleConfig
 from leaguebot.core.stores import seat_store, team_store
 from leaguebot.core.services.drivers.team_service import RESERVE_NAME
@@ -54,6 +54,7 @@ class TeamRoleService:
 
     def __init__(self, db_path: str) -> None:
         self._db_path = db_path
+        self._discord_work = DiscordWork()
 
     # ------------------------------------------------------------------
     # Role helpers
@@ -77,27 +78,7 @@ class TeamRoleService:
         Discord's audit log is given for the grant. Granting is idempotent, so a retry gives again
         what is already held.
         """
-        try:
-            member = await guild.fetch_member(user_id)
-        except discord.NotFound:
-            return False
-        except discord.HTTPException as exc:
-            raise StepFailedOnDiscord(
-                f"member {user_id} could not be fetched to be given their roles: {exc}"
-            ) from exc
-        roles = []
-        for role_id in role_ids:
-            role = guild.get_role(role_id)
-            if role is None:
-                raise StepFailedOnDiscord("a role is no longer on the server")
-            roles.append(role)
-        try:
-            await member.add_roles(*roles, reason=reason)
-        except discord.HTTPException as exc:
-            raise StepFailedOnDiscord(
-                f"member {user_id} could not be given their roles: {exc}"
-            ) from exc
-        return True
+        return await self._discord_work.give_roles(guild, user_id, *role_ids, reason=reason)
 
     async def revoke_roles(
         self, guild: discord.Guild, user_id: int, *role_ids: int, reason: str
@@ -114,28 +95,7 @@ class TeamRoleService:
         asked of Discord: a driver without the driver role is not asked to lose it. Taking is
         idempotent, so a retry takes again what is still held.
         """
-        try:
-            member = await guild.fetch_member(user_id)
-        except discord.NotFound:
-            return False
-        except discord.HTTPException as exc:
-            raise StepFailedOnDiscord(
-                f"member {user_id} could not be fetched to have their roles taken back: {exc}"
-            ) from exc
-        held = list(member.roles)
-        roles = [
-            role
-            for role in (guild.get_role(role_id) for role_id in role_ids)
-            if role is not None and role in held
-        ]
-        if roles:
-            try:
-                await member.remove_roles(*roles, reason=reason)
-            except discord.HTTPException as exc:
-                raise StepFailedOnDiscord(
-                    f"member {user_id} could not have their roles taken back: {exc}"
-                ) from exc
-        return True
+        return await self._discord_work.take_roles(guild, user_id, *role_ids, reason=reason)
 
     async def grant_to_every_driver(
         self, guild: discord.Guild, role_id: int, *, confirmed_only: bool = False

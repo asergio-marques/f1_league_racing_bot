@@ -17,7 +17,7 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.framework.db.database import inserted_id
-from leaguebot.framework.models.change import ChangeOrigin, ChangeState, JobColumns, WorkKind
+from leaguebot.framework.models.change import ChangeOrigin, ChangeState, JobColumns
 from leaguebot.framework.models.fault import FaultKind
 
 # ── Asked for ───────────────────────────────────────────────────────────────────────────────────
@@ -37,32 +37,59 @@ async def insert_change(
     lane: str,
     job: JobColumns,
 ) -> int:
-    """Queue a change, with no job yet (`insert_job`); its id. A save that waits for nothing takes
-    the next turn (`give_turns`)."""
+    """Queue a change, with no job yet (`insert_job`); its id. A save has no turn until it is given
+    one (`give_turns`)."""
     cursor = await db.execute(
         "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, "
-        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part, waits_for) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part, waits_for, needed_by) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             kind, dedup_key, json.dumps(payload), origin.value, actor_id, actor_name, actor_display,
             what, lane, job.work.value, job.name, int(job.holds_up), job.due_at, job.place,
             job.part, json.dumps(job.waits_for) if job.waits_for else None,
+            job.needed_by,
         ),
     )
-    change_id = inserted_id(cursor)
-    if job.work is WorkKind.SAVE:
-        await give_turns(db)
-    return change_id
+    return inserted_id(cursor)
 
 
 def waiting(change: str) -> str:
-    """SQL true where the change of the alias *change* still waits for a job it names: one of that
-    name is unfinished and holds something up, as work on Discord does for what names it."""
+    """SQL true where the change of the alias *change* still waits: for a job it names, one of that
+    name being unfinished and holding something up, as work on Discord does for what names it; or
+    for the work on Discord it needs first, unfinished."""
     return (
-        f"EXISTS (SELECT 1 FROM json_each({change}.waits_for) n JOIN queued_changes w "
+        f"(EXISTS (SELECT 1 FROM json_each({change}.waits_for) n JOIN queued_changes w "
         f"ON w.name = n.value WHERE w.id <> {change}.id AND w.state IN ('QUEUED', 'RUNNING') "
-        "AND (w.holds_up = 1 OR w.work = 'DISCORD'))"
+        "AND (w.holds_up = 1 OR w.work = 'DISCORD')) "
+        f"OR EXISTS (SELECT 1 FROM queued_changes f WHERE f.needed_by = {change}.id "
+        "AND f.state IN ('QUEUED', 'RUNNING')))"
     )
+
+
+async def first_work(db: aiosqlite.Connection, save_id: int) -> list[aiosqlite.Row]:
+    """The work on Discord asked for the save *save_id* to be done before it: each one's id, kind,
+    payload and state."""
+    cursor = await db.execute(
+        "SELECT id, kind, payload, state FROM queued_changes WHERE needed_by = ? ORDER BY id",
+        (save_id,),
+    )
+    return list(await cursor.fetchall())
+
+
+async def drop_first_work(db: aiosqlite.Connection, save_id: int, *, failed: int | None) -> None:
+    """Drop the work on Discord of the save *save_id* that has not begun, and the piece *failed*
+    whose failure ends the save. A piece another worker is doing is left to finish."""
+    await db.execute(
+        "UPDATE queued_changes SET state = 'DROPPED' "
+        "WHERE needed_by = ? AND (state = 'QUEUED' OR (state = 'RUNNING' AND id = ?))",
+        (save_id, failed),
+    )
+
+
+async def change_row(db: aiosqlite.Connection, change_id: int) -> aiosqlite.Row | None:
+    """The change *change_id*, or None where it is no longer there."""
+    cursor = await db.execute("SELECT * FROM queued_changes WHERE id = ?", (change_id,))
+    return await cursor.fetchone()
 
 
 async def give_turns(db: aiosqlite.Connection) -> None:

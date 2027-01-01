@@ -80,7 +80,6 @@ def _call(action: str, guild: Any) -> AsyncMock:
             "delete": guild.calendar.delete}[action]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WORK)
 @pytest.mark.parametrize("action", ["give", "take", "make", "lock", "delete"])
 async def test_each_piece_of_work_is_asked_of_discord_once_with_its_reason(action):
     """Liam is given two roles, or loses them; a channel is made, closed to what he types, or
@@ -101,7 +100,6 @@ async def test_each_piece_of_work_is_asked_of_discord_once_with_its_reason(actio
         assert call.await_args.kwargs["send_messages"] is False
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WORK)
 @pytest.mark.parametrize("action", ["give", "take", "make", "lock", "delete"])
 async def test_work_discord_refuses_fails_its_job_from_discord_s_own_error(action):
     """Discord refuses the bot any of the five: the job fails, keeping Discord's error beneath its
@@ -116,7 +114,6 @@ async def test_work_discord_refuses_fails_its_job_from_discord_s_own_error(actio
     assert failed.value.__cause__ is refused
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WORK)
 @pytest.mark.parametrize("action, roles, left, asked", [
     pytest.param("take", (TEAM_ROLE,), False, [TEAM_ROLE], id="taking a role that is gone"),
     pytest.param("take", (), False, [], id="taking roles that are both gone"),
@@ -133,7 +130,6 @@ async def test_a_role_with_nothing_left_to_do_counts_as_done(action, roles, left
     assert [role.id for call in _call(action, guild).await_args_list for role in call.args] == asked
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WORK)
 async def test_deleting_a_channel_already_gone_counts_as_done():
     """Somebody has deleted the channel by hand: the bot's own deletion of it does not fail."""
     guild = _guild()

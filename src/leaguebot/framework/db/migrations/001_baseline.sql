@@ -1133,7 +1133,8 @@ CREATE TABLE open_confirmations (
 -- `turn` is a save's place in the one line of saves, across the queues, given once it is ready; NULL
 -- for a save that still waits and for every other kind. `waits_for` is a JSON list of the job names
 -- a save or a post waits for, NULL where it waits for none: the wait is over when no unfinished job
--- of such a name holds anything up.
+-- of such a name holds anything up. `needed_by` is the save a piece of work on Discord is done for,
+-- which that save waits for, and NULL for every other row.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL,
@@ -1157,7 +1158,8 @@ CREATE TABLE "queued_changes" (
     place           INTEGER NOT NULL DEFAULT 0,
     part            INTEGER NOT NULL DEFAULT 0,
     turn            INTEGER,
-    waits_for       TEXT
+    waits_for       TEXT,
+    needed_by       INTEGER
 );
 CREATE INDEX "queued_changes_open" ON "queued_changes" (lane, id)
     WHERE state IN ('QUEUED', 'RUNNING');

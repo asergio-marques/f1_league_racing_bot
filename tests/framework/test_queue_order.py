@@ -28,8 +28,6 @@ from tests.support.queue_jobs import (
     work_kind,
 )
 
-_NO_ORDER = "#1206: the queue has no saves and posts of its own to put in order"
-
 PRO = "division:1"
 AM = "division:2"
 
@@ -48,7 +46,6 @@ async def test_saves_are_done_oldest_first_whichever_queue_they_were_asked_in(en
     assert world.done == ["a", "b", "c", "d", "e", "f"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ORDER)
 @pytest.mark.parametrize("needs", [
     pytest.param({"first": ["role"]}, id="work on Discord first"),
     pytest.param({"waits_for": ["role"]}, id="waiting for a post"),

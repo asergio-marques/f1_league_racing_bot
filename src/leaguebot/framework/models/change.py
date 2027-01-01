@@ -63,6 +63,7 @@ class JobColumns:
     """What a row of `queued_changes` holds of the job it is; the defaults are a change with its
     chain of steps. *name* is the job's own name, *holds_up* whether anything waits behind it,
     *due_at*, *place* and *part* a post's order, and *waits_for* the names of the jobs it waits for.
+    *needed_by* is the id of the save this work on Discord is done for, None for every other row.
     The framework reads no meaning into a name [ARC-LAY-006]."""
 
     work: WorkKind = WorkKind.STEPS
@@ -72,6 +73,7 @@ class JobColumns:
     place: int = 0
     part: int = 0
     waits_for: tuple[str, ...] = ()
+    needed_by: int | None = None
 
 
 class StepKind(str, Enum):

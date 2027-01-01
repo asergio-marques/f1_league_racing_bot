@@ -146,6 +146,14 @@ class JobType(ChangeType):
         return JobColumns(job.work, name, holds_up=False)
 
 
+def first_work_of(change_type: ChangeType | None, payload: Payload) -> tuple[FirstWork, ...]:
+    """The work on Discord a change of *change_type* carrying *payload* needs done before it: a
+    save's `SaveJob.first`, and none for anything else."""
+    if isinstance(change_type, JobType) and isinstance(change_type.job, SaveJob):
+        return change_type.job.first(payload)
+    return ()
+
+
 def waiting_circle(
     known: Mapping[str, ChangeType], new: ChangeType
 ) -> tuple[str, ...]:

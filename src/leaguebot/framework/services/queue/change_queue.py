@@ -225,6 +225,7 @@ from leaguebot.framework.services.queue.job_kinds import (
     Job,
     JobType,
     SaveJob,
+    first_work_of,
     job_type,
     waiting_circle,
 )
@@ -828,11 +829,16 @@ class ChangeQueue:
         actor_name: str | None,
         actor_display: str | None,
         what: str,
+        needed_by: int | None = None,
     ) -> tuple[int, int | None]:
         """Write the row of *change_type*'s change and its opening steps on *db*: its id and the id
         of its first job. A post that already waits is not written again: the id of the change
-        that waits for it is given, with no job."""
+        that waits for it is given, with no job. A save is written with the work on Discord it
+        needs first, each a job of the bot's own marked as done for it (*needed_by*), and takes its
+        turn once nothing is left for it to wait for."""
         columns = change_type.job_columns(payload, self._clock())
+        if needed_by is not None:
+            columns = dataclasses.replace(columns, needed_by=needed_by)
         if columns.work is WorkKind.POST and columns.name is not None:
             waiting = await queue_store.waiting_post(db, columns.name)
             if waiting is not None:
@@ -849,6 +855,14 @@ class ChangeQueue:
             )
             if first_job is None:
                 first_job = job_id
+        if columns.work is WorkKind.SAVE:
+            for work in first_work_of(change_type, payload):
+                await self._write_change(
+                    db, self._type(work.do.kind), work.do.payload, origin=ChangeOrigin.BOT,
+                    actor_id=actor_id, actor_name=actor_name, actor_display=actor_display,
+                    what=work.do.what, needed_by=change_id,
+                )
+            await queue_store.give_turns(db)
         return change_id, first_job
 
     async def _repeats(
@@ -1694,10 +1708,15 @@ class ChangeQueue:
         state: ChangeState,
         *lines: str,
         follow_ons: tuple[FollowOn, ...] = (),
+        failed_work: int | None = None,
     ) -> list[int]:
         """Mark the change *state*, with each of *lines* saved on the retry queue and each of
         *follow_ons* asked for, in the same save. Returns the lines' ids, for delivery once saved. A change removed under the
-        worker is left, and its lines unwritten."""
+        worker is left, and its lines unwritten.
+
+        A save ended here does not go through: the work on Discord it needed first that has not
+        begun is dropped, with *failed_work* whose failure ends it, and what was done is undone,
+        each by a job of its own, in the same save."""
         ids: list[int] = []
         async with self._locks.writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
@@ -1707,7 +1726,11 @@ class ChangeQueue:
                         line_id = await self._router.queue_log_on(db, line)
                         if line_id is not None:
                             ids.append(line_id)
-                    for follow_on in follow_ons:
+                    undoing: tuple[FollowOn, ...] = ()
+                    if change["work"] == WorkKind.SAVE.value:
+                        await queue_store.drop_first_work(db, change["id"], failed=failed_work)
+                        undoing = await self._undoing(db, change)
+                    for follow_on in (*follow_ons, *undoing):
                         await self._ask_on(db, change, follow_on)
                 await db.commit()
             except BaseException:
@@ -1917,18 +1940,56 @@ class ChangeQueue:
             and self._sorter.sort(error).kind is FaultKind.TEMPORARY
         )
 
-    async def _end_failed_save(self, change: aiosqlite.Row, error: Exception) -> None:
-        """End a member's save that failed, its writes rolled back: REFUSED, with the failure
-        line, and the reply saying that nothing was saved [COR-QUE-043, COR-FLT-002]."""
+    async def _end_failed_save(
+        self, change: aiosqlite.Row, error: Exception, *, work: int | None = None
+    ) -> None:
+        """End a member's save that failed, its writes rolled back, or whose work on Discord
+        (*work*) failed before it: REFUSED, with the failure line, and the reply saying that nothing
+        was saved [COR-QUE-043, COR-FLT-002]."""
         ids = await self._end(
             change, ChangeState.REFUSED,
             failure_line(change["what"], self._named(change), error),
+            failed_work=work,
         )
         await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
         await self._replies.update(
             change, failure_reply(change["what"], "Nothing was saved. Try it again.")
         )
         self._release(change)
+
+    async def _fail_first_work(self, change: aiosqlite.Row, error: Exception) -> bool:
+        """Where *change* is work on Discord a member's save needs first, fail that save with it,
+        with no later try of either [COR-QUE-043]; False for every other job, a piece of the bot's
+        own save's being tried again."""
+        if change["needed_by"] is None:
+            return False
+        async with get_connection(self._db_path) as db:
+            save = await queue_store.change_row(db, change["needed_by"])
+        if save is None or save["origin"] != ChangeOrigin.MEMBER.value:
+            return False
+        if save["state"] in (ChangeState.QUEUED.value, ChangeState.RUNNING.value):
+            await self._end_failed_save(save, error, work=change["id"])
+        else:
+            await self._end(change, ChangeState.DROPPED)
+        self._release(change)
+        return True
+
+    async def _undoing(
+        self, db: aiosqlite.Connection, save: aiosqlite.Row, work: aiosqlite.Row | None = None
+    ) -> tuple[FollowOn, ...]:
+        """What undoes the work on Discord done for *save*, which does not go through: of each
+        piece done, or of *work* alone, one that finished after the save had ended."""
+        first = first_work_of(self._types.get(save["kind"]), json.loads(save["payload"]))
+        if not first:
+            return ()
+        done = [work] if work is not None else [
+            row for row in await queue_store.first_work(db, save["id"])
+            if row["state"] == ChangeState.DONE.value
+        ]
+        return tuple(
+            piece.undo for row in done for piece in first
+            if piece.do.kind == row["kind"] and piece.do.payload == json.loads(row["payload"])
+        )
 
     async def _recheck(
         self, change: aiosqlite.Row, change_type: ChangeType, step: Step, ctx: StepContext,
@@ -2095,6 +2156,8 @@ class ChangeQueue:
             )
         if change["work"] == WorkKind.SAVE.value and change["origin"] == ChangeOrigin.MEMBER.value:
             await self._end_failed_save(change, error)
+            return False
+        if await self._fail_first_work(change, error):
             return False
         if self._already_gone(step, error, produced):
             lines: tuple[str, ...] = ()
@@ -2519,6 +2582,13 @@ class ChangeQueue:
                     line_ids.append(line_id)
             if told is not None:
                 await self._ask_on(db, change, told)
+            if change["needed_by"] is not None:
+                save = await queue_store.change_row(db, change["needed_by"])
+                if save is not None and save["state"] in (
+                    ChangeState.REFUSED.value, ChangeState.DROPPED.value,
+                ):
+                    for undo in await self._undoing(db, save, change):
+                        await self._ask_on(db, save, undo)
             await db.commit()
         if line_ids:
             await self._router.deliver_queued(line_ids)

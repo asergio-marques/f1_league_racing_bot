@@ -37,8 +37,6 @@ from tests.support.queue_jobs import (
     work_kind,
 )
 
-_NO_SAVES = "#1206: the queue has no saves of its own, apart from a change's steps"
-
 PRO = "division:1"
 
 
@@ -240,7 +238,6 @@ async def test_a_save_of_the_bot_s_own_no_longer_needed_is_dropped(env):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 async def test_what_a_save_needs_on_discord_is_done_before_it(env):
     """A save that needs a role given and a channel made first is saved after both, and neither is
     undone."""
@@ -255,7 +252,6 @@ async def test_what_a_save_needs_on_discord_is_done_before_it(env):
     assert await unfinished(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 @pytest.mark.parametrize("where, error", [
     pytest.param("refuses", "⛔ The season has ended.", id="refused"),
     pytest.param("fails", RuntimeError("boom"), id="failed"),
@@ -277,7 +273,6 @@ async def test_what_was_done_on_discord_for_a_save_that_does_not_go_through_is_u
     assert await unfinished(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 async def test_a_member_s_save_whose_work_on_discord_fails_is_dropped_without_another_try(env):
     """A member's save needs a channel made and a role given, and Discord refuses the role. Nothing
     is saved, the member is told so and to ask again, the channel is undone, and the role is not
