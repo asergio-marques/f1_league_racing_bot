@@ -98,7 +98,8 @@ change: `_choose` runs nothing else of a lane while its head's next job is
 stopped and not yet due, and the other lanes carry on. A stop
 is the job's own record (`failing_since`, `tries`, `last_failure`, `next_try_at`), the change's
 state staying as it was. `Tries` says when the bot tries a stopped job again, from the kind of the
-failure (`fault_kind`) and of the one before it, and a try that fails says nothing. A request made
+failure (`fault_kind`) and of the one before it, and a try that fails adds no line. A post that last
+failed for a permission the bot still lacks is not sent again until Discord says the bot has it. A request made
 while the queue is stopped is queued at the back and says where the queue is stopped.
 
 **A stop is cleared in three ways:** a try that goes through (the bot's own, or Retry), which
@@ -123,7 +124,7 @@ Pinned by `test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try` and
 
 **A restart tries a stopped job at once.** `start()` makes it due, one stopped on a fault in the
 bot and tried for the last time included, as the restart may bring the correction; it writes no
-line, posts no second notice and mentions no one again. A change cut off by the stop, with no job
+line, posts no notice already standing and mentions no one again. A change cut off by the stop, with no job
 failed, carries on from its first job not done. Where recording a stop itself fails, nothing is
 marked: the worker's catch-all logs it and the job runs again, its failure recorded then.
 
@@ -203,7 +204,7 @@ from leaguebot.framework.models.change import (
     left_standing,
     WorkKind,
 )
-from leaguebot.framework.models.fault import FaultKind, NoLongerNeeded
+from leaguebot.framework.models.fault import FaultKind, LeagueToFix, NoLongerNeeded
 from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
@@ -224,6 +225,7 @@ from leaguebot.framework.services.queue.discards import Discards
 from leaguebot.framework.services.queue.job_kinds import (
     Job,
     JobType,
+    PostJob,
     SaveJob,
     first_work_of,
     job_type,
@@ -241,7 +243,7 @@ from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import LentReply, Replies
 from leaguebot.framework.services.queue.stop_notice import StopNotice
 from leaguebot.framework.services.queue.tries import Tries
-from leaguebot.framework.utils.fault_sorter import FaultSorter
+from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
 from leaguebot.framework.utils.in_a_job import running_job
 from leaguebot.framework.utils.interaction_errors import (
     UPLOAD_FAULTS,
@@ -1110,7 +1112,7 @@ class ChangeQueue:
             )
             never_tried = [row["id"] for row in await cursor.fetchall()]
         await self._router.deliver_queued(never_tried)
-        await self._notices.post_missing()
+        await self._notices.keep_up()
         self._first_pass = True
         self._task = asyncio.create_task(self._work(), name="change-queue")
         self._task.add_done_callback(self._worker_ended)
@@ -1217,7 +1219,8 @@ class ChangeQueue:
         """Start a task for each lane that has something to do and none: a conversation's while
         fewer than `CONVERSATION_LANES_AT_ONCE` have one, the oldest change first, and every other
         lane's always. A lane has something to do where its head or its job can run now, or a stop
-        notice of its own is due to be posted again. While the queue stands still, none."""
+        notice of its own is due to be posted or no longer says how things are. While the queue
+        stands still, none."""
         if self._standstill_reason is not None:
             return
         async with get_connection(self._db_path) as db:
@@ -1225,9 +1228,10 @@ class ChangeQueue:
             jobs = await self._order.next_jobs(db)
         wanted = [change["lane"] for change, _job in heads]
         wanted += [worker_of(change) for change in jobs]
-        for change, _steps, job in await stopped_jobs(self._db_path, without_notice=True):
+        for change, _steps, job in await self._notices.missing():
             if self._notices.due(job) <= self._clock():
                 wanted.append(change["lane"])
+        wanted += await self._notices.stale_lanes()
         if self._first_pass:
             self._first_pass = False
             wanted.insert(0, LEAGUE_LANE)
@@ -1293,7 +1297,7 @@ class ChangeQueue:
         times = [due for worker, due in tries if _counts(worker)]
         times += [
             self._notices.due(job) for change, _steps, job in
-            await stopped_jobs(self._db_path, without_notice=True) if _counts(change["lane"])
+            await self._notices.missing() if _counts(change["lane"])
         ]
         if not times:
             return None
@@ -1309,7 +1313,7 @@ class ChangeQueue:
         if lane is not None:
             async with self._locks.working(lane):
                 if await self._drain(lane, steps) and self._standstill_reason is None:
-                    await self._notices.post_missing(lane)
+                    await self._notices.keep_up(lane)
             return
         done = 0
         while True:
@@ -1323,9 +1327,9 @@ class ChangeQueue:
                 if steps is not None and done >= steps:
                     return
         for each in sorted({change["lane"] for change, _s, _j in
-                            await stopped_jobs(self._db_path, without_notice=True)}):
+                            await stopped_jobs(self._db_path)}):
             async with self._locks.working(each):
-                await self._notices.post_missing(each)
+                await self._notices.keep_up(each)
 
     async def _drain(self, lane: str, steps: int | None) -> bool:
         """Do the work of *lane*, its lock held: False where *steps* were done first."""
@@ -1680,13 +1684,15 @@ class ChangeQueue:
             await self._replies.update(change, _refusal_text(verdict))
         self._release(change)
 
-    @staticmethod
     def _cleared(
-        change: aiosqlite.Row, pending: aiosqlite.Row | None, why: str
+        self, change: aiosqlite.Row, pending: aiosqlite.Row | None, why: str
     ) -> str | None:
         """The line saying the stop at the change's first job clears, *why*; None where that job
-        was not stopped."""
-        if pending is None or pending["failing_since"] is None:
+        was not stopped, or no notice of its stop was owed."""
+        if (
+            pending is None or pending["failing_since"] is None
+            or not self._notices.told(change, pending)
+        ):
             return None
         return cleared_line(pending["id"], change["what"], why, change["lane"])
 
@@ -1822,6 +1828,9 @@ class ChangeQueue:
                 if not standing:
                     ended = self._with_owed(change, row, recheck.ended, ctx.kept)
                     return await self._complete(change, row, ended, stopped_as)
+            cause = self._standing_cause(change, change_type, row)
+            if cause is not None:
+                raise cause
             if step.kind is StepKind.SAVE:
                 for attempt in range(1, SAVE_TRIES + 1):
                     try:
@@ -1847,10 +1856,50 @@ class ChangeQueue:
             if self._already_gone(step, error, produced):
                 log.info("job %s (%r) of %s found its message already gone (change %s)",
                          row["id"], row["name"], change["what"], change["id"])
+            elif self._fails_as_before(change, change_type, row, error):
+                log.warning("job %s (%r) of %s failed again as before (change %s)",
+                            row["id"], row["name"], change["what"], change["id"])
             else:
                 log.log(self._failure_level(row), "job %s (%r) of %s raised (change %s)",
                         row["id"], row["name"], change["what"], change["id"], exc_info=error)
             return await self._step_failed(change, step, ctx, row, error, produced)
+
+    def _where(self, change: aiosqlite.Row, change_type: ChangeType | None) -> Where | None:
+        """The channel the post of *change* is for, with what the bot needs there; None for
+        anything else, and where the channel is not known."""
+        if not isinstance(change_type, JobType) or not isinstance(change_type.job, PostJob):
+            return None
+        channel_id = change_type.job.channel(json.loads(change["payload"]))
+        if channel_id is None or not change_type.job.needs:
+            return None
+        channel = self._bot.get_channel(channel_id)
+        if not isinstance(channel, (discord.abc.GuildChannel, discord.Thread)):
+            return None
+        return Where(channel, change_type.job.needs)
+
+    def _standing_cause(
+        self, change: aiosqlite.Row, change_type: ChangeType, row: aiosqlite.Row
+    ) -> LeagueToFix | None:
+        """What the job *row*, last failed for the league to fix, still fails on as far as Discord
+        has already told the bot: a permission it lacks in the post's channel. Nothing is sent
+        while it stands. None where there is no such cause."""
+        if row["fault_kind"] != FaultKind.LEAGUE_TO_FIX.value:
+            return None
+        where = self._where(change, change_type)
+        fault = None if where is None else self._sorter.lacking(where)
+        return None if fault is None else LeagueToFix(fault.words, fault.fix)
+
+    def _fails_as_before(
+        self, change: aiosqlite.Row, change_type: ChangeType, row: aiosqlite.Row,
+        error: Exception,
+    ) -> bool:
+        """Whether *error* is the failure the job *row* already has, so that the host's log needs
+        one short line for it rather than the whole of it again."""
+        if row["failing_since"] is None:
+            return False
+        fault = self._sorter.sort(error, self._where(change, change_type))
+        return (fault.kind.value == row["fault_kind"]
+                and str(row["last_failure"]).startswith(fault.words))
 
     @staticmethod
     def _recording(
@@ -2248,9 +2297,9 @@ class ChangeQueue:
         """Stop the queue at the job *row* of *change*, which failed with *error*.
 
         A job that fails stops the queue until it is cleared, and every kind of failure does.
-        The first failure is saved in one save, then posted to the log channel as the stop notice
-        (`log_lines.stop_line`, with the Retry and Discard buttons: `StopNotice.post`), and the
-        member's acknowledgement is told, where it can still be updated. The caller has put the
+        The failure is saved in one save, then the stop notice is brought up to date
+        (`StopNotice.keep`, which says when it is posted and what it says), and the member's
+        acknowledgement is told, where it can still be updated, once that notice is owed. The caller has put the
         traceback in the host's log, as the catch-all it is. When the job is tried next is
         `Tries.next_try`'s, counted from this failure, and a try that fails writes no line.
         A Retry's try that fails (`retry`) writes one line naming the presser and the kind of
@@ -2281,7 +2330,10 @@ class ChangeQueue:
         first = row["failing_since"] is None
         now = self._clock()
         since = now if first else datetime.fromisoformat(row["failing_since"])
-        fault = self._sorter.sort(error)
+        fault = self._sorter.sort(
+            error, self._where(change, self._types.get(change["kind"]))
+        )
+        name = self._notices.name_of(change, row)
         before = None if first or row["fault_kind"] is None else FaultKind(row["fault_kind"])
         next_try = self._tries.next_try(fault.kind, before=before, now=now)
         if partial is None and isinstance(error, StepFailedOnDiscord):
@@ -2319,8 +2371,13 @@ class ChangeQueue:
             try:
                 recorded = await queue_store.record_failed_try(
                     db, row["id"], tries=row["tries"] + 1, failing_since=since, failure=failure,
-                    fault_kind=fault.kind, next_try=next_try, partial=partial,
+                    fault_kind=fault.kind, next_try=next_try, partial=partial, fix=fault.fix,
+                    notice=name,
                 )
+                # A problem that starts where an earlier one was has a notice of its own.
+                if (recorded and first and not name.startswith("job:")
+                        and not await self._notices.shared(db, name, row["id"])):
+                    await stop_notice_store.forget(db, name)
                 if recorded and change["work"] == WorkKind.POST.value:
                     await queue_store.wait_again(db, change["id"], change["name"])
                 if recorded and line is not None:
@@ -2339,8 +2396,13 @@ class ChangeQueue:
                 raise
         self._retrying.pop(row["id"], None)
         await self._router.deliver_queued(ids, interaction=await self._replies.answerable_in_place(change))
-        if first:
-            await self._notices.post(change, row["id"], named, failure, reasons_of(held))
+        of_steps = change["work"] == WorkKind.STEPS.value
+        if first or not of_steps:
+            await self._notices.keep(name)
+        # A job's reply speaks of the stop once its notice is owed.
+        tried = {"tries": row["tries"] + 1, "fault_kind": fault.kind.value}
+        told_before = not first and self._notices.told(change, row)
+        if not told_before and self._notices.told(change, tried):
             await self._replies.update(
                 change,
                 f"❌ {what[:1].upper() + what[1:]} is stopped at job #{row['id']} and will be "
@@ -2356,6 +2418,7 @@ class ChangeQueue:
     ) -> None:
         """Retry on the stop notice *notice_message_id*, pressed through *interaction*.
 
+        The notice of failed edits tries each of them; every other tries the one job it is of.
         The queue is stopped, so a Retry works directly on the queue's own records and is not
         itself queued. It is a league manager's or a league admin's, at any time, and is refused,
         privately and with a line in the log channel, to anyone else and where the notice's job
@@ -2390,46 +2453,65 @@ class ChangeQueue:
         # behind once the try had cleared the stop, and a later failure would be read as the
         # Retry's.
         async with self._locks.asking:
-            if self._locks.in_hand(worker_of(found[0]), found[0]["id"]):
+            busy = next(
+                (job for change, _steps, job in await self._retried(notice_message_id)
+                 if self._locks.in_hand(worker_of(change), change["id"])),
+                None,
+            )
+            if busy is not None:
                 await refuse(
                     interaction,
-                    f"⛔ Job #{found[2]['id']} is being tried now. Press Retry again once the "
+                    f"⛔ Job #{busy['id']} is being tried now. Press Retry again once the "
                     f"try has ended, if it still stops the queue.",
                     what="Retry of a stopped job",
                 )
                 return
-            found = await self._notices.stopped_at(notice_message_id)
-            if found is None:
+            tried = await self._retried(notice_message_id)
+            if not tried:
                 await refuse(
                     interaction,
                     "⛔ That job no longer stops the queue, so there is nothing to retry.",
                     what=what,
                 )
                 return
-            change, steps, job = found
-            name = await self._name_stopped(change, steps, job)
-            before = (
-                self._retrying[job["id"]][1] if job["id"] in self._retrying else job["next_try_at"]
-            )
-            async with self._locks.writing, get_connection(self._db_path) as db:
-                await db.execute("BEGIN IMMEDIATE")
-                try:
-                    line_id = None
-                    if await queue_store.set_next_try(db, job["id"], at=self._clock()):
-                        line_id = await self._router.queue_log_on(
-                            db, retried_line(presser, job["id"], name, change["what"])
-                        )
-                    await db.commit()
-                except BaseException:
-                    await db.rollback()
-                    raise
-            self._retrying[job["id"]] = (presser, before)
+            line_ids: list[int] = []
+            named: list[str] = []
+            for change, steps, job in tried:
+                name = await self._name_stopped(change, steps, job)
+                named.append(f"#{job['id']} ({name})")
+                before = (self._retrying[job["id"]][1] if job["id"] in self._retrying
+                          else job["next_try_at"])
+                async with self._locks.writing, get_connection(self._db_path) as db:
+                    await db.execute("BEGIN IMMEDIATE")
+                    try:
+                        if await queue_store.set_next_try(db, job["id"], at=self._clock()):
+                            line_id = await self._router.queue_log_on(
+                                db, retried_line(presser, job["id"], name, change["what"])
+                            )
+                            if line_id is not None:
+                                line_ids.append(line_id)
+                        await db.commit()
+                    except BaseException:
+                        await db.rollback()
+                        raise
+                self._retrying[job["id"]] = (presser, before)
             # Delivered under the lock the worker takes to choose its next change, so that the
             # line saying the job is tried again stands above whatever its try then writes.
-            await self._router.deliver_queued([] if line_id is None else [line_id],
-                                              interaction=interaction)
-        await self._tell(interaction, f"🔁 Job #{job['id']} ({name}) is being tried again now.")
+            await self._router.deliver_queued(line_ids, interaction=interaction)
+        which = (f"Job {named[0]} is" if len(named) == 1
+                 else f"Jobs {', '.join(named[:-1])} and {named[-1]} are")
+        await self._tell(interaction, f"🔁 {which} being tried again now.")
         self._signal.set()
+
+    async def _retried(
+        self, notice_message_id: int | None
+    ) -> list[tuple[aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row]]:
+        """The jobs a Retry on the notice *notice_message_id* tries: each failed edit of a channel,
+        and else the one job the notice is of."""
+        found = await self._notices.all_stopped_at(notice_message_id)
+        if found and self._notices.name_of(found[0][0], found[0][2]).startswith("edits:"):
+            return found
+        return found[:1]
 
     @staticmethod
     async def _tell(interaction: discord.Interaction, text: str) -> None:
@@ -2479,7 +2561,7 @@ class ChangeQueue:
         ids: list[int] = []
         linked_id: int | None = None
         lines = list(result.lines)
-        if stopped_as is not None:
+        if stopped_as is not None and await self._notices.closes(db, change, row):
             lines.append(
                 cleared_line(row["id"], stopped_as, "it is no longer due, so it was dropped",
                              change["lane"])
@@ -2693,7 +2775,7 @@ def make_change_queue(
         db_path, router=output_router, config_service=config_service, locks=locks,
         replies=replies, tries=tries, now=_now, type_of=lambda kind: queue._types.get(kind),
         name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
-        view=lambda: QueueStopView(queue),
+        view=lambda discard: QueueStopView(queue, discard=discard),
         step_context=lambda change, steps, job: queue._step_context(change, steps, job),
     )
     discards = Discards(

@@ -255,7 +255,7 @@ async def notice_message_ids_on(db: aiosqlite.Connection) -> frozenset[int]:
     """
     cursor = await db.execute(
         "SELECT n.message_id FROM stop_notices n "
-        "JOIN queued_change_steps s ON n.name = 'job:' || s.id "
+        "JOIN queued_change_steps s ON n.name = COALESCE(s.notice, 'job:' || s.id) "
         "JOIN queued_changes c ON c.id = s.change_id "
         "WHERE n.message_id IS NOT NULL AND s.done_at IS NULL "
         "AND s.failing_since IS NOT NULL AND c.state IN ('QUEUED', 'RUNNING')"

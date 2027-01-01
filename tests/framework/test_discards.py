@@ -104,7 +104,6 @@ async def test_discarding_a_job_ends_the_wait_of_what_waits_for_it_by_name(env, 
     assert world.done == ["second"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 async def test_discarding_a_post_the_league_needs_is_refused_saying_what_would_be_stuck(env):
     """A review's message is stuck, and the round could not go on without it. A league admin's
     Discard is refused, saying so, and recorded; the message still holds its queue. Once the cause
@@ -147,7 +146,6 @@ async def test_a_discarded_deletion_names_the_message_to_delete_by_hand(env):
     assert await unfinished(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 async def test_retry_on_the_notice_of_failed_edits_tries_each_of_them_and_works_after_a_restart(env):
     """Two edits of the check-in channel are stuck on one notice, with Retry alone. The bot restarts,
     and its own try fails again. A league manager then presses Retry on that notice: both edits are

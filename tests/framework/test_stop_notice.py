@@ -42,8 +42,6 @@ from tests.support.queue_jobs import (
     work_kind,
 )
 
-_NO_NOTICE = "#1206: there is a notice for each stopped job, and not yet one for each problem"
-
 PRO = "division:1"
 AM = "division:2"
 CALENDAR = 601
@@ -80,7 +78,6 @@ def _rewritten(message: Any) -> int:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 @pytest.mark.parametrize("by_bot, request_named, asker", [
     pytest.param(True, "the start of the season", "the bot", id="posts the bot asked for"),
     pytest.param(False, WHAT, NAMED, id="posts that follow a member's save"),
@@ -114,7 +111,6 @@ async def test_a_stuck_post_s_notice_says_what_is_wrong_what_fixes_it_what_waits
     assert _buttons(notice) == BOTH
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_the_failed_edits_of_a_channel_share_one_notice_and_every_other_job_has_its_own(env):
     """Two edits fail in the check-in channel, one of them in another division's queue, and one in
     the calendar's; two roles are refused. There is one notice for the first two edits, naming each
@@ -151,7 +147,6 @@ async def test_the_failed_edits_of_a_channel_share_one_notice_and_every_other_jo
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_later_tries_add_no_message_and_change_no_notice(env, caplog):
     """The calendar fails for the same reason at every try of an hour and more. The log channel has
     the one notice, never edited, and the host's log the full detail of the first failure alone."""
@@ -168,7 +163,6 @@ async def test_later_tries_add_no_message_and_change_no_notice(env, caplog):
     assert len([record for record in caplog.records if record.exc_info]) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 @pytest.mark.parametrize("changes", ["reason", "waiting list"])
 async def test_the_notice_is_edited_where_the_reason_or_what_waits_changes(env, changes):
     """The calendar is stuck on a missing permission. Then it fails because its channel is no longer
@@ -197,7 +191,6 @@ async def test_the_notice_is_edited_where_the_reason_or_what_waits_changes(env, 
     assert len(_sends(env)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_a_short_network_fault_says_nothing(env):
     """Discord is down as the calendar is posted, and back a minute later. The calendar goes up, and
     the log channel never hears of it, nor that it is over [COR-QUE-077]."""
@@ -213,7 +206,6 @@ async def test_a_short_network_fault_says_nothing(env):
     assert await _lines(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 @pytest.mark.parametrize("quiet_until, error", [
     pytest.param(56, None, id="an hour on"),
     pytest.param(6, missing_access(), id="once it is the league's to fix"),
@@ -244,7 +236,6 @@ async def test_a_temporary_fault_is_mentioned_later_on_a_new_notice_and_the_old_
     assert len(_sends(env)) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_a_restart_repeats_no_notice_and_no_mention_and_keeps_the_mention_still_due(env):
     """Discord is down, and the bot restarts half an hour into it: the notice that stands is kept as
     it is. The admins are still mentioned an hour after the first failure, on a new notice. Another
@@ -272,7 +263,6 @@ async def test_a_restart_repeats_no_notice_and_no_mention_and_keeps_the_mention_
     assert len(_sends(env)) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_nothing_is_sent_while_discord_says_the_permission_is_still_missing(env):
     """The bot may not send messages in the calendar's channel. Discord is not asked again while the
     bot can see that it still may not; once the permission is given, the next try posts it."""
@@ -296,7 +286,6 @@ async def test_nothing_is_sent_while_discord_says_the_permission_is_still_missin
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_a_shared_notice_is_over_once_its_last_edit_is_done(env):
     """Two edits of the check-in channel are stuck on one notice. One goes through: the notice
     stays, naming the other alone. The other goes through: one line says it is over, and the button
@@ -347,7 +336,6 @@ async def test_the_post_that_gets_stuck_next_has_a_notice_and_a_mention_of_its_o
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_the_notice_of_a_job_that_cannot_be_discarded_says_so_and_offers_retry_alone(env):
     """A review's message is stuck, and the round could not go on without it. Its notice says that it
     can't be discarded and why, and its words offer Retry alone, though it keeps both buttons

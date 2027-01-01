@@ -1186,6 +1186,10 @@ CREATE TABLE "queued_change_steps" (
     failing_since TEXT,
     last_failure  TEXT,
     fault_kind    TEXT,
+    -- `fix` what puts the last failure right, where it is the league's to fix, and `notice` the
+    -- name of the stop notice that speaks of this job (`stop_notices.name`).
+    fix           TEXT,
+    notice        TEXT,
     UNIQUE (change_id, position)
 );
 CREATE INDEX "queued_change_steps_stopped" ON "queued_change_steps" (next_try_at)
@@ -1193,14 +1197,18 @@ CREATE INDEX "queued_change_steps_stopped" ON "queued_change_steps" (next_try_at
 
 -- stop_notices
 -- One row for each problem the log channel is told of. `name` says what the notice is of
--- (`job:<id>`), `channel_id` and `message_id` where it stands (no message while the log channel has
--- not taken it), and `words` what it says. The row outlives the stop, and is deleted where the job's
--- tries start afresh; a pack clears the table, and a restore brings back none of it.
+-- (`queue:<queue>` for the stuck post of a queue, `edits:<channel id>` for the failed edits of a
+-- channel, `job:<id>` for any other job), `channel_id` and `message_id` where it stands (no message
+-- while the log channel has not taken it), `words` what it says, and `mentioned` whether it mentioned
+-- the league admins. A queue's and a channel's rows are deleted once no job of theirs is stopped, so
+-- that the next problem there has a notice of its own; a job's outlives its stop, and is deleted
+-- where its tries start afresh. A pack clears the table, and a restore brings back none of it.
 CREATE TABLE stop_notices (
     name       TEXT    PRIMARY KEY,
     channel_id INTEGER,
     message_id INTEGER,
-    words      TEXT    NOT NULL
+    words      TEXT    NOT NULL,
+    mentioned  INTEGER NOT NULL DEFAULT 0
 );
 
 -- season_review_prompts

@@ -89,6 +89,14 @@ class FaultSorter:
             return Fault(FaultKind.TEMPORARY, words)
         return Fault(FaultKind.BOT_FAULT, words)
 
+    def lacking(self, where: Where) -> Fault | None:
+        """The fault of the permissions the bot lacks in the channel of *where*, as Discord has
+        already told it; None where it lacks none."""
+        granted = where.channel.permissions_for(where.channel.guild.me)
+        if all(getattr(granted, need) for need in where.needs):
+            return None
+        return self._not_granted(where)
+
     def _refused_by_discord(
         self, error: discord.HTTPException, where: Where | None
     ) -> Fault:

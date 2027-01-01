@@ -43,7 +43,8 @@ async def read_steps(db: aiosqlite.Connection, change_id: int) -> list[aiosqlite
     its stop notice stands (`notice_channel_id`, `notice_message_id`), empty where it has none."""
     cursor = await db.execute(
         "SELECT s.*, n.channel_id AS notice_channel_id, n.message_id AS notice_message_id "
-        "FROM queued_change_steps s LEFT JOIN stop_notices n ON n.name = 'job:' || s.id "
+        "FROM queued_change_steps s LEFT JOIN stop_notices n "
+        "ON n.name = COALESCE(s.notice, 'job:' || s.id) "
         "WHERE s.change_id = ? ORDER BY s.position",
         (change_id,),
     )
@@ -60,17 +61,12 @@ def worker_of(change: aiosqlite.Row) -> str:
 
 
 async def stopped_jobs(
-    db_path: str, *, without_notice: bool = False, lane: str | None = None,
+    db_path: str, *, lane: str | None = None,
     steps_only: bool = False,
 ) -> list[tuple[aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row]]:
     """Every job the queue is stopped at, in job order, each with its change and the change's
-    steps; with *without_notice*, only those whose stop notice is not saved (not landed, or
-    landed with its save failed), with *lane*, only those on that lane, and with *steps_only*, only
-    those of a change with a chain of steps."""
-    missing = (
-        " AND NOT EXISTS (SELECT 1 FROM stop_notices n WHERE n.name = 'job:' || s.id "
-        "AND n.message_id IS NOT NULL)" if without_notice else ""
-    )
+    steps; with *lane*, only those on that lane, and with *steps_only*, only those of a change
+    with a chain of steps."""
     on_lane = "" if lane is None else " AND c.lane = ?"
     of_steps = " AND c.work = 'STEPS'" if steps_only else ""
     async with get_connection(db_path) as db:
@@ -78,7 +74,7 @@ async def stopped_jobs(
             "SELECT c.*, s.id AS job_id FROM queued_change_steps s "
             "JOIN queued_changes c ON c.id = s.change_id "
             "WHERE s.done_at IS NULL AND s.failing_since IS NOT NULL "
-            f"AND c.state IN ('QUEUED', 'RUNNING'){missing}{of_steps}{on_lane} ORDER BY s.id",
+            f"AND c.state IN ('QUEUED', 'RUNNING'){of_steps}{on_lane} ORDER BY s.id",
             () if lane is None else (lane,),
         )
         changes = list(await cursor.fetchall())

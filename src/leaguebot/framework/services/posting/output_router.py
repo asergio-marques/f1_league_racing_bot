@@ -39,6 +39,7 @@ import discord
 
 from leaguebot.framework.utils.answering import answering_now
 from leaguebot.framework.utils.background import start_background
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.utils.messages import CODE_SPAN, ROLE_MENTION, USER_MENTION, chunk_message
 from leaguebot.framework.stores import log_line_store
 
@@ -251,6 +252,53 @@ class OutputRouter:
         except discord.HTTPException:
             log.warning("could not delete the turned-away message %s in channel %s", message.id,
                         message.channel.id, exc_info=True)
+
+    async def edit_notice(
+        self,
+        channel_id: int,
+        message_id: int,
+        content: str,
+        view: discord.ui.View,
+        *,
+        mention_role: int | None = None,
+    ) -> bool:
+        """Have the notice *message_id* of channel *channel_id* read *content*, formed as
+        `post_notice` forms it, with *view*'s buttons, and notify nobody. Whether it was done; a
+        failure goes to the host's log."""
+        try:
+            channel = await self._notice_channel(channel_id)
+            if channel is None:
+                return False
+            await channel.get_partial_message(message_id).edit(
+                content=self._as_log_line(content, keep_role=mention_role), view=view,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except UPLOAD_FAULTS:
+            log.warning("could not edit the notice id=%s", message_id, exc_info=True)
+            return False
+        return True
+
+    async def delete_notice(self, channel_id: int, message_id: int) -> None:
+        """Delete the notice *message_id* of channel *channel_id*, one already gone being no
+        failure; any other failure goes to the host's log."""
+        try:
+            channel = await self._notice_channel(channel_id)
+            if channel is not None:
+                await channel.get_partial_message(message_id).delete()
+        except discord.NotFound:
+            return
+        except UPLOAD_FAULTS:
+            log.warning("could not delete the notice id=%s", message_id, exc_info=True)
+
+    async def _notice_channel(self, channel_id: int) -> "Optional[discord.TextChannel]":
+        """The channel a notice stands in, None where it is not a text channel."""
+        channel = self._bot.get_channel(channel_id)
+        if channel is None:
+            channel = await self._bot.fetch_channel(channel_id)
+        if not isinstance(channel, discord.TextChannel):
+            log.error("channel id=%s of a notice is not a text channel", channel_id)
+            return None
+        return channel
 
     async def strip_view(self, channel_id: int, message_id: int) -> None:
         """Take the buttons off the message *message_id* of channel *channel_id*.

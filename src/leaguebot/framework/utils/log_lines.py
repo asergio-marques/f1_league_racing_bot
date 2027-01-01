@@ -244,6 +244,80 @@ def stop_line(
     return line if admins is None else f"{line}\n<@&{admins}>"
 
 
+@dataclass(frozen=True)
+class StuckJob:
+    """A stuck job as its notice names it: its *number*, what it does (*job*), the *request* it
+    belongs to, who asked (*asker*), the kind of *fault* and what puts it right (*fix*)."""
+
+    number: int
+    job: str
+    request: str
+    asker: str
+    fault: str
+    fix: str | None = None
+
+
+#: How many names a notice lists before it counts the rest, so that it stays within a message.
+_NAMED_IN_A_NOTICE = 10
+
+
+def _listed(names: Sequence[str], between: str = ", ") -> str:
+    """*names* in a row, the rest counted past `_NAMED_IN_A_NOTICE`."""
+    rest = len(names) - _NAMED_IN_A_NOTICE
+    listed = between.join(names[:_NAMED_IN_A_NOTICE])
+    return listed if rest <= 0 else f"{listed}{between}and {rest} more"
+
+
+def _fixes(stuck: Sequence[StuckJob]) -> str:
+    """The sentence saying what puts *stuck* right, each thing once; empty where nothing is for
+    the league to do."""
+    fixes = list(dict.fromkeys(each.fix for each in stuck if each.fix))
+    return f" To fix it: {'; '.join(fixes)}." if fixes else ""
+
+
+def stuck_job_line(
+    stuck: StuckJob, *, holds_up: bool, waiting: Sequence[str], kind: FaultKind | None,
+    tried_again: bool, follows_without: str | None = None, admins: int | None = None,
+) -> str:
+    """The notice of a stuck post, save or piece of work on Discord: what is wrong, what fixes it,
+    what is *waiting* behind it and what the bot does next [COR-QUE-072]. *holds_up* is a post that
+    holds back the later posts of its queue. Where the job can't be discarded, *follows_without* is
+    what would follow without it and no Discard is offered [COR-QUE-087]. *admins*, where given, is
+    the league admins' role, mentioned on a line of its own."""
+    held = " and holds up its queue" if holds_up else ""
+    line = (
+        f"❌ Job #{stuck.number} is stuck{held}: {stuck.job} for {stuck.request} ({stuck.asker}) "
+        f"failed ({stuck.fault}).{_fixes([stuck])}"
+    )
+    if waiting:
+        line += f" Waiting {'behind' if holds_up else 'for'} it: {_listed(waiting)}."
+    line += f" {_next_try(kind, tried_again)}; a league manager or admin may press Retry at any time"
+    if follows_without is not None:
+        line = f"{line}. {_cannot_be_discarded(follows_without)}"
+    else:
+        line = f"{line}, and a league admin may press Discard to drop it."
+    return line if admins is None else f"{line}\n<@&{admins}>"
+
+
+def stuck_edits_line(
+    channel_id: int, stuck: Sequence[StuckJob], *, waiting: Sequence[str], kind: FaultKind | None,
+    tried_again: bool, admins: int | None = None,
+) -> str:
+    """The one notice of the failed edits of the channel *channel_id*, naming each by its job's
+    number. It offers no Discard."""
+    which = "An edit" if len(stuck) == 1 else "Edits"
+    are = "is" if len(stuck) == 1 else "are"
+    named = _listed([
+        f"job #{each.number}, {each.job} for {each.request} ({each.asker}), failed ({each.fault})"
+        for each in stuck
+    ], "; ")
+    line = f"❌ {which} in <#{channel_id}> {are} stuck: {named}.{_fixes(stuck)}"
+    if waiting:
+        line += f" Waiting for {'it' if len(stuck) == 1 else 'them'}: {_listed(waiting)}."
+    line += f" {_next_try(kind, tried_again)}; a league manager or admin may press Retry at any time."
+    return line if admins is None else f"{line}\n<@&{admins}>"
+
+
 #: What a stop says became of a text sent in a picture's place, by what became of it.
 _TEXT_BECAME = {
     TextOutcome.SENT: "and the text sent in its place could not be recorded",

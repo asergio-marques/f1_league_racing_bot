@@ -236,19 +236,25 @@ async def record_failed_try(
     fault_kind: FaultKind,
     next_try: datetime | None,
     partial: Mapping[str, Any] | None,
+    fix: str | None,
+    notice: str,
 ) -> bool:
-    """Record a job's failed try: how many it has had, since when it fails, on what and of which kind, and
-    when the bot tries it next, None where it does not. *partial* is what the try did before it failed; empty or None keeps what
+    """Record a job's failed try: how many it has had, since when it fails, on what and of which kind, what
+    puts it right (*fix*), the *notice* that speaks of it, and when the bot tries it next, None where it
+    does not. *partial* is what the try did before it failed; empty or None keeps what
     an earlier one left. Whether the job was still to do."""
     cursor = await db.execute(
         "UPDATE queued_change_steps SET tries = ?, failing_since = ?, "
-        "last_failure = ?, fault_kind = ?, next_try_at = ?, result = COALESCE(?, result) "
+        "last_failure = ?, fault_kind = ?, fix = ?, notice = ?, next_try_at = ?, "
+        "result = COALESCE(?, result) "
         "WHERE id = ? AND done_at IS NULL",
         (
             tries,
             failing_since.isoformat(),
             failure,
             fault_kind.value,
+            fix,
+            notice,
             None if next_try is None else next_try.isoformat(),
             json.dumps(partial) if partial else None,
             job_id,
@@ -261,7 +267,7 @@ async def start_tries_afresh(db: aiosqlite.Connection, job_id: int) -> None:
     """Clear a job's stop, so that a failure of it from now is a first one, with a notice of its own."""
     await db.execute(
         "UPDATE queued_change_steps SET tries = 0, failing_since = NULL, "
-        "last_failure = NULL, fault_kind = NULL, next_try_at = NULL "
+        "last_failure = NULL, fault_kind = NULL, fix = NULL, notice = NULL, next_try_at = NULL "
         "WHERE id = ? AND done_at IS NULL",
         (job_id,),
     )

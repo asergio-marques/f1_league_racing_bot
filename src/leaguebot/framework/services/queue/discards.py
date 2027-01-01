@@ -11,9 +11,9 @@ never runs or never ends, a driver nobody can settle, or records the bot would g
 wrongly, and nothing else puts it right. Its Discard is refused and recorded as any refused press
 is, the job stays stopped, and only Retry, or the bot's own tries, clears it. Every such job is one
 a Retry can always clear: where its work is no longer owed, its `still_due` drops it or it
-completes doing nothing, so that an undiscardable job is never one that can only fail. The notice keeps its Discard button all the same: `QueueStopView` is one
-persistent view with fixed `custom_id`s, found again after a restart, and a notice without the
-button would need a second view chosen per notice. A change stopped at its check, before any job
+completes doing nothing, so that an undiscardable job is never one that can only fail. The notice
+keeps its Discard button all the same, so that only the notice of failed edits is without it
+(`QueueStopView`). A change stopped at its check, before any job
 ran, sits on its first job, so its Discard is refused where that job cannot be discarded (a round's
 results submission opening, a restart's clearing, a signup's review panel), and drops the whole
 change where only a later job cannot.
