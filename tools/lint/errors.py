@@ -144,9 +144,9 @@ CATCH_ALLS_ALLOWED = {
         "a failure path: a hook that raises leads to the lane's stop",
     ("framework/services/queue/change_queue.py", "ChangeQueue._step_failed"):
         "a failure path: a hook that raises leads to the lane's stop",
-    ("framework/services/queue/change_queue.py", "ChangeQueue._discard_follow_ons"):
+    ("framework/services/queue/discards.py", "Discards._discard_follow_ons"):
         "a stated exception: a hook that raises must not hold a Discard, the queue's last way past a stop",
-    ("framework/services/queue/change_queue.py", "ChangeQueue._undiscardable_refusal"):
+    ("framework/services/queue/discards.py", "Discards._undiscardable_refusal"):
         "a stated exception: the Discard is refused all the same, whatever the reader does",
     ("results/services/round_amendment/amend_end_changes.py", "_names_step.run"):
         "a stated exception: a tie ordered by user id is the lesser fault than a round not put back",

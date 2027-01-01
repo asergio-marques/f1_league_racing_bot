@@ -437,3 +437,13 @@ class Ahead:
     payload: dict[str, Any]
     what: str
     origin: ChangeOrigin = ChangeOrigin.BOT
+
+
+@dataclass(frozen=True)
+class SavedLines:
+    """What a step's save queued: the *ids* of its log lines, for delivery once it commits, and
+    the id of the one the job named to link to (`StepResult.linked`), None where there is none or
+    it was not queued."""
+
+    ids: list[int]
+    linked: int | None = None

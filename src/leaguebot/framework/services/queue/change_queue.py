@@ -7,7 +7,7 @@ change is made of, a step's four kinds, its record and a fault's ending, are in 
 which holds `Step` and `ChangeType`. What is read of the queue's tables by a function of its own,
 outside the class (what is in hand, what was ever asked, the job numbering and the emptying of a
 restored database), is in `queue_records`. The queue's locks, their one order and the job in hand are `queue_locks`'. The member's reply, held and updated, is
-`replies`'. Which change is next on a lane is `queue_order`'s. The stop notice is `stop_notice`'s.
+`replies`'. Which change is next on a lane is `queue_order`'s. The stop notice is `stop_notice`'s. Discard is `discards`'.
 `make_change_queue` makes the queue with every part it is made of.
 
 **A change is a row, and so is each of its steps.** `queued_changes` and `queued_change_steps`
@@ -93,22 +93,6 @@ it is still due, or the whole change where it had not started. Retry and Discard
 the queue's own records, never as changes of their own: the queue is stopped, so a change queued
 behind it could not run. Each is a press on the stop notice (`QueueStopView`) and is refused, with
 a line, where the presser may not use it or the notice's job no longer stops the queue.
-
-**A job whose loss could stop a season from being started or completed, or would leave the league
-no way to put it right, cannot be discarded** (`Step.undiscardable`; the core specification's
-[COR-QUE-067]): the arming of a round's timed work, the opening of a round's
-results submission, a cancellation's save once its timed work is removed, the closing jobs of a
-review, the signup jobs that settle a driver, and the like. Dropping one would leave a round that
-never runs or never ends, a driver nobody can settle, or records the bot would go on holding
-wrongly, and nothing else puts it right. Its Discard is refused and recorded as any refused press
-is, the job stays stopped, and only Retry, or the bot's own tries, clears it. Every such job is one
-a Retry can always clear: where its work is no longer owed, its `still_due` drops it or it
-completes doing nothing, so that an undiscardable job is never one that can only fail. The notice keeps its Discard button all the same: `QueueStopView` is one
-persistent view with fixed `custom_id`s, found again after a restart, and a notice without the
-button would need a second view chosen per notice. A change stopped at its check, before any job
-ran, sits on its first job, so its Discard is refused where that job cannot be discarded (a round's
-results submission opening, a restart's clearing, a signup's review panel), and drops the whole
-change where only a later job cannot.
 
 **What a job's pictures said is kept with its stop, and told once** (`StepResult.drawn`,
 `StepFailedOnDiscord.carrying`). The stop notice and a failed Retry's line say why a picture was
@@ -210,14 +194,15 @@ from leaguebot.framework.services.queue.change_types import (
     ChangeRefused,
     ChangeType,
     CheckContext,
-    DiscardedContext,
     OutcomeContext,
     RefusedContext,
+    SavedLines,
     Step,
     StepContext,
     StepView,
     TakenDown,
 )
+from leaguebot.framework.services.queue.discards import Discards
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import QueueOrder, read_steps, stopped_jobs
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
@@ -233,7 +218,6 @@ from leaguebot.framework.utils.log_lines import (
     PictureLines,
     cleared_line,
     conversation_ended_line,
-    discarded_line,
     held_behind_text,
     hour_line,
     refusal_line,
@@ -274,16 +258,6 @@ WORKER_PAUSE_AFTER_FAULT = 5.0
 
 #: How many conversations' lanes have a task at once, beside the league's, which always has its slot.
 CONVERSATION_LANES_AT_ONCE = 3
-
-@dataclass(frozen=True)
-class _Saved:
-    """What a step's save queued: the *ids* of its log lines, for delivery once it commits, and
-    the id of the one the job named to link to (`StepResult.linked`), None where there is none or
-    it was not queued."""
-
-    ids: list[int]
-    linked: int | None = None
-
 
 #: The queue's own tables: a conversation lane's save may always write them, since the job's mark,
 #: its audit records, its log lines and the changes it asks are the queue's, not the lane's.
@@ -358,12 +332,14 @@ class ChangeQueue:
         replies: Replies,
         order: QueueOrder,
         notices: StopNotice,
+        discards: Discards,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._locks = locks
         self._replies = replies
         self._order = order
         self._notices = notices
+        self._discards = discards
         self._db_path = db_path
         self._bot = bot
         self._router = output_router
@@ -1594,6 +1570,10 @@ class ChangeQueue:
             return None
         return cleared_line(pending["id"], change["what"], why, change["lane"])
 
+    def _forget_retry(self, job_id: int) -> None:
+        """Forget a Retry under way on the job *job_id*, which has been discarded."""
+        self._retrying.pop(job_id, None)
+
     async def _strip_stop(self, pending: aiosqlite.Row | None) -> None:
         """Take the buttons off the stop notice of the job *pending*, once its stop has cleared
         without the job going through, and forget a Retry under way on it."""
@@ -1889,7 +1869,7 @@ class ChangeQueue:
         )
 
     async def _delivered(
-        self, change: aiosqlite.Row, saved: _Saved | None, row: aiosqlite.Row
+        self, change: aiosqlite.Row, saved: SavedLines | None, row: aiosqlite.Row
     ) -> bool:
         """Deliver the lines the save of the job *row* wrote, keep the link to the one it named
         for the outcome (`Held.log_links`), and take the buttons off its stop notice where it
@@ -2222,247 +2202,14 @@ class ChangeQueue:
     async def discard(
         self, notice_message_id: int | None, interaction: discord.Interaction
     ) -> None:
-        """Discard on the stop notice *notice_message_id*, pressed through *interaction*.
-
-        Like Retry it works directly on the queue's own records, and it is refused in the same
-        two cases, and also to anyone who is not a league admin, and where the worker is trying
-        the job's change at that moment (the press is then to be made again once the try has
-        ended: a job being tried is not dropped under the worker). It is refused, too, where the
-        job's step is marked undiscardable (`Step.undiscardable`): the refusal is private, with
-        one line in the log channel as any refused press has, says what would follow from
-        dropping the job, and saves nothing, so that the job stays stopped and only Retry moves
-        the queue on. Otherwise one save drops the job alone: it is marked done with the result
-        `{"discarded": {"by", "at"}}` and what a failure had kept of its partial result, so that the change's outcome tells what was not
-        done, the mark holding as `standing` a link to each message the job left standing, where
-        it left any (`StepView.left_standing`), and the request's later jobs run on; a change that had not started, which stopped
-        at its check, ends DISCARDED whole. The same save writes the log line naming the admin,
-        job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. Then the
-        worker is woken and the notice loses its buttons.
-
-        A press that is not refused at once is acknowledged, then waits for the stopped lane's own
-        lock (`QueueLocks.working`, before `asking`, as the lock order has it), which a repair running past
-        the stop may hold for a while. The job is read again and saved under both; `asking` is
-        let go, and the lines are delivered with the lane's lock still held, so that the lane's
-        worker cannot finish the change, and write its reply, before the lines are in the log
-        channel, while no other lane's request waits for it. Pinned by
-        `test_a_discard_does_not_hold_up_another_lane_while_it_tells_the_log` and
-        `test_a_discard_pressed_while_a_repair_runs_past_the_stop_is_answered_at_once`
-        (`tests/framework/test_change_queue_drawn.py`).
-        """
-        found = await self._notices.stopped_at(notice_message_id)
-        what = "Discard of a stopped job" if found is None else f"Discard of job #{found[2]['id']}"
-        config = await self._config.get_server_config()
-        member = interaction.user
-        tiers = self._tiers
-        if not isinstance(member, discord.Member) or not tiers.is_league_admin(config, member):
-            await refuse(
-                interaction, "⛔ Only a league admin may discard a stopped job.", what=what
-            )
-            return
-        if found is None:
-            await refuse(
-                interaction,
-                "⛔ That job no longer stops the queue, so there is nothing to discard.",
-                what=what,
-            )
-            return
-        change = found[0]
-        refusal = await self._undiscardable_refusal(*found)
-        if refusal is not None:
-            await refuse(interaction, refusal, what=what)
-            return
-        gone = "⛔ That job no longer stops the queue, so there is nothing to discard."
-        # Under the asking lock, which the worker holds as it chooses a change and takes it in hand.
-        async with self._locks.asking:
-            if self._locks.in_hand(change["lane"], change["id"]):
-                await refuse(
-                    interaction,
-                    f"⛔ Job #{found[2]['id']} is being tried now. Press Discard again once the "
-                    f"try has ended, if it still stops the queue.",
-                    what=what,
-                )
-                return
-        await self._hold_the_press(interaction)
-        async with self._locks.working(change["lane"]):
-            async with self._locks.asking:
-                # Read again under the locks: a try that ended while this press waited for them
-                # may have kept more of its partial result, and the discard is saved from what
-                # stands now.
-                found = await self._notices.stopped_at(notice_message_id)
-                if found is not None:
-                    change, steps, job = found
-                    name = await self._name_stopped(change, steps, job)
-                    started = change["state"] == ChangeState.RUNNING.value
-                    now = self._clock()
-                    follow_ons = () if started else self._discard_follow_ons(change)
-                    saved = await self._save_discard(
-                        interaction, change, job, name, started=started, now=now,
-                        follow_ons=follow_ons,
-                    )
-            if found is None or saved is None:
-                await refuse(interaction, gone, what=what)
-                return
-            self._retrying.pop(job["id"], None)
-            await self._tell(interaction, f"🗑️ Job #{job['id']} ({name}) is discarded.")
-            links = await self._router.deliver_queued(saved.ids, interaction=interaction)
-            self._replies.keep_link(change["id"], job["id"], saved.linked, links)
-        await self._notices.strip(job)
-        if not started:
-            await self._replies.update(
-                change,
-                f"⛔ {change['what'][:1].upper() + change['what'][1:]} was discarded by a league "
-                f"admin: nothing of it was done.",
-            )
-            self._release(change)
-        else:
-            self._signal.set()
-
-    @staticmethod
-    async def _hold_the_press(interaction: discord.Interaction) -> None:
-        """Acknowledge a press whose answer must wait, privately, so that Discord's three seconds
-        do not lapse. A failed call to Discord is logged and passed over: the press is carried
-        out whether or not Discord took this."""
-        try:
-            if not interaction.response.is_done():
-                await interaction.response.defer(ephemeral=True, thinking=True)
-        except UPLOAD_FAULTS:
-            log.warning("could not acknowledge a press on a stop notice", exc_info=True)
-
-    async def _undiscardable_refusal(
-        self, change: aiosqlite.Row, steps: list[aiosqlite.Row], job: aiosqlite.Row
-    ) -> str | None:
-        """The refusal of a Discard on *job*, or None where its step may be discarded.
-
-        A reader that raises is logged on the host and the press is still refused, the job named
-        in its place: an undiscardable job is never dropped for want of its reason.
-        """
-        change_type = self._types.get(change["kind"])
-        step = None if change_type is None else change_type.steps.get(job["name"])
-        if step is None or step.undiscardable is None:
-            return None
-        ctx = self._step_context(change, steps, job)
-        try:
-            follows = await step.undiscardable(ctx)
-        except Exception:  # noqa: BLE001 — the press is refused whatever the reader does
-            log.error("could not say what dropping job %r of %s would leave", job["name"],
-                      change["what"], exc_info=True)
-            name = await self._name_job(change, job, ctx)
-            return (f"⛔ Job #{job['id']} ({name}) can't be discarded. Fix what stopped it and "
-                    f"press **Retry**.")
-        return (f"⛔ This job can't be discarded: without it {follows}. Fix what stopped it and "
-                f"press **Retry**.")
-
-    def _discard_follow_ons(self, change: aiosqlite.Row) -> tuple[FollowOn, ...]:
-        """The follow-ons the change type's `on_discarded` asks for a member's change discarded
-        before it started. A hook that raises is logged and asks none: the Discard goes ahead,
-        since a Discard refused for it would be refused again at every press."""
-        change_type = self._types.get(change["kind"])  # a kind the bot no longer knows has none
-        on_discarded = None if change_type is None else change_type.on_discarded
-        if on_discarded is None or change["origin"] != ChangeOrigin.MEMBER.value:
-            return ()
-        try:
-            return on_discarded(
-                DiscardedContext(
-                    json.loads(change["payload"]),
-                    change["actor_id"],
-                    change["what"],
-                    self._replies.updatable(change) is not None,
-                )
-            )
-        except Exception:  # noqa: BLE001 — the Discard goes ahead whatever the hook does
-            log.error("the discard hook of %s raised (change %s)", change["what"],
-                      change["id"], exc_info=True)
-            return ()
-
-    async def _standing_links(self, job: aiosqlite.Row) -> tuple[str, ...]:
-        """A link to each message the job *job* keeps as left standing (`new`, one id or a list,
-        in `channel_id`), for its Discard's line and for the change's outcome to name. They are
-        formed once and saved in the discard mark, so that the log and the reply name the same
-        messages."""
-        kept = json.loads(job["result"]) if job["result"] else {}
-        raw, channel_id = kept.get("new"), kept.get("channel_id")
-        if not raw or channel_id is None:
-            return ()
-        server_id = await self._config.get_league_server_id()
-        return tuple(
-            f"https://discord.com/channels/{server_id}/{channel_id}/{message_id}"
-            for message_id in (raw if isinstance(raw, list) else [raw])
-        )
-
-    async def _save_discard(
-        self,
-        interaction: discord.Interaction,
-        change: aiosqlite.Row,
-        job: aiosqlite.Row,
-        name: str,
-        *,
-        started: bool,
-        now: datetime,
-        follow_ons: tuple[FollowOn, ...] = (),
-    ) -> _Saved | None:
-        """Save a Discard in one save, with its line, what the log is still owed of the job's
-        pictures (`unposted_picture_lines`), its audit record and the *follow_ons* the change
-        type's `on_discarded` asked for.
-
-        Returns the lines queued, with the id of the one holding the pictures' notices, or None
-        where the save matched no row: the job had cleared since it was found.
-        """
-        member = interaction.user
-        presser = interaction_member(interaction)
-        standing = await self._standing_links(job) if started else ()
-        ids: list[int] = []
-        linked: int | None = None
-        async with self._locks.writing, get_connection(self._db_path) as db:
-            await db.execute("BEGIN IMMEDIATE")
-            try:
-                if started:
-                    kept = json.loads(job["result"]) if job["result"] else {}
-                    mark: dict[str, Any] = {"by": presser, "at": now.isoformat()}
-                    if standing:
-                        mark["standing"] = list(standing)
-                    discarded = {**kept, "discarded": mark}
-                    dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
-                else:
-                    dropped = await queue_store.discard_change(db, change["id"])
-                if dropped:
-                    line_id = await self._router.queue_log_on(
-                        db,
-                        discarded_line(presser, job["id"], name, change["what"], standing),
-                    )
-                    if line_id is not None:
-                        ids.append(line_id)
-                    if started:
-                        pictured = self._owed_pictures(change, job, kept)
-                        for index, line in enumerate(pictured.lines):
-                            line_id = await self._router.queue_log_on(db, line)
-                            if line_id is not None:
-                                ids.append(line_id)
-                                if index == pictured.linked:
-                                    linked = line_id
-                    await record_change_on(
-                        db,
-                        actor_id=member.id,
-                        actor_name=str(member),
-                        change_type="CHANGE_JOB_DISCARDED",
-                        old_value={"job": job["id"], "step": job["name"],
-                                   "change": change["id"], "request": change["what"],
-                                   "failing_since": job["failing_since"],
-                                   "last_failure": job["last_failure"]},
-                        new_value={"discarded": True, "change_ended": not started},
-                        now=now,
-                    )
-                    for follow_on in follow_ons:
-                        await self._ask_on(db, change, follow_on)
-                await db.commit()
-            except BaseException:
-                await db.rollback()
-                raise
-        return _Saved(ids, linked) if dropped else None
+        """Discard on the stop notice *notice_message_id*, pressed through *interaction*: a press
+        on the notice's button, which `Discards` carries out or refuses."""
+        await self._discards.discard(notice_message_id, interaction)
 
     async def _save_result(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, row: aiosqlite.Row,
         result: StepResult, stopped_as: str | None,
-    ) -> _Saved | None:
+    ) -> SavedLines | None:
         """Write the step's mark, audits and lines on *db*, without committing.
 
         *stopped_as* names the job where it had been stopped and so goes through at last (or is
@@ -2503,7 +2250,7 @@ class ChangeQueue:
         await self._plan_steps(db, change, row, result.then)
         for follow_on in result.follow_ons:
             await self._ask_on(db, change, follow_on)
-        return _Saved(ids, linked_id)
+        return SavedLines(ids, linked_id)
 
     @staticmethod
     async def _plan_steps(
@@ -2698,8 +2445,21 @@ def make_change_queue(
         name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
         view=lambda: QueueStopView(queue),
     )
+    discards = Discards(
+        db_path, router=output_router, config_service=config_service, tiers=tiers, locks=locks,
+        replies=replies, notices=notices, now=_now,
+        type_of=lambda kind: queue._types.get(kind),
+        name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
+        step_context=lambda change, steps, job: queue._step_context(change, steps, job),
+        owed_pictures=lambda change, row, kept: queue._owed_pictures(change, row, kept),
+        ask_on=lambda db, change, follow_on: queue._ask_on(db, change, follow_on),
+        tell=ChangeQueue._tell,
+        forget_retry=lambda job_id: queue._forget_retry(job_id),
+        release=lambda change: queue._release(change),
+        wake=lambda: queue._signal.set(),
+    )
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
-        replies=replies, order=order, notices=notices, clock=clock,
+        replies=replies, order=order, notices=notices, discards=discards, clock=clock,
     )
     return queue
