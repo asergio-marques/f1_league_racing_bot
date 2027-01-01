@@ -168,6 +168,21 @@ async def test_retry_on_the_notice_of_failed_edits_tries_each_of_them_and_works_
     assert await unfinished(env) == []
 
 
+async def test_a_failed_edit_of_an_unknown_channel_cannot_be_discarded(env):
+    """An edit is stuck for which no channel is known, so it has a notice of its own. It offers
+    Retry alone, in its buttons and its words, and a Discard is refused."""
+    world = World(fails={"round 3": missing_access()})
+    _queue(env, post_kind(world, "edit", holds_up=False))
+    notice = await _stuck(env, "edit", "round 3")
+
+    assert _buttons(notice) == {"queue:retry"}
+    assert "Retry" in notice.content and "Discard" not in notice.content
+    refused = await _press_on(env, "discard", notice.id, _admin())
+
+    assert any("can't be discarded" in told for told in _private(refused))
+    assert await unfinished(env) == ["round 3"]
+
+
 @pytest.mark.parametrize("action, presser", [
     pytest.param("discard", _manager, id="a league manager discards"),
     pytest.param("discard", _nobody, id="a driver discards"),

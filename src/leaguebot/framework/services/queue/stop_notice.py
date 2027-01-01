@@ -147,6 +147,14 @@ class StopNotice:
 
     # ── Which notice, and whether one is due ────────────────────────────────────────────────────
 
+    def is_edit(self, change: aiosqlite.Row) -> bool:
+        """Whether *change* is an edit, a post that holds nothing back and deletes nothing. It is
+        offered Retry alone, as discarding it would leave a post saying what is no longer true,
+        whether or not its channel is known."""
+        change_type = self._type_of(change["kind"])
+        return (isinstance(change_type, JobType) and isinstance(change_type.job, PostJob)
+                and not change["holds_up"] and not change_type.job.deletes)
+
     def name_of(self, change: aiosqlite.Row, job: aiosqlite.Row) -> str:
         """The name of the notice that speaks of *job* of *change* once it stops."""
         change_type = self._type_of(change["kind"])
@@ -154,7 +162,7 @@ class StopNotice:
             if change["holds_up"]:
                 return stop_notice_store.queue_notice(change["lane"])
             channel_id = change_type.job.channel(json.loads(change["payload"]))
-            if not change_type.job.deletes and channel_id is not None:
+            if self.is_edit(change) and channel_id is not None:
                 return stop_notice_store.edits_notice(channel_id)
         return stop_notice_store.job_notice(job["id"])
 
@@ -298,7 +306,7 @@ class StopNotice:
             admins = await self._admins_role() if notice["mentioned"] else None
             if await self._router.edit_notice(
                 notice["channel_id"], notice["message_id"], words,
-                self._view_of(name), mention_role=admins,
+                self._view_of(change), mention_role=admins,
             ):
                 await self._save(name, _Landed(
                     notice["channel_id"], notice["message_id"], words, bool(notice["mentioned"]),
@@ -317,7 +325,7 @@ class StopNotice:
         )
         message = await self._router.post_notice(
             words,
-            self._view_of(name),
+            self._view_of(change),
             interaction=await self._replies.answerable_in_place(change),
             mention_role=admins,
         )
@@ -418,6 +426,7 @@ class StopNotice:
             stuck[0], holds_up=name.startswith("queue:"),
             waiting=await self._waiting(found[:1], name), kind=kind, tried_again=tried_again,
             follows_without=await self.follows_without(change, job["id"]), admins=admins,
+            edit=self.is_edit(change),
         )
 
     async def _reworded(
@@ -493,8 +502,10 @@ class StopNotice:
             cursor = await db.execute("SELECT * FROM stop_notices WHERE name = ?", (name,))
             return await cursor.fetchone()
 
-    def _view_of(self, name: str) -> QueueStopView:
-        return self._view(not name.startswith("edits:"))
+    def _view_of(self, change: aiosqlite.Row) -> QueueStopView:
+        """The buttons of the notice speaking of *change*. Only edits share a notice with edits,
+        so any job of a notice gives its buttons."""
+        return self._view(not self.is_edit(change))
 
     @staticmethod
     def _reasons(found: list[_Stopped]) -> tuple[tuple[int, tuple[tuple[str, str], ...]], ...]:

@@ -258,10 +258,13 @@ class Discards:
         self, change: aiosqlite.Row, steps: list[aiosqlite.Row], job: aiosqlite.Row
     ) -> str | None:
         """The refusal of a Discard on *job*, or None where its step may be discarded
-        (`StopNotice.follows_without`). Where what would follow can't be read, the press is still
-        refused, the job named in its place.
+        (`StopNotice.follows_without`). An edit may not be (`StopNotice.is_edit`). Where what
+        would follow can't be read, the press is still refused, the job named in its place.
         """
-        follows = await self._notices.follows_without(change, job["id"])
+        follows = (
+            "" if self._notices.is_edit(change)
+            else await self._notices.follows_without(change, job["id"])
+        )
         if follows is None:
             return None
         if not follows:

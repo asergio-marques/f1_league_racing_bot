@@ -299,12 +299,14 @@ def _fixes(stuck: Sequence[StuckJob]) -> str:
 def stuck_job_line(
     stuck: StuckJob, *, holds_up: bool, waiting: Sequence[str], kind: FaultKind | None,
     tried_again: bool, follows_without: str | None = None, admins: int | None = None,
+    edit: bool = False,
 ) -> str:
     """The notice of a stuck post, save or piece of work on Discord: what is wrong, what fixes it,
     what is *waiting* behind it and what the bot does next [COR-QUE-072]. *holds_up* is a post that
     holds back the later posts of its queue. Where the job can't be discarded, *follows_without* is
-    what would follow without it and no Discard is offered [COR-QUE-087]. *admins*, where given, is
-    the league admins' role, mentioned on a line of its own."""
+    what would follow without it and no Discard is offered [COR-QUE-087]. An *edit* offers no
+    Discard either, and nothing is said of one. *admins*, where given, is the league admins' role,
+    mentioned on a line of its own."""
 
     def write(most: int) -> str:
         held = " and holds up its queue" if holds_up else ""
@@ -318,7 +320,9 @@ def stuck_job_line(
             f" {_next_try(kind, tried_again)}; a league manager or admin may press Retry at any "
             f"time"
         )
-        if follows_without is not None:
+        if edit:
+            line += "."
+        elif follows_without is not None:
             line = f"{line}. {_cannot_be_discarded(follows_without)}"
         else:
             line = f"{line}, and a league admin may press Discard to drop it."
