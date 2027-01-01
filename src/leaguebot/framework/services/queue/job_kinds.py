@@ -81,7 +81,8 @@ class SaveJob(_Job):
     *waits_for* names the jobs it waits for, *first* the work on Discord it needs before it, and
     *works_while_ending* says its saves go through while what they are about is being ended.
     *repeatable* says the same save may be asked again before it has started; else it is refused
-    as a repeat."""
+    as a repeat. Two saves of one *name* are the same save, so a save's name must carry whatever
+    tells two requests apart, such as the answer given as well as who gave it."""
 
     work: ClassVar[WorkKind] = WorkKind.SAVE
     check: Callable[[aiosqlite.Connection, CheckContext], Awaitable[Verdict]]

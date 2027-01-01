@@ -1006,7 +1006,9 @@ started; a change that must also be refused while the first is under way, or sto
 - [ARC-CHG-046] The queue's locks shall be `QueueLocks`', taken in one order: a lane's, then the
   asking lock, then the save worker's, then the writing lock. The save worker shall choose under
   its own and never take the asking lock, and no one shall hold its own across a call to Discord.
-  *Held by:* in part: `test_change_queue_lanes.py::test_two_lanes_saves_never_overlap`.
+  *Held by:* in part: `test_change_queue_lanes.py::test_two_lanes_saves_never_overlap`,
+  `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_an_acknowledgement`,
+  `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_a_retry_s_line`.
 - [ARC-CHG-047] The framework shall read no meaning into a job's name, what it is about or what it
   waits for; of the lanes' names it knows only the league's and a conversation's [ARC-LAY-006].
   *Held by:* none.

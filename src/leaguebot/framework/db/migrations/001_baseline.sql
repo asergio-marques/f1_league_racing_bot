@@ -1133,11 +1133,11 @@ CREATE TABLE open_confirmations (
 -- `QUEUED`. `turn` is a save's place in the one line of saves, across the queues, given once it is
 -- ready; NULL for a save that still waits and for every other kind. `waits_for` is a JSON list of
 -- the job names a save or a post waits for, NULL where it waits for none: the wait is over when no
--- unfinished job of such a name holds anything up. `needed_by` is the save a piece of work on
--- Discord is done for, which that save waits for, and NULL for every other row. `tell` is a JSON
--- list of the saves whose replies speak of a post, NULL where none does. `about` is what a post is
--- about, and `called` what the lines call it; both are plain words to the queue, NULL for every
--- other row.
+-- unfinished post that holds its lane, save or work on Discord has such a name. `needed_by` is the
+-- save a piece of work on Discord is done for, which that save waits for, and NULL for every other
+-- row. `tell` is a JSON list of the saves whose replies speak of a post, NULL where none does.
+-- `about` is what a post is about, and `called` what the lines call it; both are plain words to the
+-- queue, NULL for every other row.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL,
