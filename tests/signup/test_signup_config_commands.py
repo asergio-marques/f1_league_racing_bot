@@ -648,13 +648,12 @@ async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch, tmp_pat
     from leaguebot.attendance.cogs.attendance_cog import AttendanceCog
     from leaguebot.core.cogs import bot_cog
     from leaguebot.core.cogs.test_mode_cog import TestModeCog
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
-    from tests.support.change_queue import member_interaction, response_in_its_slot
+    from tests.support.change_queue import make_queue, member_interaction, response_in_its_slot
 
     bot = MagicMock()
     bot.db_path = os.path.join(str(tmp_path), "league.db")
     await run_migrations(bot.db_path)
-    bot.change_queue = ChangeQueue("unused.db", MagicMock(), MagicMock(), MagicMock(), tiers=MagicMock())
+    bot.change_queue = make_queue("unused.db", MagicMock(), MagicMock(), MagicMock(), tiers=MagicMock())
     attendance, bot_commands, test_mode, signup = cogs = [
         AttendanceCog(bot), bot_cog.BotCog(bot), TestModeCog(bot), SignupCog(bot)
     ]

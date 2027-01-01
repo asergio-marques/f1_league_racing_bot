@@ -43,6 +43,7 @@ from tests.support.change_queue import (
     SERVER_ID,
     discard_job,
     http_error,
+    make_queue,
     maybe_await,
     member_interaction,
     queued_log_lines,
@@ -289,13 +290,11 @@ async def test_retry_asks_the_tiers_the_queue_was_handed(env):
     by it: a queue handed tiers that refuse every member refuses a holder of the league manager's
     role their Retry, having asked those tiers about that very member, and the job still stops
     the queue."""
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
-
     tiers = MagicMock()
     tiers.is_league_manager.return_value = False
     tiers.is_league_admin.return_value = False
-    env.bot.change_queue = ChangeQueue(env.db_path, env.bot, env.bot.output_router,
-                                       env.bot.config_service, tiers=tiers, clock=env.clock)
+    env.bot.change_queue = make_queue(env.db_path, env.bot, env.bot.output_router,
+                                      env.bot.config_service, tiers=tiers, clock=env.clock)
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     env.bot.change_queue.register(

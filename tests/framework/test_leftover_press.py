@@ -30,7 +30,7 @@ from leaguebot.framework.utils.league_server import (
     LeagueView,
 )
 from leaguebot.framework.utils.member_names import member_named
-from tests.support.change_queue import http_error, member, set_user
+from tests.support.change_queue import http_error, make_queue, member, set_user
 
 
 LEFTOVER = "⛔ This is no longer in use. Nothing was changed."
@@ -325,12 +325,11 @@ STARTING = "⏳ The bot is starting. Try again in a moment. Nothing was changed.
 def _starting(bot: Any) -> tuple[Any, Any]:
     """*bot*'s view store, the fallback's, handed a change queue held as the entry point holds it
     until the start-up sweep is over. Returns the store and the queue."""
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.framework.utils.leftover_press import LeagueViewStore, hand_the_queue
 
     store = LeagueViewStore(MagicMock())
     bot._connection._view_store = store
-    queue = ChangeQueue("not-read.db", bot, bot.output_router, MagicMock(), tiers=MagicMock())
+    queue = make_queue("not-read.db", bot, bot.output_router, MagicMock(), tiers=MagicMock())
     queue.hold()
     hand_the_queue(bot, queue)
     return store, queue

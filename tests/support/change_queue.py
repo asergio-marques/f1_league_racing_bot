@@ -1,7 +1,8 @@
 """A real change queue for a test, on the test's own database, with "now" pinned (#439).
 
-The queue is the one the bot builds (`leaguebot.framework.services.queue.change_queue.ChangeQueue`), handed the
-router the test gives it, or the bot's own. `built_bot` is the real bot instead, every service
+The queue is the one the bot builds (`leaguebot.framework.services.queue.change_queue.ChangeQueue`), made
+through the builder's own function (`make_queue`) and handed the router the test gives it, or the
+bot's own. `built_bot` is the real bot instead, every service
 and change type as the entry point's `build` makes them (#283), its queue's clock pinned the same way.
 
 `run_queue` runs the worker until nothing can run *now*: a change waiting on a retry that is not
@@ -109,6 +110,22 @@ def _register(bot: Any, queue: Any, setup: _Setup) -> None:
         queue.register(change_type)
 
 
+def make_queue(db_path: str, bot: Any, router: Any, config: Any, *, tiers: Any,
+               clock: Any = None) -> Any:
+    """A change queue with every part it is made of, through the function the entry point's `build`
+    makes the bot's own with: `make_change_queue`, in the queue's module (#1206), which takes what
+    is taken here. Until that function exists the queue makes its own parts, and `ChangeQueue` is
+    called itself.
+
+    Every test that makes a queue makes it here. `league_queue` and `built_bot` pin the clock of a
+    queue the builder has made already by setting its `_clock`, so a part that tells the time asks
+    the queue's `now` for it and keeps no clock of its own."""
+    from leaguebot.framework.services.queue import change_queue
+
+    make = getattr(change_queue, "make_change_queue", change_queue.ChangeQueue)
+    return make(db_path, bot, router, config, tiers=tiers, clock=clock)
+
+
 def attach_queue(bot: Any, db_path: str, *, now: datetime | Clock, router: Any = None,
                  types: Any = None) -> Any:
     """Build a real `ChangeQueue` on *db_path* for *bot*, attach it as `bot.change_queue`.
@@ -117,14 +134,12 @@ def attach_queue(bot: Any, db_path: str, *, now: datetime | Clock, router: Any =
     *types*, the bot's real change types are registered through `register_change_types`, as the
     builder registers them; with *types*, those alone.
     """
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
-
     clock = now if isinstance(now, Clock) else Clock(now)
     chosen = router if router is not None else bot.output_router
     # The tiers are the league's own rule, which a real configuration service answers: the bot's
     # `config_service` is a double that would let every member through.
-    queue = ChangeQueue(db_path, bot, chosen, bot.config_service, tiers=ConfigService(db_path),
-                        clock=clock)
+    queue = make_queue(db_path, bot, chosen, bot.config_service, tiers=ConfigService(db_path),
+                       clock=clock)
     bot.change_queue = queue
     setup = _Setup(db_path, clock, chosen, real_types=types is None, types=list(types or ()))
     setattr(bot, _SETUP, setup)
@@ -194,14 +209,12 @@ async def restart_queue(bot: Any) -> Any:
     The old queue is stopped first where it was started. The same change types are registered.
     The queue is remembered, for `stop_started_queues` to stop once the test has run.
     """
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
-
     setup: _Setup = getattr(bot, _SETUP)
     old = bot.change_queue
     if getattr(old, "_task", None) is not None:
         await old.stop()
-    queue = ChangeQueue(setup.db_path, bot, setup.router, bot.config_service,
-                        tiers=ConfigService(setup.db_path), clock=setup.clock)
+    queue = make_queue(setup.db_path, bot, setup.router, bot.config_service,
+                       tiers=ConfigService(setup.db_path), clock=setup.clock)
     bot.change_queue = queue
     _register(bot, queue, setup)
     await maybe_await(queue.start())
