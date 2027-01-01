@@ -18,8 +18,8 @@ divisions' forecast channels, as `bulletin_channel` makes them, so that the help
 `pictures_due` turns them on.
 
 `come_to` moves the clock to a time before the race and runs what can run, and `fall_due` to the
-moment of each phase in turn. `amend`, `call_off`, `rearmed`, `race_too`, `set_channel` and `change`
-change the league. `drawn`, `calculations`, `said` and `showing` are what came of it.
+moment of each phase in turn. `amend`, `call_off`, `rearmed`, `race_too`, `set_channel`,
+`switch_off` and `change` change the league. `drawn`, `calculations`, `said` and `showing` are what came of it.
 """
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ import re
 from datetime import timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import discord
 
@@ -45,6 +46,7 @@ from tests.support.season_league import (
     round_id,
     run_division_channel_command,
 )
+from tests.support.settings_league import interaction
 
 FORECAST = "weather.forecast"
 MYSTERY_NOTICE = "weather.mystery_notice"
@@ -109,13 +111,18 @@ async def weather_league(tmp_path: Any, *, days: float = 10, mystery: bool = Fal
         for session in ("SHORT_QUALIFYING", "LONG_RACE"):
             await league.write(
                 "INSERT INTO sessions (round_id, session_type) VALUES (?, ?)", each, session)
-    for name, division in (("pro", PRO), ("am", AM)):
-        channel = bulletin_channel(env, DIVISIONS[division][3].forecast)
-        channel.name, channel.guild = f"channel-{channel.id}", league.guild
-        league.channels[channel.id] = channel
-        setattr(env, name, channel)
+    env.pro = league_channel(env, DIVISIONS[PRO][3].forecast)
+    env.am = league_channel(env, DIVISIONS[AM][3].forecast)
     register(env.bot, write_kind(env))
     return env
+
+
+def league_channel(env: Any, channel_id: int) -> Any:
+    """A channel of the league's server, as `bulletin_channel` makes one, under the id *channel_id*."""
+    channel = bulletin_channel(env, channel_id)
+    channel.name, channel.guild = f"channel-{channel_id}", env.league.guild
+    env.league.channels[channel_id] = channel
+    return channel
 
 
 async def come_to(env: Any, **before: float) -> None:
@@ -145,14 +152,14 @@ async def amend(env: Any, *, track: str = "", format: str = "", **away: float) -
     await run_queue(env.bot)
 
 
-async def call_off(env: Any, division: str = "Pro") -> None:
-    """A league admin calls round 3 of *division* off with `/round cancel`; the bot does what it
+async def call_off(env: Any, division: str = "Pro", number: int = 3) -> None:
+    """A league admin calls round *number* of *division* off with `/round cancel`; the bot does what it
     can."""
-    await cancel_round(env.league, division, 3)
+    await cancel_round(env.league, division, number)
     assert not env.league.errors, env.league.errors
     await run_queue(env.bot)
     [round_] = await env.league.rows(
-        "SELECT status FROM rounds WHERE id = ?", ROUND if division == "Pro" else AM_ROUND)
+        "SELECT status FROM rounds WHERE id = ?", round_id(PRO if division == "Pro" else AM, number))
     assert round_["status"] == "CANCELLED", "the round was not called off"
 
 
@@ -182,10 +189,22 @@ async def set_channel(env: Any, channel_id: int) -> Any:
     what it can. Gives their interaction."""
     from leaguebot.weather.cogs.weather_cog import WeatherCog
 
-    interaction = await run_division_channel_command(
+    asking = await run_division_channel_command(
         env.league, WeatherCog, WeatherCog.channel, "weather channel", channel_id)
     await run_queue(env.bot)
-    return interaction
+    return asking
+
+
+async def switch_off(env: Any) -> Any:
+    """The league manager runs `/module disable weather`; the bot does what it can. Gives their
+    interaction, as `settings_league.said` reads it."""
+    from leaguebot.core.cogs.module_cog import ModuleCog
+
+    env.bot.round_jobs.cancel_live_rounds = AsyncMock(return_value={})
+    asking = interaction(env.bot, "module disable")
+    await ModuleCog(env.bot)._disable_weather(asking)
+    await run_queue(env.bot)
+    return asking
 
 
 def breaking_draws(monkeypatch: Any) -> dict[int, BaseException]:
