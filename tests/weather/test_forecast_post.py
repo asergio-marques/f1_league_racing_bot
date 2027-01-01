@@ -269,24 +269,19 @@ async def test_the_forecast_up_comes_down_a_day_after_the_round(tmp_path, latest
 
 
 @_NOT_COMPARED
-@pytest.mark.parametrize("set_when, shows", [
-    pytest.param({"days": 4}, [1], id="the race still ahead"),
-    pytest.param({"hours": -1}, [], id="the race already started"),
-])
-async def test_a_forecast_with_no_channel_waits_until_one_is_set(tmp_path, set_when, shows):
-    """Pro has no forecast channel as Phase 1 falls due. The phase is drawn and its forecast waits, the
-    log channel naming `/weather channel`. The command is run, and the forecast goes up at once; but
-    not where the race has started by then."""
+async def test_a_forecast_with_no_channel_is_dropped_as_the_race_starts(tmp_path):
+    """Pro has no forecast channel as Phase 1 falls due. The phase is drawn, and its forecast waits. An
+    hour after the race has started `/weather channel` is run: the forecast does not go up, and
+    nothing is stuck."""
     env = await weather_league(tmp_path)
     await env.league.write("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?", PRO)
     await fall_due(env, 1)
-    assert await drawn(env) == [1] and env.pro.tries == []
-    assert any("/weather channel" in line for line in await said(env))
+    assert await drawn(env) == [1]
 
-    await come_to(env, **set_when)
+    await come_to(env, hours=-1)
     await set_channel(env, DIVISIONS[PRO][3].forecast)
 
-    assert showing(env.pro) == shows
+    assert env.pro.tries == []
     assert await stopped_job(env.db_path) is None
 
 

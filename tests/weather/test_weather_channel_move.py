@@ -2,8 +2,8 @@
 notifying nobody.
 
 The league is `weather_league`'s; Pro's forecasts are sent to another channel, `NEW`, while round 3
-has something up, stuck or discarded. What holds for the move of every kind of post is in
-`tests/framework/test_post_moves.py`, and what the command accepts in
+has something up, stuck or discarded. The move of each kind of post by itself is in
+`tests/framework/test_every_post_kind.py`, and what the command accepts in
 `test_weather_channel_command.py`.
 """
 from __future__ import annotations
@@ -16,7 +16,6 @@ from tests.support.queue_jobs import missing_access
 from tests.support.season_league import PRO, PRO_ROLE, run_division_channel_command
 from tests.support.weather_posts import (
     amend,
-    call_off,
     come_to,
     division_queue,
     fall_due,
@@ -35,15 +34,12 @@ NEW, NEWER = 7051, 7052
 
 
 @_NOT_MOVED
-@pytest.mark.parametrize("up", [
-    "forecast", "forecast as a picture", "mystery notice", "forecast and withdrawn notice",
-    "cancellation note"])
+@pytest.mark.parametrize("up", ["forecast as a picture", "forecast and withdrawn notice"])
 async def test_what_is_up_moves_with_the_channel(tmp_path, monkeypatch, up):
-    """Pro's round 3 has its forecast, as text or as a picture, its mystery notice, its forecast and the
-    notice that the others no longer stand, or the note that it is called off. `/weather channel`
-    sends Pro's forecasts to another channel. Each is there as it stood, notifying nobody, and then
-    deleted from the old one."""
-    env = await weather_league(tmp_path, mystery=up == "mystery notice")
+    """Pro's round 3 has its forecast as a picture, or its forecast and the notice that the others no
+    longer stand. `/weather channel` sends Pro's forecasts to another channel. Each is there as it
+    stood, notifying nobody, and then deleted from the old one."""
+    env = await weather_league(tmp_path)
     new = league_channel(env, NEW)
     if up == "forecast as a picture":
         pictures_due(env, monkeypatch)
@@ -52,8 +48,6 @@ async def test_what_is_up_moves_with_the_channel(tmp_path, monkeypatch, up):
         await fall_due(env, 2)
         await come_to(env, hours=24)
         await amend(env, days=4)
-    elif up == "cancellation note":
-        await call_off(env)
     stood = sorted((each.content, each.file or "") for each in env.pro.posted)
     assert len(stood) == (2 if up == "forecast and withdrawn notice" else 1)
     before = len(env.events)
