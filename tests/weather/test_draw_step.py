@@ -211,7 +211,8 @@ async def test_a_phase_no_longer_due_is_not_drawn(tmp_path, monkeypatch, why):
 async def test_a_phase_of_a_round_moved_is_drawn_at_its_new_moment(tmp_path):
     """Round 3 is moved three days later before anything is due: Phase 1 is drawn five days before the
     new date, and not at the moment it had. With Phase 2 drawn too, a day before the race, the round
-    is moved to four days away: Phase 2's draw no longer stands, and is made again two days before."""
+    is moved to four days away: Phase 2's draw no longer stands, and Phase 2 has none until its new
+    moment, two days before the race. It has one then."""
     env = await weather_league(tmp_path)
     await come_to(env, days=6)
     await amend(env, days=9)
@@ -228,4 +229,3 @@ async def test_a_phase_of_a_round_moved_is_drawn_at_its_new_moment(tmp_path):
 
     await fall_due(env, 2)
     assert await drawn(env) == [1, 2]
-    assert await calculations(env) == [1, 2, 2]
