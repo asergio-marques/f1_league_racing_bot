@@ -137,6 +137,23 @@ async def test_a_discarded_draw_is_made_when_the_league_next_needs_it(
     assert showing(env.pro) == given[-1:]
 
 
+async def test_a_discarded_later_draw_lets_the_earlier_forecast_go_up_at_once(
+    tmp_path, monkeypatch,
+):
+    """The bot is off until Phases 1 and 2 are both due. Phase 1 is drawn, and Phase 2's draw is
+    stuck on a fault in the bot, so Phase 1's forecast waits. A league admin discards the draw, and
+    nothing else is saved. Phase 1's forecast goes up at once."""
+    env = await weather_league(tmp_path)
+    fails = breaking_draws(monkeypatch)
+    fails[2] = RuntimeError("a fault in recording the draw")
+    await fall_due(env, 2)
+    assert await drawn(env) == [1] and showing(env.pro) == []
+
+    await discard_job(env.bot, lane=division_queue(PRO))
+
+    assert showing(env.pro) == [1]
+
+
 @pytest.mark.parametrize("blocking, value, line", [
     pytest.param("UPDATE rounds SET track_name = 'Nowhere Circuit' WHERE id = ?", ROUND,
                  "Phase 1 BLOCKED for round 3 in **Pro** (Nowhere Circuit)", id="unknown circuit"),

@@ -2906,6 +2906,13 @@ class ChangeQueue:
                 ids.append(line_id)
         return SavedLines(ids, linked_id, unworked, asked)
 
+    async def _compare_after_discard(
+        self, db: aiosqlite.Connection, change: aiosqlite.Row, now: datetime
+    ) -> tuple[Unworked, ...]:
+        """`_compare_in` for the queue of *change*, whose job a Discard is saving as dropped."""
+        unworked, _asked = await self._compare_in(db, change, (change["lane"],), now)
+        return unworked
+
     async def _compare_in(
         self, db: aiosqlite.Connection, change: aiosqlite.Row,
         touches: tuple[str, ...] | None, now: datetime,
@@ -3286,6 +3293,8 @@ def make_change_queue(
         end_post=lambda change: queue._end_discarded_post(change),
         release=lambda change: queue._release(change),
         wake=lambda: queue._signal.set(),
+        compare=lambda db, change, now: queue._compare_after_discard(db, change, now),
+        told=lambda unworked: queue._comparer.told(unworked),
     )
     post_register = PostRegister()
     sorter = FaultSorter()

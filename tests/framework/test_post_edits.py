@@ -139,6 +139,29 @@ async def test_a_post_left_up_by_a_discarded_replacement_is_still_edited(posting
     assert await asked(posting_env) == []
 
 
+async def test_a_discard_brings_the_edit_it_held_back_with_no_other_save(
+    posting_env,  # noqa: F811
+):
+    """A bulletin is up with the words "rain". Its words become "sun" and Discord refuses the new
+    one; its number then changes while that post is stuck. A league admin discards it, and nothing
+    else is saved. The message that is up is edited to the new number at once."""
+    await _up(posting_env, Bulletins(), role=900)
+    [message] = posting_env.pro.posted
+    posting_env.pro.fails = missing_access()
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+    await save_bulletin(posting_env, number=4)
+    await run_queue(posting_env.bot)
+    posting_env.pro.fails = None
+    done = len(posting_env.events)
+
+    await discard_job(posting_env.bot, lane=PRO)
+
+    assert standing(posting_env.pro) == ["<@&900> No 4: rain (by hand)"]
+    assert posting_env.events[done:] == [("edit", posting_env.pro.id, message.id)]
+    assert await asked(posting_env) == []
+
+
 @pytest.mark.parametrize("words", ["rain", LONG], ids=["a text of one message", "a text of three"])
 @pytest.mark.parametrize("fault", ["it cannot be drawn", "Discord refuses it"])
 async def test_an_edit_swaps_a_picture_turns_it_into_text_and_back(posting_env, words, fault):  # noqa: F811

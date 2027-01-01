@@ -32,6 +32,7 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import ChangeOrigin, ChangeState, FollowOn, WorkKind
+from leaguebot.framework.models.posts import Unworked
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -45,7 +46,12 @@ from leaguebot.framework.services.queue.replies import Replies
 from leaguebot.framework.services.queue.stop_notice import StopNotice
 from leaguebot.framework.stores import queue_store
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
-from leaguebot.framework.utils.log_lines import PictureLines, discarded_line, refuse
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    discarded_line,
+    refuse,
+    unworked_post_line,
+)
 from leaguebot.framework.utils.member_names import interaction_member
 
 if TYPE_CHECKING:
@@ -89,6 +95,10 @@ class Discards:
         end_post: Callable[[aiosqlite.Row], Awaitable[None]],
         release: Callable[[aiosqlite.Row], None],
         wake: Callable[[], None],
+        compare: Callable[
+            [aiosqlite.Connection, aiosqlite.Row, datetime], Awaitable[tuple[Unworked, ...]]
+        ],
+        told: Callable[[tuple[Unworked, ...]], None],
     ) -> None:
         self._db_path = db_path
         self._router = router
@@ -116,6 +126,10 @@ class Discards:
         # Lets go of a change's interaction and wakes the worker; `wake` only wakes it.
         self._release = release
         self._wake = wake
+        # Compares the posts of a change's queue in the caller's save, asking what is then owed,
+        # and takes the bugs it met as told once their lines are saved.
+        self._compare = compare
+        self._told = told
 
     async def discard(
         self, notice_message_id: int | None, interaction: discord.Interaction
@@ -138,6 +152,8 @@ class Discards:
         post asked for again from then on is a new one. The same save writes the log line naming the
         admin, job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. A save is
         dropped whole, and what was done on Discord for it is undone by jobs asked in the same save.
+        The save of a Discard of a post or of a save then compares the posts of its queue and asks
+        what is owed now the job is gone.
         Then the worker is woken and the notice loses its buttons.
 
         A press that is not refused at once is acknowledged, then waits for the stopped lane's own
@@ -359,6 +375,7 @@ class Discards:
         standing = await self._standing_links(job) if started else ()
         ids: list[int] = []
         linked: int | None = None
+        unworked: tuple[Unworked, ...] = ()
         async with self._locks.writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
@@ -414,8 +431,19 @@ class Discards:
                     )
                     for follow_on in follow_ons:
                         await self._ask_on(db, change, follow_on, now)
+                    # With the job gone, a post it held back may be owed something at once: an
+                    # edit or a move of the one left standing, or the forecast that waited for a
+                    # draw. Asked in this save, as after any other.
+                    if change["work"] in (WorkKind.POST.value, WorkKind.SAVE.value):
+                        unworked = await self._compare(db, change, now)
+                        for each in unworked:
+                            line_id = await self._router.queue_log_on(
+                                db, unworked_post_line(each.called))
+                            if line_id is not None:
+                                ids.append(line_id)
                 await db.commit()
             except BaseException:
                 await db.rollback()
                 raise
+        self._told(unworked)
         return SavedLines(ids, linked) if dropped else None
