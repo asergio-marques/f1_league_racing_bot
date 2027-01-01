@@ -378,12 +378,18 @@ async def test_a_discarded_forecast_whose_phase_falls_due_again_goes_up(tmp_path
 
 
 @_NOT_COMPARED
-@pytest.mark.parametrize("ended", ["raced", "no session held"])
-@pytest.mark.parametrize("latest", [1, 3])
-async def test_the_forecast_up_comes_down_a_day_after_the_round(tmp_path, latest, ended):
+@pytest.mark.parametrize("latest, ended, bot_is", [
+    (1, "raced", "running"),
+    (1, "no session held", "running"),
+    (3, "raced", "running"),
+    (3, "no session held", "running"),
+    (3, "raced", "off"),
+])
+async def test_the_forecast_up_comes_down_a_day_after_the_round(tmp_path, latest, ended, bot_is):
     """The round's latest forecast is that of Phase 1, a league admin having discarded the later ones,
     or of Phase 3. The round is raced, or ends cancelled because none of its sessions was held. The
-    forecast stays up until 24 hours after the round's start, and is then deleted."""
+    forecast stays up until 24 hours after the round's start, and is then deleted. Where the bot is
+    off as those 24 hours end, the forecast is deleted once it starts, six hours later."""
     env = await weather_league(tmp_path)
     await fall_due(env, 1)
     for phase in (2, 3):
@@ -400,7 +406,11 @@ async def test_the_forecast_up_comes_down_a_day_after_the_round(tmp_path, latest
     await come_to(env, hours=-23, minutes=-59)
     assert [each for each in showing(env.pro) if each != "note"] == [latest]
 
-    await come_to(env, hours=-24)
+    if bot_is == "off":
+        env.clock.now = env.race + timedelta(hours=30)
+        await start_again(env)
+    else:
+        await come_to(env, hours=-24)
     assert showing(env.pro) == []
 
 
