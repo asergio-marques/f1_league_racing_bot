@@ -17,6 +17,9 @@ divisions' forecast channels, as `bulletin_channel` makes them, so that the help
 `tests/support/posts.py` read the league as they read the bulletins'. Pictures are off unless
 `pictures_due` turns them on.
 
+`one_round` is a league of one round and no bot, its weather as the records give it, for the tests of
+what weather reads from them, and `round_handed` that round as core hands it to weather.
+
 `come_to` moves the clock to a time before the race and runs what can run, and `fall_due` to the
 moment of each phase in turn. `amend`, `call_off`, `rearmed`, `race_too`, `set_channel`,
 `switch_off` and `change` change the league. `drawn`, `calculations`, `said` and `showing` are what came of it.
@@ -26,13 +29,14 @@ from __future__ import annotations
 import io
 import json
 import re
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
 import discord
 
+from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.change_queue import queued_log_lines, register, run_queue
 from tests.support.posts import bulletin_channel, save_rows, write_kind
 from tests.support.season_league import (
@@ -123,6 +127,54 @@ def league_channel(env: Any, channel_id: int) -> Any:
     channel.name, channel.guild = f"channel-{channel_id}", env.league.guild
     env.league.channels[channel_id] = channel
     return channel
+
+
+async def one_round(
+    db_path: str, race: datetime, *, weather_on: bool = True, format: str = "NORMAL",
+    done: tuple[int, ...] = (), reached: tuple[int, ...] = (), posts: dict[str, str] | None = None,
+    called_off: bool = False, channel: bool = True,
+) -> None:
+    """A league with one round, round 1 (Bahrain) of Division A in the season being raced, its race at
+    *race*, with weather on or off. The phases in *done* are drawn and those in *reached* due and not
+    drawn yet; *posts* is the round's posts, each kind's with its state. The round is cancelled on its
+    own where *called_off*, and the division's forecast channel is set where *channel*."""
+    before = {1: timedelta(days=5), 2: timedelta(days=2), 3: timedelta(hours=2)}
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id, "
+            "log_channel_id, weather_module_enabled) VALUES (1, 100, 200, 300, ?)", (int(weather_on),))
+        await db.execute(
+            "INSERT INTO seasons (id, start_date, status) VALUES (1, '2026-01-01', 'ACTIVE')")
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, mention_role_id, forecast_channel_id) "
+            "VALUES (1, 1, 'Division A', 11, ?)", (21 if channel else None,))
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, scheduled_at, "
+            "phase1_done, phase2_done, phase3_done, status, not_held) "
+            "VALUES (1, 1, 1, ?, 'Bahrain', ?, ?, ?, ?, ?, 0)",
+            (format, race.isoformat(), *(int(phase in done) for phase in (1, 2, 3)),
+             "CANCELLED" if called_off else "NOT_RUN"))
+        for phase in (*done, *reached):
+            await db.execute(
+                "INSERT INTO timed_steps (kind, subject, due_at, state) VALUES (?, ?, ?, ?)",
+                (DRAW, phase_subject(1, phase), (race - before[phase]).isoformat(),
+                 "DONE" if phase in done else "REACHED"))
+        for message_id, (kind, state) in enumerate((posts or {}).items(), start=801):
+            await db.execute(
+                "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
+                "VALUES (?, ?, ?, 21, ?, '{}', ?)",
+                (kind, round_subject(1), division_queue(1), f"[{message_id}]", state))
+        await db.commit()
+
+
+def round_handed(race: datetime, *, format: str = "NORMAL", called_off: bool = False) -> Any:
+    """The round of `one_round`, as core reads it and hands it to each module."""
+    from leaguebot.core.services.rounds.active_rounds import ActiveRound
+
+    return ActiveRound(
+        round_id=1, round_number=1, division_id=1, division_name="Division A", format=format,
+        track_name="Bahrain", scheduled_at=race, status="CANCELLED" if called_off else "NOT_RUN")
 
 
 async def come_to(env: Any, **before: float) -> None:
