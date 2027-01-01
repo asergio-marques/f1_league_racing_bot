@@ -144,6 +144,13 @@ async def free_post(
     return cursor.rowcount == 1
 
 
+async def add_waits_for(db: aiosqlite.Connection, change_id: int, name: str) -> None:
+    """Have the change *change_id* wait for the job *name* too."""
+    await db.execute(
+        "UPDATE queued_changes SET waits_for = json_insert(COALESCE(waits_for, '[]'), '$[#]', ?) "
+        "WHERE id = ?", (name, change_id))
+
+
 async def add_tell(db: aiosqlite.Connection, change_id: int, save_id: int) -> None:
     """Have the reply of the save *save_id* speak of the post *change_id*."""
     await db.execute(

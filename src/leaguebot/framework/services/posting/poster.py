@@ -161,7 +161,7 @@ class Poster:
                 record=self._record_take_down, discarded=self._discarded_take_down,
                 holds_up=False, deletes=True, name=_named(Work.TAKE_DOWN), queue=_queue,
                 called=_called, doing=_doing("deleting"), place=_place,
-                due_at=_due,
+                due_at=_due, waits_for=_waits_for,
             ),
         )
 
@@ -170,7 +170,7 @@ class Poster:
     ) -> tuple[PostKind, list[PostRecord], Wanted | NoPost]:
         """The kind, the record and what should be up of the post a job is for, as they stand."""
         payload = ctx.payload
-        kind = self._register.posts[payload["kind"]]
+        kind = self._register.every_post()[payload["kind"]]
         records = await post_store.of_post(db, kind.kind, payload["subject"])
         read = await kind.read(db, (payload["queue"],), ctx.now)
         return kind, records, kind.wanted(read, payload["subject"])
@@ -678,6 +678,10 @@ def _doing(verb: str) -> Callable[[Payload], str]:
 
 def _queue(payload: Payload) -> str:
     return str(payload["queue"])
+
+
+def _waits_for(payload: Payload) -> tuple[str, ...]:
+    return tuple(str(name) for name in payload.get("waits_for", ()))
 
 
 def _place(payload: Payload) -> int:

@@ -44,7 +44,6 @@ def _notice(**more: Any) -> dict[str, Any]:
     return {"queue": PRO, "words": WORDS, "called": CALLED, **more}
 
 
-@_NOTHING_SAID
 @pytest.mark.parametrize("fails, said", [
     pytest.param(False, [WORDS], id="saved"), pytest.param(True, [], id="not saved"),
 ])
@@ -84,7 +83,6 @@ async def test_a_message_is_said_once(posting_env, then):  # noqa: F811
     assert message in posting_env.pro.posted or then == "it is deleted by hand"
 
 
-@_NOTHING_SAID
 async def test_the_same_words_said_by_two_saves_are_said_twice(posting_env):  # noqa: F811
     """Two saves, one straight after the other, each say the same words, as a module switched off
     twice would. Both messages go up."""
@@ -116,7 +114,6 @@ async def test_a_discarded_message_is_never_said(posting_env):  # noqa: F811
     assert CALLED in line
 
 
-@_NOTHING_SAID
 async def test_a_message_moves_with_its_channel(posting_env):  # noqa: F811
     """A message that called a role stands in Pro's channel, and the channel is changed. It goes up in
     the new one, notifying nobody, and comes down from the old one."""

@@ -132,7 +132,7 @@ class Comparer:
             return Comparison()
         differences: list[Difference] = []
         unworked: list[Unworked] = []
-        for kind in self._register.posts.values():
+        for kind in self._register.every_post().values():
             # One kind's bug holds up no save and no other kind [ARC-ERR-016].
             try:
                 read = await kind.read(db, queues, now)
@@ -162,10 +162,12 @@ class Comparer:
                         channels[queue] = await kind.channel.read(db, queue)
                     channel_id = channels[queue]
                     due_at = answer.due_at if isinstance(answer, Wanted) else None
+                    read_first = isinstance(answer, Wanted) and bool(
+                        answer.shown.get("read_first"))
                     differences.extend(
                         Difference(
                             work, kind.kind, subject, queue, called, kind.place, due_at,
-                            channel_id)
+                            channel_id, read_first)
                         for work in work_for(issued, answer, channel_id)
                     )
                 except Exception:  # noqa: BLE001 — that post is left as it is

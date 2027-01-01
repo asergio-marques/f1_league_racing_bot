@@ -126,6 +126,8 @@ class Difference:
     due_at: datetime | None = None
     #: The channel the post's queue posts to now, None where none is set.
     channel_id: int | None = None
+    #: Whether the deletions asked with it wait until it is up or discarded (`say`).
+    read_first: bool = False
 
 
 @dataclass(frozen=True)

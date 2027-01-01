@@ -8,6 +8,7 @@ the class is made (`PostKind` and `TimedStep` are abstract); the rest is refused
 from __future__ import annotations
 
 from leaguebot.framework.services.posting.post_kinds import PostKind, TimedStep
+from leaguebot.framework.services.posting.say import SaidPost
 from leaguebot.framework.services.queue.job_kinds import waiting_circle_of
 
 #: The parts of each form that are values, which an abstract class does not hold a subclass to.
@@ -38,3 +39,9 @@ class PostRegister:
         if circle:
             raise ValueError(f"kinds of post wait for each other: {', '.join(circle)}")
         self.posts[kind.kind] = kind
+
+    def every_post(self) -> dict[str, PostKind]:
+        """Every kind of post by its name: those the modules added (`posts`), and what is said in
+        each channel one of them goes to (`say`)."""
+        said = (SaidPost(kind.channel) for kind in self.posts.values())
+        return {**self.posts, **{each.kind: each for each in said}}

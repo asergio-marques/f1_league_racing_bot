@@ -219,7 +219,7 @@ from leaguebot.framework.models.change import (
     WorkKind,
 )
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix, NoLongerNeeded
-from leaguebot.framework.models.posts import Unworked
+from leaguebot.framework.models.posts import Unworked, Work
 from leaguebot.framework.stores import queue_store, step_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.posting.comparer import Comparer
@@ -2880,7 +2880,10 @@ class ChangeQueue:
             )
         found = await self._comparer.compare(db, touches, now)
         asked = False
-        for difference in found.differences:
+        # The messages this save says that are to be read first, by the queue of each: asked
+        # before the rest, so that the deletions asked after them can wait for them.
+        to_read: dict[str, list[str]] = {}
+        for difference in sorted(found.differences, key=lambda each: not each.read_first):
             change_type = self._type(difference.work.value)
             payload = {
                 "kind": difference.kind, "subject": difference.subject,
@@ -2888,15 +2891,26 @@ class ChangeQueue:
                 "place": difference.place,
                 "due_at": None if difference.due_at is None else difference.due_at.isoformat(),
             }
+            deletes = difference.work is Work.TAKE_DOWN
+            if deletes and difference.queue in to_read:
+                payload["waits_for"] = to_read[difference.queue]
             change_id, first_job = await self._write_change(
                 db, change_type, payload, origin=ChangeOrigin.BOT,
                 actor_id=change["actor_id"], actor_name=change["actor_name"],
                 actor_display=change["actor_display"], what=change_type.doing(payload), now=now,
             )
-            if first_job is None and not await queue_store.free_post(
-                db, change_id, bound_for=difference.channel_id, at=now
-            ):
-                continue
+            if first_job is None:
+                # A deletion already waiting waits for what is to be read first as well.
+                for name in payload.get("waits_for", ()):
+                    await queue_store.add_waits_for(db, change_id, name)
+                if not await queue_store.free_post(
+                    db, change_id, bound_for=difference.channel_id, at=now
+                ):
+                    continue
+            elif difference.read_first:
+                name = change_type.job_columns(payload, now).name
+                assert name is not None  # a post job always has one
+                to_read.setdefault(difference.queue, []).append(name)
             asked = True
             if change["work"] == WorkKind.SAVE.value:
                 await queue_store.add_tell(db, change_id, change["id"])
