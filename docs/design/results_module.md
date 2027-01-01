@@ -1360,7 +1360,8 @@ cannot be read is left off its picture, an optional field not being worth a fail
 results specification, say what a league sees [RES-RST-001, RES-RST-005, RES-RST-012]):
 
 - **a change cut off** is finished by the queue from its first job not done, so an approval that
-  saved finishes its posts, every verdict announced once; **a stopped job** stays stopped;
+  saved finishes its posts, every verdict announced once; **a stopped job** is tried at once
+  [COR-RST-004];
 - **a submission channel deleted while the bot was stopped** is replaced, before anything else of
   the round is judged [RES-SUB-014, RES-REV-012, RES-RST-007, RES-RST-010];
 - **a first paste cut short** is restarted (`results.submission.restart`), the sessions entered

@@ -808,7 +808,7 @@ and knows nothing of the change that answered.
     flag kept in memory, save state that a specification lets a restart lose.
     *Held by:* none.
   - [ARC-CHG-006] A change the bot asked shall be dropped where its work is no longer due, and shall
-    stop its lane where its check refuses it for any other reason.
+    be stuck where its check refuses it for any other reason [ARC-CHG-023].
     *Held by:* `test_change_queue.py::test_a_bot_change_no_longer_due_is_dropped`,
     `test_change_queue.py::test_a_bot_change_its_check_refuses_stops_the_queue_and_is_checked_at_each_try`.
   - [ARC-CHG-007] What a round's amendment keeps for its later steps shall be read with a fallback,
@@ -832,8 +832,8 @@ a stop. *Rejected:* planning a step on the refused change, which would leave a r
 jobs to run. A change a timer, an event, or a handler or start step the sweep calls asked for, whose
 work is no longer due, is dropped for the reason that a job fired after its work was cancelled does
 nothing [ARC-TIM-001]. Where its check refuses it for another reason (a channel unset, the bot's
-permission lost), it has nobody to refuse, so it stops its lane like a job that fails [ARC-CHG-023],
-at its first job and with the check's reason, and is checked again at each try. So does any change,
+permission lost), it has nobody to refuse, so it is stuck like a job that fails [ARC-CHG-023], at
+its first job and with the check's reason, and is checked again at each try. So does any change,
 a member's included, whose check raises as it starts, save a member's settings change or `/bot
 init`: a change type that gives `ChangeType.on_check_fault` has such a change ended in one save as a
 failure and the lane goes on [ARC-CHG-024], while a bot's change of the same type still stops its
@@ -869,9 +869,11 @@ saved together, and a fault in any of them rolls the whole step back and stops i
 
 ### Lanes
 
-- [ARC-CHG-009] A lane shall run one change at a time, in the order asked, save the overtaking of
-  [ARC-CHG-028].
+- [ARC-CHG-009] A lane shall carry out one job at a time: its changes with a chain of steps in the
+  order asked, save the overtaking of [ARC-CHG-028], and its posts in the order they fell due. A
+  save stands apart [ARC-CHG-041].
   *Held by:* `test_change_queue_lanes.py::test_changes_run_in_the_order_asked_within_a_lane`;
+  `test_queue_order.py::test_the_posts_of_a_queue_go_up_by_due_time_then_place_then_part`;
   `test_schema_rules.py::test_the_queue_holds_one_running_change_per_lane`.
   - [ARC-CHG-010] A change type shall give its lane from its payload, and a follow-on shall take its
     own kind's lane.
@@ -884,31 +886,42 @@ saved together, and a fault in any of them rolls the whole step back and stops i
     *Held by:*
     `test_change_queue_lanes.py::test_a_save_finds_its_job_no_longer_due_where_a_league_save_landed_after_its_check`.
 
-The queue is divided into lanes: the *league lane* and a *conversation lane* for each channel the
-bot opens for a conversation, keyed by that channel (`"channel:<id>"`). Which lane carries what is
-the core specification's [COR-QUE-018, COR-QUE-019, COR-QUE-020]; a change type gives its lane from
-the payload (`ChangeType.lane`), so that the same request always lands on the same lane. A
-conversation lane writes only its conversation's own tables, held at run time [ARC-DAT-012]: the
-sessions a round's submission collects are its own until its review opens, and so are a
-resubmission's drafts, while the swap of the round's results is the league's. What a conversation
-hands the league waits on the league lane in order with the league's other changes, and what that
-work posts back into the conversation goes by the conversation's lane [ARC-CHG-013], so that a
-broken channel stops only that conversation. Nothing on a lane overtakes the change at its head, not
-even one whose job is stopped, save a change of a kind marked `ChangeType.overtakes_a_stop`
-[ARC-CHG-028]: `_choose` takes, of each lane, its running change or else its oldest queued one, or
-such an overtaking change queued, or already running past the stop, behind a stopped head not yet
-due for a try. Lanes run side by side, `ALWAYS_RUN_LANES` (the league lane alone) always and at most
-three conversation lanes with them, the rest waiting oldest change first. SQLite lets one writer in
-at a time, so one write lock, taken round each save and released at its commit, keeps that single
-writer in the process, and a long save makes another lane's save wait in Python rather than fail on
-SQLite's busy timeout. The question asked again under the lock (`still_due`, and `conversation_open`
-for the conversation) is asked in the save of a save step, and of a step with a record, since
-another lane's save may have landed between the check and the save. The tests run the lanes one at a
-time, taking the runnable lane head with the lowest change number, so a test's outcome does not
-depend on timing. A change's posts hold its lane's worker while they are sent, so a long run of
-posts delays the changes behind it on that lane; that is the price of one change at a time to a
-lane. Job numbers are one sequence across the lanes, so that "job #N" names one job anywhere. The
-specifications call the league lane "the queue" and a conversation lane "a conversation's lane".
+The queue is divided into lanes: the *league lane* (`"league"`), one for each division
+(`"division:<id>"`), one for the hub (`"hub"`) and a *conversation lane* for each channel the bot
+opens for a conversation (`"channel:<id>"`). Which lane carries what is the core specification's
+[COR-QUE-018, COR-QUE-019, COR-QUE-020]; a job gives its lane from its payload, so that the same
+request always lands on the same lane. A conversation lane writes only its conversation's own
+tables, held at run time [ARC-DAT-012]: the sessions a round's submission collects are its own until
+its review opens, and so are a resubmission's drafts, while the swap of the round's results is the
+league's. What a conversation hands the league waits on the league lane in order with the league's
+other changes, and what that work posts back into the conversation goes by the conversation's lane
+[ARC-CHG-013], so that a broken channel stops only that conversation.
+
+Of a lane's changes with a chain of steps, nothing overtakes the one at its head, not even one whose
+job is stopped, save a change of a kind marked `ChangeType.overtakes_a_stop` [ARC-CHG-028]:
+`QueueOrder` takes, of each lane, its running change or else its oldest queued one, or such an
+overtaking change queued, or already running past the stop, behind a stopped head not yet due for a
+try. Its posts and its work on Discord are chosen apart from those changes, which they neither hold
+nor are held by. Posts go up by the time each was due, then the place of its kind, then its part,
+all saved with the job, so that a restart changes nothing. A stuck post holds the later posts of
+its lane; an edit, a deletion and work on Discord neither hold a post nor are held by one. A job
+that waits for another by name steps aside until no unfinished job of that name holds anything up,
+so that it never blocks the one it waits for, on whatever lane that stands.
+
+Lanes run side by side: every lane that is not a conversation's at once, and at most three
+conversation lanes with them, the rest waiting oldest change first. One worker besides does every
+save, oldest turn first across the lanes, a save getting its turn when nothing it waits for is left.
+SQLite lets one writer in at a time, so one write lock, taken round each save and released at its
+commit, keeps that single writer in the process, and a long save makes another lane's save wait in
+Python rather than fail on SQLite's busy timeout. The question asked again under the lock
+(`still_due`, and `conversation_open` for the conversation) is asked in the save of a save step,
+and of a step with a record, since another lane's save may have landed between the check and the
+save. The tests run the lanes one at a time, taking the runnable lane head with the lowest change
+number, so a test's outcome does not depend on timing. A change's posts hold its lane's worker while
+they are sent, so a long run of posts delays what is behind it on that lane; that is the price of
+one job at a time to a lane. Job numbers are one sequence across the lanes, so that "job #N" names
+one job anywhere. The specifications call the league lane "the queue" and a conversation lane "a
+conversation's lane".
 
 - [ARC-CHG-013] What a conversation hands the league it shall ask of the league lane as a follow-on,
   and league work shall post into a conversation by asking a change of that conversation's lane.
@@ -933,8 +946,9 @@ discarded). A refused deletion of the conversation's channel stops the lane that
 conversation ending itself stops its own, a league change ending it stops the league.
 
 - [ARC-CHG-015] A request repeating the last change saved on its lane, and not yet started, shall be
-  turned away, but for a kind that may be repeated. The bot's own bookkeeping notes are passed over
-  in finding that change.
+  turned away, but for a kind that may be repeated. The bot's own bookkeeping notes, posts and work
+  on Discord are passed over in finding that change; a post already waiting is one job
+  [ARC-CHG-042].
   *Held by:*
   `test_change_queue.py::test_a_request_repeating_the_last_change_asked_for_before_it_starts_is_refused_saying_so`.
 
@@ -950,6 +964,55 @@ can only be done once, such as approving a round's appeals, is refused by the ch
 been done, since the round has moved on. The rule turns a repeat away only while the first has not
 started; a change that must also be refused while the first is under way, or stopped, asks the queue
 (`unfinished` or `in_hand`) in its own check.
+
+### The kinds of job
+
+- [ARC-CHG-039] Besides a change with its chain of steps, a job shall be a save, a post or work on
+  Discord, each one row of the queue with one step.
+  *Held by:* `test_schema_rules.py::test_a_job_s_kinds_of_work_match_the_enum`.
+  - [ARC-CHG-040] A save job shall be checked and written in one transaction, which awaits nothing
+    but its connection [ARC-DAT-006].
+    *Held by:* in part: `test_queue_saves.py::test_a_save_is_checked_again_in_its_own_transaction`.
+  - [ARC-CHG-041] Every save job shall be carried out by one worker, which waits for nothing on
+    Discord.
+    *Held by:*
+    `test_queue_order.py::test_saves_are_done_oldest_first_whichever_queue_they_were_asked_in`,
+    `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_a_post_of_its_queue`,
+    `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_be_told_of_an_earlier_one`.
+  - [ARC-CHG-042] At most one job shall wait for each post.
+    *Held by:* `test_schema_rules.py::test_only_one_job_waits_for_each_post`,
+    `test_queue_posts.py::test_a_post_already_waiting_is_not_added_again`.
+  - [ARC-CHG-043] No two kinds of post shall wait for each other.
+    *Held by:*
+    `test_queue_posts.py::test_kinds_of_post_that_wait_for_each_other_stop_the_bot_from_starting`.
+- [ARC-CHG-044] A failure shall be sorted into its kind by `FaultSorter` alone, and when its job is
+  tried, and when its notice and mention are due, shall follow from that kind (`Tries`), save that
+  the notice of a change with a chain of steps is due at its first failure.
+  *Held by:*
+  `test_fault_sorter.py::test_a_failure_is_sorted_into_its_kind_with_the_words_to_show`,
+  `test_tries.py::test_the_next_try_falls_after_one_minute_then_every_five_and_a_bug_is_tried_once_more`,
+  `test_tries.py::test_the_notice_is_due_at_once_save_for_a_short_temporary_fault`.
+- [ARC-CHG-045] `ChangeQueue` shall ask, run and finish; the choice of the next job (`QueueOrder`,
+  which only reads), the stop notice (`StopNotice`), Discard (`Discards`), the held reply
+  (`Replies`), the locks (`QueueLocks`) and the schedule of tries (`Tries`, which holds nothing and
+  reads no database) shall each be a class of its own.
+  *Held by:* none.
+- [ARC-CHG-046] The queue's locks shall be `QueueLocks`', taken in one order: a lane's, then the
+  asking lock, then the writing lock.
+  *Held by:* in part: `test_change_queue_lanes.py::test_two_lanes_saves_never_overlap`.
+- [ARC-CHG-047] The framework shall read no meaning into a job's name, what it is about or what it
+  waits for; of the lanes' names it knows only the league's and a conversation's [ARC-LAY-006].
+  *Held by:* none.
+
+A save, a post or work on Discord is filled in as a `SaveJob`, a `PostJob` or a `DiscordJob` and
+registered and asked for as a change type is (`job_kinds`), so a job keeps a change's numbering,
+lines, notice and dispatcher. A save that first needs something done on Discord, such as a channel
+made, asks it as a job of its own that it waits for; where the save is then refused, fails or is
+discarded, what was done is undone by a further job, so that the save worker never calls Discord. A
+save may be marked as refused while what it is about is being ended (`queue_records.mark_ending`),
+the mark saved with the change that begins the ending. *Rejected:* a second table of jobs, which
+would need its own numbering, stops and restart; and one worker for saves and posts together, which
+lets a stuck post or a slow Discord hold up a save.
 
 ### Steps, each saved with its mark
 
@@ -1035,11 +1098,16 @@ A deletion that fails stops its lane like any other job. A deletion that follows
 discarded deletes nothing, since the post left no new message for the old one to give way to. A
 deletion that is discarded leaves both messages standing.
 
-### A job that fails stops its lane
+### A job that fails is stuck until it is cleared
 
-- [ARC-CHG-023] A job that fails shall stop its lane until it is cleared, save as beneath.
+- [ARC-CHG-023] A job that fails shall be stuck until it is cleared, save as beneath. A change with
+  a chain of steps shall stop the later such changes of its lane, and a post its later posts; a
+  save, an edit, a deletion and work on Discord shall hold only what waits for them by name.
   *Held by:*
-  `test_change_queue.py::test_a_fault_stops_the_change_and_keeps_what_earlier_steps_saved`.
+  `test_change_queue.py::test_a_fault_stops_the_change_and_keeps_what_earlier_steps_saved`,
+  `test_queue_posts.py::test_a_stuck_post_holds_the_later_posts_of_its_queue_and_of_no_other`,
+  `test_queue_saves.py::test_a_save_of_the_bot_s_own_that_fails_is_tried_again_and_holds_only_what_names_it`,
+  `test_discord_work.py::test_a_refused_role_holds_only_what_names_it_and_is_tried_again`.
   - [ARC-CHG-024] A league's setting shall end on a fault and let its lane go on, except one that
     recalculates and posts as `/attendance sync` does.
     *Held by:*
@@ -1067,16 +1135,19 @@ deletion that is discarded leaves both messages standing.
     `test_change_queue.py::test_a_fault_while_recording_a_stop_is_logged_and_the_job_is_tried_again`.
 
 A job may fail from Discord or from the bot: a post refused, a fault in the bot's own code, a check
-that raises as a change starts. Nothing behind a stopped job on its lane runs: a change that makes
-the stopped job's work no longer due cannot overtake it either. The other lanes carry on, a stop in
-one holding only that one. The change keeps its state and the stop is the job's own record (when it
-first failed, how often it has been tried, when it is next due), so it survives a restart. What the
+that raises as a change starts. Nothing behind a stopped change on its lane's chain runs: a change
+that makes the stopped job's work no longer due cannot overtake it either. The other lanes carry on.
+The change keeps its state and the stop is the job's own record (when it first failed, how often it
+has been tried, when it is next due, the kind of its fault), so it survives a restart. What the
 job's earlier steps saved stays saved, which is why anything that must be all or nothing is saved in
-one step; the failed step's own save is rolled back, so a try runs it afresh. Every job of a round's
-review is such a job, one a module cannot step over (the results and attendance specifications say
-which, and what each stop leaves [ATT-SAN-031, ATT-SAN-034]). A new change asked for meanwhile is
-acknowledged as usual, joins the back of its lane and says that the lane is stopped; one that
-overtakes a stop says it runs past it, the stop standing (`held_behind_text`).
+one step; the failed step's own save is rolled back, so a try runs it afresh. A member's save job is
+not stuck: a busy database is tried at once a few times, and it is then undone and its member told
+to ask again [COR-QUE-092], since nobody should wait on later tries for an answer. Every job of a
+round's review is a job that stops its lane, one a module cannot step over (the results and
+attendance specifications say which, and what each stop leaves [ATT-SAN-031, ATT-SAN-034]). A new
+change asked for meanwhile is acknowledged as usual, joins the back of its lane and says that the
+lane is stopped; one that overtakes a stop says it runs past it, the stop standing
+(`held_behind_text`).
 
 **A league's setting** [ARC-CHG-024]. A change to one of a league's settings is one atomic save of
 its value and its audit record (its line with them, or in the save of the step after it that carries
@@ -1248,44 +1319,51 @@ message was gone [ARC-CHG-029].
 A job is cleared in one of three ways, which the core specification's [COR-QUE-059, COR-QUE-060,
 COR-QUE-061] holds, with the schedule, who may press each button and the lines written; what follows
 is the mechanism. *The bot's own tries:* it runs the job again, by running the owning module's post
-again, as text where it would have been a picture, 1, 5, 10, 15, 30 and 60 minutes after the job
-first failed, so that the last falls at the hour; a try that fails writes no line of its own but the
-last, which says the bot has stopped trying on its own. *Retry,* a button a league manager or admin
-presses at any time but while that job is being tried, and the only way on after the hour: the job
-is made due at once. *Discard,* a button a league admin presses, drops that one job, which the log
-records with what was not done, and the request's later jobs run on, each checking again whether it
-is still due. A change that had not yet begun, because its check failed, is dropped whole, unless
-its first job cannot be discarded. Where a discarded job leaves a review without what it stands on,
-the change's closing job asks, as a bot's request in a save of its own, for the review to open again
-(core specification [COR-QUE-064]; the results specification says which jobs [RES-REV-019,
-RES-REV-069, RES-REV-093, RES-REV-123, RES-REV-130]).
+again, as text where it would have been a picture, at the times `Tries` gives from the kind of the
+fault and of the one before it. A try that fails writes no line of its own. Where the channel of a
+job is known and the league has not yet granted the permission it lacked, nothing is sent. *Retry,*
+a button a league manager or admin presses at any time but while that job is being tried: the job is
+made due at once. *Discard,* a button a league admin presses, drops that one job, which the log
+records with what was not done and what is left to do by hand, and the request's later jobs run on,
+each checking again whether it is still due. A change that had not yet begun, because its check
+failed, is dropped whole, unless its first job cannot be discarded. Where a discarded job leaves a
+review without what it stands on, the change's closing job asks, as a bot's request in a save of its
+own, for the review to open again (core specification [COR-QUE-064]; the results specification says
+which jobs [RES-REV-019, RES-REV-069, RES-REV-093, RES-REV-123, RES-REV-130]).
 
 Which jobs cannot be discarded, and what the member and the log channel are told when Discard is
 pressed on one, the core specification's [COR-QUE-067, COR-QUE-068] holds; what follows is the
 mechanism. Such a step is marked `Step.undiscardable`, a reader rather than a flag: it gives what
 would follow from dropping the job, in the job's own terms, so that the refusal can name the round
 or the season. Discard on the job is refused as any refused press is, and saves nothing else: no
-discarded mark, no Discard line, no audit record, no follow-on, and the job stays the one its lane
-is stopped at. Retry, and the bot's own tries, clear it as they clear any job. A Retry can always
-clear such a step [ARC-CHG-034] because, once its work is no longer owed, its `still_due` drops it
-or it completes doing nothing, so that a job no league can discard is never one that can only fail.
-The notice keeps both buttons, and it is the button that refuses: the notice is one persistent view
-with fixed identities, found again after a restart, and a notice without Discard would need a second
-view, chosen for each notice and registered at start. *Rejected:* that second view; and a discard
-that drops the job and names the loss, which leaves a league with nothing it can do to put it right.
-A change stopped at its check, before any job of it ran, sits on the change's first job, so its
-Discard is refused where that job cannot be discarded, and drops the whole change where it can.
+discarded mark, no Discard line, no audit record, no follow-on, and the job stays stuck. Retry, and
+the bot's own tries, clear it as they clear any job. A Retry can always clear such a step
+[ARC-CHG-034] because, once its work is no longer owed, its `still_due` drops it or it completes
+doing nothing, so that a job no league can discard is never one that can only fail. The notice keeps
+both buttons, and it is the button that refuses. *Rejected:* a discard that drops the job and names
+the loss, which leaves a league with nothing it can do to put it right. A change stopped at its
+check, before any job of it ran, sits on the change's first job, so its Discard is refused where
+that job cannot be discarded, and drops the whole change where it can.
 
-Both buttons are on the stop notice, the one log-channel message that says a lane is stopped and
-names the job, and the channel of a conversation's lane. Who a stop notice mentions is the core
-specification's rule; the mention is asked only for a notice that has not yet landed, so that a
-restart's line and an hour's line mention nobody. They work directly on the queue's own records, and
-are not changes put on the queue: the lane is stopped, so a change put on it could not run. Each
-press is saved with its own record (the line, and for a Discard the audit record), and a press that
-is refused is recorded as well. A press made while the worker of that job's lane is trying that
-job's change, its check included, is refused, to be made again once the try has ended: each press is
-taken under the lock the workers hold as they choose a change, and a press saved during a try could
-outlive the stop that try clears, so that a later failure of the job would be read as the press's.
+Both buttons are on the stop notice, which `StopNotice` keeps in `stop_notices`: one for each
+problem, which is the stuck post of a lane, the failed edits of a channel, or any other job. The
+notice of a failed edit has Retry alone, as dropping an edit does nothing a league could want; it is
+a second persistent view, its button under the same fixed identity, so that it is found again after
+a restart. A notice is edited only where what it says changes, and closed once no job of it is
+stopped. A temporary fault is given one only when the second try fails, so that a short network
+fault says nothing, and the admins are mentioned once for each problem, late for a temporary one:
+on a new notice that takes the old one's place, since Discord notifies nobody of an edit. The notice
+of a change with a chain of steps is posted at its first failure, with its mention, and is not
+edited. *Rejected:* one notice for each job, which floods the log channel where one cause stops a
+dozen edits.
+
+Retry and Discard work directly on the queue's own records, and are not changes put on the queue:
+the lane may be stopped, so a change put on it could not run. Each press is saved with its own record
+(the line, and for a Discard the audit record), and a press that is refused is recorded as well. A
+press made while the worker of that job's lane is trying that job's change, its check included, is
+refused, to be made again once the try has ended: each press is taken under the lock the workers
+hold as they choose a change, and a press saved during a try could outlive the stop that try clears,
+so that a later failure of the job would be read as the press's.
 
 A Discard that is not refused at once is acknowledged, then waits for the stopped lane's own lock as
 well, which a setting running past the stop may hold, reads the job again under both and saves. It
@@ -1305,29 +1383,28 @@ edits gone) writes what nothing has told in the save that ends it [ARC-CHG-037].
 every line of a job whose save fails, which the try that posts would write twice; and dropping what
 was kept with the job, which loses the notices.
 
-After a restart a stopped job stays stopped, as "When the bot stops" in the core specification has
-it: the bot makes no try of its own, whatever the schedule had left, and only Retry or Discard moves
-the lane (Retry alone where the job may not be discarded). A change a stop cut off with no job
-failed carries on from its first step not done.
+After a restart each stopped job is tried at once, one stopped on a fault in the bot and tried for
+the last time included, as the restart may bring the correction; no notice already standing is
+posted again and nobody is mentioned again. A job of a conversation that has ended gets no try. A
+change a stop cut off with no job failed carries on from its first step not done. *Rejected:*
+leaving a stopped job for a press after a restart, and giving up after an hour, each of which leaves
+a league's queue stopped long after the cause is put right.
 
-*Rejected:* a failed job stepping aside while later changes go ahead, and a job tried once and
-handed to the league, as turning results off once did for a message it removes. Each is a second
-rule beside "every failure stops its lane", which is the rule the core specification's [COR-QUE-030]
-records. A conversation runs apart from a stop on the league lane, or on another conversation's,
-only because its work is its own, and what a conversation hands the league goes to the league lane's
-back. The exceptions [ARC-CHG-024] to [ARC-CHG-027] are not a job stepping aside either: the job is
-ended, not stopped, and nothing it leaves undone is waited on. [ARC-CHG-028] is the one true
-overtake: the settings a league repairs itself with run ahead of their own lane's stopped head, by
-design, because a league locked out of the bot has no other lane to wait apart on, and a channel
-stop's remedy has to be able to run. It is kept narrow: `ChangeType.overtakes_a_stop` is read once
-from `Setting.repairs_the_bot` for those settings alone
+*Rejected:* one lane for all the league does, where one refused post holds check-ins; and a job
+tried once and handed to the league. A conversation runs apart from a stop on the league lane, or on
+another conversation's, only because its work is its own, and what a conversation hands the league
+goes to the league lane's back. The exceptions [ARC-CHG-024] to [ARC-CHG-027] are not a job
+stepping aside: the job is ended, not stopped, and nothing it leaves undone is waited on.
+[ARC-CHG-028] is the one true overtake: the settings a league repairs itself with run ahead of their
+own lane's stopped head, by design, because a league locked out of the bot has no other lane to wait
+apart on, and a channel stop's remedy has to be able to run. It is kept narrow:
+`ChangeType.overtakes_a_stop` is read once from `Setting.repairs_the_bot` for those settings alone
 (`test_every_channel_setting_overtakes_a_stopped_job` holds the set to the channel settings and the
 two roles, and fails on a channel the registry gains without one), the stopped head stays stopped,
-and everything else on the lane still waits behind it. *Rejected:* a queue for each module, which
-leaves the conversations of one module waiting on each other and the league's work split across
-queues with no one order; and the league dropping a stopped conversation's job when it ends the
-conversation, which would let a change overtake a stop. Also rejected: an automatic try after a
-restart, which "When the bot stops" in the core specification rules out.
+and everything else on the lane's chain still waits behind it. *Rejected:* a queue for each module,
+which leaves the conversations of one module waiting on each other and the league's work split
+across queues with no one order; and the league dropping a stopped conversation's job when it ends
+the conversation, which would let a change overtake a stop.
 
 Where the stop's own save raises [ARC-CHG-030], nothing is marked stopped: the lane's catch-all
 (`ChangeQueue._work_lane`, one for each lane) puts the error in the host's log, that lane's worker
@@ -1880,9 +1957,8 @@ which runs once per process. Start-up:
    asks for it, waits, a member's interaction deferred meanwhile, until the sweep has asked its own
    (`ChangeQueue.sweeping`, whose exit, or `release`, lifts the hold, harmlessly if already lifted),
    so none overtakes a recovery asked for a missed event;
-6. starts the queue, which carries on with any change a stop cut off, leaves a job that was stopped
-   on a failure stopped, to be cleared by Retry, or by Discard where the job may be discarded, and
-   posts again any stop notice that never landed;
+6. starts the queue, which carries on with any change a stop cut off, tries at once each job that
+   was stopped on a failure, and posts again any stop notice that never landed;
 7. only then lets scheduled jobs run.
 
 The retry loop for undelivered log lines is not one of these steps: it starts from
@@ -2238,8 +2314,8 @@ job, and could be stale by the time it went out. The old retry queue is kept for
 
 The stop notice is the one log line that must keep its buttons, so it is not put on that queue,
 which would send it again without them. It is posted through the router after the stop is saved, the
-message it lands as is kept on the job, and the worker posts it again while none has landed, at the
-retry marks and hourly after them. The member is told where it fails, as for any log line the log
+message it lands as is kept in `stop_notices`, and the worker posts it again while none has landed,
+at the times a job is tried (`Tries.repost_due`). The member is told where it fails, as for any log line the log
 channel cannot take.
 
 *Rejected:* the retry queue re-sending its stored text and writing the new message's id back itself.
@@ -2318,8 +2394,9 @@ message of the part that posts it.
   `test_change_queue.py::test_a_stop_notice_names_its_fault_in_plain_words_never_the_exception`,
   `test_interaction_errors.py::test_a_job_failure_line_names_the_job_and_the_kind_of_fault`.
 
-A job the bot is trying again is reported as it first fails, again after the last of the bot's own
-tries, and at each Retry that fails, and not at the bot's other tries. A change that succeeds is
+A job the bot is trying again is reported as it first fails (on its notice, which for a temporary
+fault waits for the second failure [ARC-CHG-044]) and at each Retry that fails, and not at the bot's
+own later tries. A change that succeeds is
 recorded in the log channel as its specification asks; a failure always is, save while the bot
 serves no server [ARC-ERR-001]. A command that asks for a change meets two in turn: `report_failure`
 if the request itself fails, and the queue once the change is under way.
@@ -2601,17 +2678,18 @@ stand aside, for it is a fault in the bot's assembly and not a fingerprint that 
 
 - The callback a change type may give for a Discard of a change before it started
   (`ChangeType.on_discarded`) is not a failure path: the catch-all around it
-  (`ChangeQueue._discard_follow_ons`) puts the error in the host's log alone, with no line to the
+  (`Discards._discard_follow_ons`) puts the error in the host's log alone, with no line to the
   log channel, and asks no follow-on, because a Discard is the queue's last way past a stop and a
   callback that raises must not hold it. The reader that says what dropping an undiscardable job
-  would leave (`ChangeQueue._undiscardable_refusal`) names the job in place of the reason, and the
+  would leave (`Discards._undiscardable_refusal` and `StopNotice.follows_without`) names the job in place of the reason, and the
   Discard is refused all the same, its refusal recorded in the log channel as any refused press is,
   because an undiscardable job is never dropped for want of its reason.
 - The queue's own telling, of a change's outcome, of its stop or of a press on a stop notice
-  (`ChangeQueue._acknowledge`, `_acknowledge_saved`, `_name_job`, `_post_notice`, `_tell`,
-  `_tell_origin`, `_taken_down_now`, `_update_reply` and `_finish`, and `OutputRouter.strip_view`
-  beside them): what the queue was doing stands, the change, its stop or the press alike, and a stop
-  notice not posted is posted again, because telling what happened must never undo it.
+  (`ChangeQueue._acknowledge_saved`, `_name_job`, `_tell`, `_finish`, `_tell_finished` and
+  `_taken_down_now`, `Replies.acknowledge`, `tell_origin` and `update`, `StopNotice.post`, and
+  `OutputRouter.strip_view` beside them): what the queue was doing stands, the change, its stop or
+  the press alike, and a stop notice not posted is posted again, because telling what happened must
+  never undo it.
 - The `names` job an amendment's lapse and its cancel share (`amend_end_changes._names_step`)
   completes with no names, so the revert goes ahead with a full tie ordered by user id, because a
   tie so ordered is the lesser fault than a round not put back.

@@ -22,8 +22,8 @@ Answers to `architecture.md`, "The database".
 ### Core's tables
 
 Core owns seventeen tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
-`framework/db/migrations/001_baseline.sql`. The framework's five (the queue's two, the record's, the
-log lines' and the open confirmations') and the migrations' own record are `framework.md`'s ("The
+`framework/db/migrations/001_baseline.sql`. The framework's seven (the queue's four, the record's,
+the log lines' and the open confirmations') and the migrations' own record are `framework.md`'s ("The
 database"); core asks of them as below.
 
 | Table | One row is | Held to it by |

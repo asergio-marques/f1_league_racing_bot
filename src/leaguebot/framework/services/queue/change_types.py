@@ -335,7 +335,7 @@ class ChangeType:
     which says which settings are), lets a queued change of this kind run ahead of its lane's own
     head while that head is stopped on a failure: the stopped job stays stopped and everything
     else on the lane still waits behind it, but a repair asked meanwhile need not. See `QueueOrder.heads`
-    and "A job that fails stops its lane".
+    and "A job that fails is stuck until it is cleared".
 
     *conversation_open*, on a change type of a conversation's lane, says from the payload whether
     that conversation still stands: a job of the change whose conversation has ended is found no

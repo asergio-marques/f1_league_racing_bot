@@ -211,9 +211,9 @@ applied. Through the queue, a heartbeat waits behind a change's posts, so a cras
 of posts counts that wait as downtime and lengthens windows by a little more than the outage. That
 is accepted, since the queue holds every change to the bot's data. The heartbeat and the record of
 the gap at start also wait behind a stop: a queue stopped on a failed job holds them until the job
-is retried or discarded, and a stop that spans a restart is then counted as downtime. A stop is not
-downtime under [STW-RST-002], so this is a gap in the design, not a decision; how the heartbeat is
-to get round a stopped queue is not settled here.
+goes through or is discarded, and a stop that spans a restart is then counted as downtime. A stop is
+not downtime under [STW-RST-002], so this is a gap in the design, not a decision; how the heartbeat
+is to get round a stopped queue is not settled here.
 
 *Rejected:* deriving the gap from the jobs that missed their fire time. It only sees boundaries
 that fell inside the gap, and the case the rule is mostly about is a window that merely *contained*
@@ -253,11 +253,12 @@ makes a bounded transaction possible at all.
 
 **Then the postings, outside it, and idempotent.** The close is a change on the queue, and the
 queue's step marks alone decide where it resumes: [STW-CYC-110] and [STW-RST-004] are kept by the
-queue stopping at the close's job, staying stopped across a restart, and carrying the close on from
-that job when Retry is pressed once the channel is set; setting the channel wakes nothing
-(`architecture.md`, "Clearing a stopped job"). The `steward_cycle_closes` row keeps `posted_at` only
-as the record [STW-CYC-111] asks for, written once the postings are made. §7 records each message in
-the same save as its step's mark, which is what later edits and deletions find.
+queue stopping at the close's job, trying it again across a restart, and carrying the close on from
+that job once a try, the bot's own or a Retry, finds the channel set; setting the channel wakes
+nothing (`architecture.md`, "Clearing a stopped job"). The `steward_cycle_closes` row keeps
+`posted_at` only as the record [STW-CYC-111] asks for, written once the postings are made. §7
+records each message in the same save as its step's mark, which is what later edits and deletions
+find.
 
 The honest summary, and the one to hold in mind when reading [STW-CYC-108]: **the half that touches
 a licence is atomic, and the half that touches Discord is gated, idempotent and resumable.** A
