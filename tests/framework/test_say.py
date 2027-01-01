@@ -59,8 +59,10 @@ async def test_a_message_is_said_only_with_the_change_that_says_it(posting_env, 
     assert [this.notifies for this in posting_env.pro.tries] == [[900]] * len(said)
 
 
-@_NOTHING_SAID
-@pytest.mark.parametrize("then", ["another save", "a restart", "it is deleted by hand"])
+@pytest.mark.parametrize("then", [
+    "another save", pytest.param("a restart", marks=_NOTHING_SAID),
+    pytest.param("it is deleted by hand", marks=_NOTHING_SAID),
+])
 async def test_a_message_is_said_once(posting_env, then):  # noqa: F811
     """A message was said. Another save of the same division, a restart, or somebody deleting it does
     not have it said again."""

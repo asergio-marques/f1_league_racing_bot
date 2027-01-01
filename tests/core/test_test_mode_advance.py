@@ -1638,7 +1638,6 @@ async def test_advance_offers_a_called_off_round_s_notices_in_their_turn(tmp_pat
     assert offered == [5, 1, 4, 8, None]
 
 
-@_NO_RECORD
 async def test_advance_offers_nothing_of_a_called_off_round_once_its_notices_are_given(tmp_path):
     """Test mode, weather, attendance and results on. Division 1's round 3 was called off after
     its check-in call and its Phase 1 forecast were out, and after its start had passed: each

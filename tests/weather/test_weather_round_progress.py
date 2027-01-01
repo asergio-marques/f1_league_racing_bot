@@ -45,8 +45,7 @@ def _mystery(notice: str, clean_up: str) -> list[tuple[str, str, str]]:
     pytest.param(AHEAD, {}, _phases("PENDING", "PENDING", "PENDING", "PENDING"),
                  id="a round still to race with nothing posted"),
     pytest.param(AHEAD, {"done": (1,), "posts": {FORECAST: "UP"}},
-                 _phases("DONE", "PENDING", "PENDING", "PENDING"), id="phase 1 posted",
-                 marks=_NO_RECORD),
+                 _phases("DONE", "PENDING", "PENDING", "PENDING"), id="phase 1 posted"),
     pytest.param(AHEAD, {"format": "MYSTERY"}, _mystery("PENDING", "PENDING"),
                  id="a mystery round's notice still to post"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "UP"}},
@@ -66,8 +65,7 @@ def _mystery(notice: str, clean_up: str) -> list[tuple[str, str, str]]:
                  _phases("DONE", "DONE", "DONE", "PENDING"),
                  id="every phase posted, phase 3 still up", marks=_NO_RECORD),
     pytest.param(AHEAD, {"done": (1, 2, 3), "posts": {FORECAST: "CLOSED"}},
-                 _phases("DONE", "DONE", "DONE", "DONE"), id="every phase posted and taken down",
-                 marks=_NO_RECORD),
+                 _phases("DONE", "DONE", "DONE", "DONE"), id="every phase posted and taken down"),
     pytest.param(AHEAD, {"weather_on": False}, None, id="weather off"),
 ])
 async def test_weather_hands_the_status_its_own_progress(tmp_path, race, state, steps) -> None:
