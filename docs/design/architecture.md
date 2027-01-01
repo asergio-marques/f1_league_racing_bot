@@ -1356,15 +1356,15 @@ that job cannot be discarded, and drops the whole change where it can.
 
 Both buttons are on the stop notice, which `StopNotice` keeps in `stop_notices`: one for each
 problem, which is the stuck post of a lane, the failed edits of a channel, or any other job. The
-notice of a failed edit has Retry alone, as dropping an edit does nothing a league could want; it is
-a second persistent view, its button under the same fixed identity, so that it is found again after
-a restart. A notice is edited only where what it says changes, and closed once no job of it is
+notice of a failed edit is posted with Retry alone, as dropping an edit does nothing a league could
+want, its button under the same fixed identity, so that the one registered view answers it after a
+restart. A notice is edited only where what it says changes, and closed once no job of it is
 stopped. A temporary fault is given one only when the second try fails, so that a short network
-fault says nothing, and the admins are mentioned once for each problem, late for a temporary one:
-on a new notice that takes the old one's place, since Discord notifies nobody of an edit. The notice
-of a change with a chain of steps is posted at its first failure, with its mention, and is not
-edited. *Rejected:* one notice for each job, which floods the log channel where one cause stops a
-dozen edits.
+fault says nothing, and the admins are mentioned once for each problem, late for a temporary one: on
+a new notice that takes the old one's place, since Discord notifies nobody of an edit. The notice of
+a change with a chain of steps is posted at its first failure, with its mention, and is not edited.
+*Rejected:* one notice for each job, which floods the log channel where one cause stops a dozen
+edits.
 
 Retry and Discard work directly on the queue's own records, and are not changes put on the queue:
 the lane may be stopped, so a change put on it could not run. Each press is saved with its own record

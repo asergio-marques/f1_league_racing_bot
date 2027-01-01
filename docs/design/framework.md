@@ -563,7 +563,7 @@ before it, from reading the settings to connecting, is the entry point's (`core.
 - **The entry point's notes are posted first.** `start_up` takes the lines the entry point owes the
   log channel, an abandoned restore among them, and posts each once, contained like a step, before
   the scheduler starts (`architecture.md`, "Start-up", step 2).
-- **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notices' views,
+- **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notice's view,
   makes every stopped job due at once, delivers lines never tried, posts any stop notice not
   saved, and starts the dispatcher.
 - **A guard of its own** makes a second ready, after a network drop, run nothing.
