@@ -403,3 +403,26 @@ async def test_the_notice_of_a_bug_promises_only_the_tries_the_bot_will_make(env
         assert "Retry" in notice.content and "restart" in notice.content
         assert "every five minutes" not in notice.content
     assert world.tried.count("sheet") == 2
+
+
+async def test_a_notice_too_long_for_one_message_counts_the_rest_and_can_still_be_edited(env):
+    """Ten edits with long names fail in the check-in channel, and one then goes through. Their one
+    notice stays within a message, so that it is brought up to date by an edit: it names as many
+    as fit and counts the rest, and no longer names the one that went through."""
+    names = [f"check-in of round {number} of the Pro division, restyled for the new template"
+             for number in range(10, 20)]
+    world = World(fails={name: missing_access() for name in names})
+    _queue(env, post_kind(world, "edit", holds_up=False))
+    for name in names:
+        await ask_job(env, "edit", name, queue=PRO, by_bot=True, channel=CHECK_IN)
+    await run_queue(env.bot)
+
+    del world.fails[names[0]]
+    await _try_at(env, 1)
+
+    [notice] = _standing(env)
+    assert world.done == [names[0]]
+    assert len(notice.content) <= 2000
+    assert names[0] not in notice.content
+    assert names[1] in notice.content
+    assert " more" in notice.content

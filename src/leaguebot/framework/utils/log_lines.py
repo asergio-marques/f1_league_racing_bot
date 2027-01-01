@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -66,7 +66,13 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.member_names import interaction_member, member_named  # noqa: F401
-from leaguebot.utils.messages import CODE_SPAN, ROLE_MENTION, USER_MENTION, chunk_message
+from leaguebot.utils.messages import (
+    CODE_SPAN,
+    ROLE_MENTION,
+    USER_MENTION,
+    chunk_message,
+    fits_one_chunk,
+)
 
 log = logging.getLogger(__name__)
 
@@ -257,15 +263,30 @@ class StuckJob:
     fix: str | None = None
 
 
-#: How many names a notice lists before it counts the rest, so that it stays within a message.
-_NAMED_IN_A_NOTICE = 10
+#: The rule the router writes beneath every line of the log channel.
+LOG_LINE_RULE = "\n" + "\u2015" * 36
 
 
-def _listed(names: Sequence[str], between: str = ", ") -> str:
-    """*names* in a row, the rest counted past `_NAMED_IN_A_NOTICE`."""
-    rest = len(names) - _NAMED_IN_A_NOTICE
-    listed = between.join(names[:_NAMED_IN_A_NOTICE])
+def _listed(names: Sequence[str], most: int, between: str = ", ") -> str:
+    """The first *most* of *names* in a row, the rest counted."""
+    rest = len(names) - most
+    listed = between.join(names[:most])
     return listed if rest <= 0 else f"{listed}{between}and {rest} more"
+
+
+def _fitting(write: Callable[[int], str], most: int) -> str:
+    """The notice *write* gives, naming as many of *most* entries of each of its lists as keeps it
+    within one message, and at least one. A notice is brought up to date by editing its one
+    message, which Discord refuses past its limit, so a longer one could never be.
+
+    What the router adds is counted in: the rule beneath, and the code marks about each mention."""
+    named = max(most, 1)
+    while True:
+        line = write(named)
+        added = " " * (len(LOG_LINE_RULE) + 2 * line.count("<@"))
+        if named == 1 or fits_one_chunk(line + added):
+            return line
+        named -= 1
 
 
 def _fixes(stuck: Sequence[StuckJob]) -> str:
@@ -284,19 +305,26 @@ def stuck_job_line(
     holds back the later posts of its queue. Where the job can't be discarded, *follows_without* is
     what would follow without it and no Discard is offered [COR-QUE-087]. *admins*, where given, is
     the league admins' role, mentioned on a line of its own."""
-    held = " and holds up its queue" if holds_up else ""
-    line = (
-        f"❌ Job #{stuck.number} is stuck{held}: {stuck.job} for {stuck.request} ({stuck.asker}) "
-        f"failed ({stuck.fault}).{_fixes([stuck])}"
-    )
-    if waiting:
-        line += f" Waiting {'behind' if holds_up else 'for'} it: {_listed(waiting)}."
-    line += f" {_next_try(kind, tried_again)}; a league manager or admin may press Retry at any time"
-    if follows_without is not None:
-        line = f"{line}. {_cannot_be_discarded(follows_without)}"
-    else:
-        line = f"{line}, and a league admin may press Discard to drop it."
-    return line if admins is None else f"{line}\n<@&{admins}>"
+
+    def write(most: int) -> str:
+        held = " and holds up its queue" if holds_up else ""
+        line = (
+            f"❌ Job #{stuck.number} is stuck{held}: {stuck.job} for {stuck.request} "
+            f"({stuck.asker}) failed ({stuck.fault}).{_fixes([stuck])}"
+        )
+        if waiting:
+            line += f" Waiting {'behind' if holds_up else 'for'} it: {_listed(waiting, most)}."
+        line += (
+            f" {_next_try(kind, tried_again)}; a league manager or admin may press Retry at any "
+            f"time"
+        )
+        if follows_without is not None:
+            line = f"{line}. {_cannot_be_discarded(follows_without)}"
+        else:
+            line = f"{line}, and a league admin may press Discard to drop it."
+        return line if admins is None else f"{line}\n<@&{admins}>"
+
+    return _fitting(write, len(waiting))
 
 
 def stuck_edits_line(
@@ -305,17 +333,26 @@ def stuck_edits_line(
 ) -> str:
     """The one notice of the failed edits of the channel *channel_id*, naming each by its job's
     number. It offers no Discard."""
-    which = "An edit" if len(stuck) == 1 else "Edits"
-    are = "is" if len(stuck) == 1 else "are"
-    named = _listed([
-        f"job #{each.number}, {each.job} for {each.request} ({each.asker}), failed ({each.fault})"
-        for each in stuck
-    ], "; ")
-    line = f"❌ {which} in <#{channel_id}> {are} stuck: {named}.{_fixes(stuck)}"
-    if waiting:
-        line += f" Waiting for {'it' if len(stuck) == 1 else 'them'}: {_listed(waiting)}."
-    line += f" {_next_try(kind, tried_again)}; a league manager or admin may press Retry at any time."
-    return line if admins is None else f"{line}\n<@&{admins}>"
+
+    def write(most: int) -> str:
+        which = "An edit" if len(stuck) == 1 else "Edits"
+        are = "is" if len(stuck) == 1 else "are"
+        named = _listed([
+            f"job #{each.number}, {each.job} for {each.request} ({each.asker}), "
+            f"failed ({each.fault})"
+            for each in stuck
+        ], most, "; ")
+        line = f"❌ {which} in <#{channel_id}> {are} stuck: {named}.{_fixes(stuck)}"
+        if waiting:
+            them = "it" if len(stuck) == 1 else "them"
+            line += f" Waiting for {them}: {_listed(waiting, most)}."
+        line += (
+            f" {_next_try(kind, tried_again)}; a league manager or admin may press Retry at any "
+            f"time."
+        )
+        return line if admins is None else f"{line}\n<@&{admins}>"
+
+    return _fitting(write, max(len(stuck), len(waiting)))
 
 
 #: What a stop says became of a text sent in a picture's place, by what became of it.

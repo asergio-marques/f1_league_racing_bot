@@ -40,6 +40,7 @@ import discord
 from leaguebot.framework.utils.answering import answering_now
 from leaguebot.framework.utils.background import start_background
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
+from leaguebot.framework.utils.log_lines import LOG_LINE_RULE
 from leaguebot.utils.messages import CODE_SPAN, ROLE_MENTION, USER_MENTION, chunk_message
 from leaguebot.framework.stores import log_line_store
 
@@ -494,7 +495,7 @@ class OutputRouter:
             return f"`{found.group(1)}`"
 
         content = _MENTION_RE.sub(wrapped, content)
-        return content + "\n" + "\u2015" * 36
+        return content + LOG_LINE_RULE
 
     async def _send(
         self,
