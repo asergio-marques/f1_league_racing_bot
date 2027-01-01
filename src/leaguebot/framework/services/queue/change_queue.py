@@ -240,7 +240,12 @@ from leaguebot.framework.services.queue.queue_order import (
     worker_of,
 )
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
-from leaguebot.framework.services.queue.replies import LentReply, Replies
+from leaguebot.framework.services.queue.replies import (
+    FollowedPost,
+    LentReply,
+    PostStands,
+    Replies,
+)
 from leaguebot.framework.services.queue.stop_notice import StopNotice
 from leaguebot.framework.services.queue.tries import Tries
 from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
@@ -2400,6 +2405,8 @@ class ChangeQueue:
         if first or not of_steps:
             await self._notices.keep(name)
         # A job's reply speaks of the stop once its notice is owed.
+        if change["work"] == WorkKind.POST.value:
+            await self._tell_saves(change["id"])
         tried = {"tries": row["tries"] + 1, "fault_kind": fault.kind.value}
         told_before = not first and self._notices.told(change, row)
         if not told_before and self._notices.told(change, tried):
@@ -2613,6 +2620,9 @@ class ChangeQueue:
             actor_id=change["actor_id"], actor_name=change["actor_name"],
             actor_display=change["actor_display"], what=follow_on.what,
         )
+        if (change["work"] == WorkKind.SAVE.value and isinstance(change_type, JobType)
+                and isinstance(change_type.job, PostJob)):
+            await queue_store.add_tell(db, change_id, change["id"])
         lendable = self._replies.to_lend(change)
         if lendable is not None:
             self._replies.lend(change_id, change_type, *lendable)
@@ -2674,6 +2684,12 @@ class ChangeQueue:
             await db.commit()
         if line_ids:
             await self._router.deliver_queued(line_ids)
+        # A save followed by posts says how they stand, in place of its outcome.
+        if change["work"] == WorkKind.SAVE.value and await self._tell_posts(change["id"]):
+            self._release(change)
+            return
+        if change["work"] == WorkKind.POST.value:
+            await self._tell_saves(change["id"])
         try:
             text = change_type.outcome(self._outcome_context(change, step_rows))
         except Exception:  # noqa: BLE001 — the change is done whatever its outcome's wording does
@@ -2688,6 +2704,50 @@ class ChangeQueue:
             None if tell is None else lambda: tell(self._outcome_context(change, step_rows)),
         )
         self._release(change)
+
+    async def _tell_saves(self, post_id: int) -> None:
+        """Bring up to date the reply of each save that speaks of the post *post_id*."""
+        async with get_connection(self._db_path) as db:
+            saves = await queue_store.told_saves(db, post_id)
+        for save_id in saves:
+            await self._tell_posts(save_id)
+
+    async def _tell_posts(self, save_id: int) -> bool:
+        """Have the reply of the save *save_id* say how the posts that follow it stand
+        (`Replies.follow`); whether any follows it."""
+        async with get_connection(self._db_path) as db:
+            save = await queue_store.change_row(db, save_id)
+            posts = await queue_store.posts_told_to(db, save_id)
+        if save is None or not posts:
+            return False
+        await self._replies.follow(save, [self._followed(post) for post in posts])
+        return True
+
+    def _followed(self, post: aiosqlite.Row) -> FollowedPost:
+        """How the post of the row *post* (`queue_store.posts_told_to`) stands. It is stuck once
+        its notice is owed (`StopNotice.told`)."""
+        change_type = self._types.get(post["kind"])
+        called = (
+            change_type.job.called(json.loads(post["payload"]))
+            if isinstance(change_type, JobType) and isinstance(change_type.job, PostJob)
+            else str(post["what"])
+        )
+        result = json.loads(post["job_result"]) if post["job_result"] else {}
+        if post["state"] == ChangeState.DISCARDED.value or (
+            post["job_done_at"] is not None and result.get("discarded")
+        ):
+            return FollowedPost(called, PostStands.DISCARDED)
+        if post["state"] in (ChangeState.DROPPED.value, ChangeState.REFUSED.value) or (
+            post["job_done_at"] is not None and result.get("dropped")
+        ):
+            return FollowedPost(called, PostStands.UNNEEDED)
+        if post["job_done_at"] is not None:
+            return FollowedPost(called, PostStands.POSTED)
+        if post["failing_since"] is None or not self._notices.told(post, post):
+            return FollowedPost(called, PostStands.PENDING)
+        return FollowedPost(
+            called, PostStands.STUCK, FaultKind(post["fault_kind"]), post["last_failure"] or "a fault",
+        )
 
     def _taken_down(
         self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row] | tuple[aiosqlite.Row, ...]

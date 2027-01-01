@@ -118,6 +118,39 @@ async def waiting_post(db: aiosqlite.Connection, name: str) -> int | None:
     return None if row is None else int(row["id"])
 
 
+async def add_tell(db: aiosqlite.Connection, change_id: int, save_id: int) -> None:
+    """Have the reply of the save *save_id* speak of the post *change_id*."""
+    await db.execute(
+        "UPDATE queued_changes SET tell = json_insert(COALESCE(tell, '[]'), '$[#]', ?) "
+        "WHERE id = ? AND NOT EXISTS (SELECT 1 FROM json_each(queued_changes.tell) "
+        "WHERE value = ?)",
+        (save_id, change_id, save_id),
+    )
+
+
+async def told_saves(db: aiosqlite.Connection, change_id: int) -> list[int]:
+    """The saves whose replies speak of the post *change_id*."""
+    cursor = await db.execute(
+        "SELECT t.value FROM queued_changes c, json_each(c.tell) t WHERE c.id = ?", (change_id,)
+    )
+    return [int(row["value"]) for row in await cursor.fetchall()]
+
+
+async def posts_told_to(db: aiosqlite.Connection, save_id: int) -> list[aiosqlite.Row]:
+    """The posts the reply of the save *save_id* speaks of, in the order of their queue: each
+    change with its job's mark (`job_done_at`, `job_result`) and stop (`failing_since`,
+    `fault_kind`, `tries`, `last_failure`)."""
+    cursor = await db.execute(
+        "SELECT c.*, s.done_at AS job_done_at, s.result AS job_result, s.failing_since, "
+        "s.fault_kind, s.tries, s.last_failure FROM queued_changes c "
+        "JOIN queued_change_steps s ON s.change_id = c.id "
+        "WHERE EXISTS (SELECT 1 FROM json_each(c.tell) WHERE value = ?) "
+        "ORDER BY c.due_at, c.place, c.part, c.id",
+        (save_id,),
+    )
+    return list(await cursor.fetchall())
+
+
 async def insert_job(
     db: aiosqlite.Connection, change_id: int, position: int, name: str, payload: Mapping[str, Any]
 ) -> int:
@@ -166,9 +199,17 @@ async def start_change(db: aiosqlite.Connection, change_id: int, *, overtaking: 
 
 async def wait_again(db: aiosqlite.Connection, change_id: int, name: str) -> None:
     """Have the post *name*, whose try in change *change_id* failed, wait once more. A job asked
-    for it while it was tried is dropped, as the one that failed does its work."""
+    for it while it was tried is dropped, as the one that failed does its work; the saves it was to
+    tell are told by that one."""
+    cursor = await db.execute(
+        "SELECT t.value FROM queued_changes c, json_each(c.tell) t "
+        "WHERE c.work = 'POST' AND c.name = ? AND c.state = 'QUEUED' AND c.id <> ?",
+        (name, change_id),
+    )
+    for row in await cursor.fetchall():
+        await add_tell(db, change_id, row["value"])
     await db.execute(
-        "UPDATE queued_changes SET state = 'DROPPED' "
+        "UPDATE queued_changes SET state = 'DROPPED', tell = NULL "
         "WHERE work = 'POST' AND name = ? AND state = 'QUEUED' AND id <> ?",
         (name, change_id),
     )

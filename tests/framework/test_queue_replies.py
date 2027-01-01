@@ -33,8 +33,6 @@ from tests.support.queue_jobs import (
     until,
 )
 
-_NO_REPLIES = "#1206: a reply does not say yet what became of the post that follows a save"
-
 PRO = "division:1"
 CHANNEL = 601
 CALENDAR = "the calendar"
@@ -57,7 +55,6 @@ async def _save(env, name: str) -> Any:
     return interaction
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_REPLIES)
 async def test_the_reply_says_saved_while_the_post_goes_up_and_posted_once_it_is(env):
     """A member moves a round, and the calendar is posted after the save. While Discord takes it
     the reply says it is saved and the calendar is being posted; then, that it is posted."""
@@ -74,7 +71,6 @@ async def test_the_reply_says_saved_while_the_post_goes_up_and_posted_once_it_is
     await until(lambda: _reads(interaction) == POSTED)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_REPLIES)
 @pytest.mark.parametrize("error, after_one_try, opens, names, ends", [
     pytest.param(missing_access(), None, "⚠️ Saved, but the calendar isn't up: ", f"<#{CHANNEL}>",
                  "It will go up once that's fixed.", id="for the league to fix"),
@@ -113,7 +109,6 @@ async def test_the_reply_says_why_the_post_is_not_up_as_its_notice_appears(
     assert _reads(interaction) == POSTED
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_REPLIES)
 async def test_two_saves_that_wait_for_one_post_are_both_told_of_it(env):
     """A member's save leaves the calendar stuck. A second save needs the same calendar: it is not
     added again, and its reply says the calendar is not up, as the first one's does. Once it goes
@@ -135,7 +130,6 @@ async def test_two_saves_that_wait_for_one_post_are_both_told_of_it(env):
     assert _reads(first) == _reads(second) == POSTED
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_REPLIES)
 @pytest.mark.parametrize("ends, says", [
     pytest.param("discarded", "⚠️ Saved, but the calendar was discarded, so it was not posted.",
                  id="discarded"),

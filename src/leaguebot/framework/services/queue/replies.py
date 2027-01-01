@@ -11,6 +11,13 @@ since the acknowledgement. An interaction already answered is acknowledged throu
 and that message is what the outcome updates. After a restart, or later, nothing is updated and the
 log channel alone records the outcome: every change type writes its outcome line as a step.
 
+**A save's reply speaks of the posts that follow it** (`follow`, worded by `followed_text`): it says
+they are being posted, then that they are up, or why one is not. Each post keeps which saves to tell
+(`queued_changes.tell`), and the reply is worded afresh from what stands each time, so that one save
+told of two posts, and two saves told of one, both read true. A save that ends with a post still to
+go up keeps its reply held until that post is over or the fourteen minutes run out. A post is said
+to be stuck once its notice is owed, not before.
+
 **A reply that is not a change's can be lent to one.** A command that words and sends its own
 reply after asking (`/test-mode advance`) lends it (`lend_reply`) with the ask, which registers it
 against the change under the asking lock (`QueueLocks.asking`), once the save has committed and
@@ -29,13 +36,15 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from enum import Enum, auto
 from typing import Any
 
 import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import LEAGUE_LANE
+from leaguebot.framework.models.change import LEAGUE_LANE, ChangeState
+from leaguebot.framework.models.fault import FaultKind
 from leaguebot.framework.services.queue.change_types import ChangeType, TakenDown
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.stores import queue_store
@@ -47,6 +56,66 @@ log = logging.getLogger(__name__)
 #: How long after the acknowledgement it may still be updated: a minute short of the fifteen
 #: Discord's token lasts.
 UPDATABLE_FOR = timedelta(minutes=14)
+
+
+class PostStands(Enum):
+    """How a post that a save's reply speaks of stands."""
+
+    PENDING = auto()
+    STUCK = auto()
+    POSTED = auto()
+    DISCARDED = auto()
+    UNNEEDED = auto()
+
+
+@dataclass(frozen=True)
+class FollowedPost:
+    """One post a save's reply speaks of: what it is *called*, how it *stands*, and for a stuck one
+    the kind of its fault and the words for it."""
+
+    called: str
+    stands: PostStands
+    fault_kind: FaultKind | None = None
+    fault: str = ""
+
+
+def _row_of(names: list[str]) -> str:
+    return " and ".join(part for part in (", ".join(names[:-1]), names[-1]) if part)
+
+
+def _why_not(post: FollowedPost) -> str:
+    """The sentence saying why *post*, stuck, discarded or no longer needed, is not up."""
+    if post.stands is PostStands.DISCARDED:
+        return f"⚠️ Saved, but {post.called} was discarded, so it was not posted."
+    if post.stands is PostStands.UNNEEDED:
+        called = post.called[:1].upper() + post.called[1:]
+        return f"✅ Saved. {called} is no longer needed, so it was not posted."
+    if post.fault_kind is FaultKind.BOT_FAULT:
+        return (
+            f"⚠️ Saved, but {post.called} isn't up: the bot hit an internal fault. A league "
+            f"manager can press Retry on its notice in the log channel."
+        )
+    fault = post.fault.rstrip(".")
+    if post.fault_kind is FaultKind.TEMPORARY:
+        return f"⚠️ Saved, but {post.called} isn't up yet: {fault}. I'll keep trying."
+    return f"⚠️ Saved, but {post.called} isn't up: {fault}. It will go up once that's fixed."
+
+
+def followed_text(posts: list[FollowedPost]) -> str:
+    """What a save's reply says of the *posts* that follow it: a line for each that is not up and
+    why, and where there is none, that they are being posted or are posted."""
+    not_up = [
+        _why_not(post) for post in posts
+        if post.stands not in (PostStands.PENDING, PostStands.POSTED)
+    ]
+    if not_up:
+        return "\n".join(not_up)
+    pending = [post.called for post in posts if post.stands is PostStands.PENDING]
+    if pending:
+        return f"Saved. Posting {_row_of(pending)}…"
+    posted = [post.called for post in posts]
+    are = "is" if len(posted) == 1 else "are"
+    return f"✅ Saved, and {_row_of(posted)} {are} posted."
 
 
 @dataclass
@@ -70,7 +139,10 @@ class Held:
     carries it. It is keyed by job and stays with a reply kept for a later change.
 
     *gone* is set once the change has taken down the channel the reply stood in, for a follow-on's
-    note to leave it alone too: the follow-on's own steps say nothing of that channel."""
+    note to leave it alone too: the follow-on's own steps say nothing of that channel.
+
+    *following* is set while a post the reply speaks of is still to go up, which holds it past its
+    change (`follow`)."""
 
     interaction: discord.Interaction
     message: discord.WebhookMessage | None
@@ -82,6 +154,7 @@ class Held:
     kept: bool = False
     log_links: dict[int, str] = field(default_factory=dict)
     gone: bool = False
+    following: bool = False
 
 
 @dataclass(frozen=True)
@@ -118,9 +191,11 @@ class Replies:
 
     def release(self, change_id: int) -> None:
         """Let go of the interaction of change *change_id*, unless it is kept for a later change
-        (`keep`)."""
+        (`keep`) or for a post still to go up (`follow`)."""
         held = self._held.get(change_id)
-        if held is not None and held.keep_for is not None:
+        if held is not None and held.following:
+            self._drop_lapsed_kept()
+        elif held is not None and held.keep_for is not None:
             held.kept = True
             self._drop_lapsed_kept()
         else:
@@ -186,10 +261,13 @@ class Replies:
             held.keep_for = (kind, key)
 
     def _drop_lapsed_kept(self) -> None:
-        """Let go of every kept reply that could no longer be updated (see `keep`)."""
+        """Let go of every reply held past its change that could no longer be updated (see `keep`
+        and `follow`)."""
         for old_id, held in list(self._held.items()):
             stamp = held.acknowledged
-            if held.kept and (stamp is None or self._now() - stamp >= UPDATABLE_FOR):
+            if (held.kept or held.following) and (
+                stamp is None or self._now() - stamp >= UPDATABLE_FOR
+            ):
                 del self._held[old_id]
 
     def adopt_kept(self, change_id: int, kind: str, key: str) -> None:
@@ -318,6 +396,22 @@ class Replies:
             link = links.get(linked)
             if link is not None:
                 held.log_links[job_id] = link
+
+    async def follow(self, save: aiosqlite.Row, posts: list[FollowedPost]) -> None:
+        """Have the reply of the save *save* say how the *posts* that follow it stand, where it can
+        still be updated and does not say so already. It is held until none of them is still to go
+        up, and let go then where the save is over."""
+        held = self.updatable(save)
+        if held is None:
+            return
+        held.following = any(
+            post.stands in (PostStands.PENDING, PostStands.STUCK) for post in posts
+        )
+        text = followed_text(posts)
+        if held.told != "\n".join([text, *held.notes]):
+            await self.update(save, text)
+        if not held.following and save["state"] == ChangeState.DONE.value:
+            self.release(save["id"])
 
     async def tell_origin(
         self, change: aiosqlite.Row, word_note: Callable[[], str | None] | None

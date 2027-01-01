@@ -1134,7 +1134,8 @@ CREATE TABLE open_confirmations (
 -- for a save that still waits and for every other kind. `waits_for` is a JSON list of the job names
 -- a save or a post waits for, NULL where it waits for none: the wait is over when no unfinished job
 -- of such a name holds anything up. `needed_by` is the save a piece of work on Discord is done for,
--- which that save waits for, and NULL for every other row.
+-- which that save waits for, and NULL for every other row. `tell` is a JSON list of the saves whose
+-- replies speak of a post, NULL where none does.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL,
@@ -1159,7 +1160,8 @@ CREATE TABLE "queued_changes" (
     part            INTEGER NOT NULL DEFAULT 0,
     turn            INTEGER,
     waits_for       TEXT,
-    needed_by       INTEGER
+    needed_by       INTEGER,
+    tell            TEXT
 );
 CREATE INDEX "queued_changes_open" ON "queued_changes" (lane, id)
     WHERE state IN ('QUEUED', 'RUNNING');
