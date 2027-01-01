@@ -236,3 +236,35 @@ async def test_a_discarded_step_is_done_only_once_a_rearming_brings_it_back(post
     await save_rows(posting_env, brings_back=["bell"])
     await run_queue(posting_env.bot)
     assert await _scratch(posting_env) == ["bell"]
+
+
+async def test_a_moment_moved_to_the_time_of_an_earlier_mark_still_falls_due(posting_env):  # noqa: F811
+    """A bell has two moments, an hour before its time and at it. The first has rung when a save
+    moves the bell an hour earlier, so that its second moment stands at the time the first rang.
+    The second rings, the first does not ring again, and another bell still rings at both of its
+    own moments."""
+    from leaguebot.framework.models.posts import Moment
+
+    def _twice(_self, rows):
+        return [
+            Moment(name, datetime.fromisoformat(each["due_at"]) - timedelta(minutes=before))
+            for name, each in rows.items() for before in (60, 0)]
+
+    one = type(step_kind(world=Bells()))
+    post_queue(posting_env, type("TwiceBell", (one,), {"moments": _twice})())
+    await save_rows(posting_env, bell("bell", _at(180)), bell("other", _at(300), queue=AM))
+    posting_env.clock.now = _at(120)
+    await run_queue(posting_env.bot)
+    assert await _scratch(posting_env) == ["bell"]
+
+    posting_env.clock.now = _at(150)
+    await save_rows(posting_env, bell("bell", _at(120)))
+    await run_queue(posting_env.bot)
+    assert await _scratch(posting_env) == ["bell", "bell"]
+    assert await step_states(posting_env, "bell") == ["DONE", "DONE"]
+    assert await stopped_job(posting_env.db_path, PRO) is None
+
+    for minute in (240, 300):
+        posting_env.clock.now = _at(minute)
+        await run_queue(posting_env.bot)
+    assert await _scratch(posting_env) == ["bell", "bell", "other", "other"]

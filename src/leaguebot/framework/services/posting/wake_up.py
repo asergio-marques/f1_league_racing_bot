@@ -10,6 +10,8 @@ and restore had to move, and which was lost or left running wherever one did not
 **A mark holds the time it was due**, so that a moment moved later has its mark forgotten, in the
 save that moves it, and falls due again, while one moved earlier once reached stays done. Each
 moment of a subject takes the earliest mark no earlier than it; a mark passed over is forgotten.
+A mark taken by one moment while it holds the time of another is moved to the first's time: there
+is one mark for each time, and the other moment has still to be marked at it.
 
 **A step is asked for from its mark**, so that one marked by the clock, by the advance command
 (`reach`) or before a restore are all carried out alike.
@@ -52,15 +54,21 @@ class _Due:
     unmarked: tuple[datetime, ...]
     #: The marks no moment takes any longer.
     stale: tuple[datetime, ...]
+    #: The marks to move, each from its time to that of the moment which takes it, earliest
+    #: first, with what became of it.
+    moved: tuple[tuple[datetime, datetime, StepState], ...]
 
 
 def _matched(
     due: Sequence[datetime], marked: Sequence[datetime]
-) -> tuple[tuple[datetime, ...], tuple[datetime, ...]]:
-    """Of the times *due* and the marks *marked*, each in order: the times no mark covers, and the
-    marks passed over; see the module."""
+) -> tuple[tuple[datetime, ...], tuple[datetime, ...], tuple[tuple[datetime, datetime], ...]]:
+    """Of the times *due* and the marks *marked*, each in order: the times no mark covers, the
+    marks passed over, and the marks to move, each as (its time, the time it moves to); see the
+    module."""
     unmarked: list[datetime] = []
     stale: list[datetime] = []
+    moved: list[tuple[datetime, datetime]] = []
+    times = set(due)
     marks = iter(marked)
     mark = next(marks, None)
     for at in due:
@@ -70,8 +78,10 @@ def _matched(
         if mark is None:
             unmarked.append(at)
         else:
+            if mark != at and mark in times:
+                moved.append((mark, at))
             mark = next(marks, None)
-    return tuple(unmarked), tuple(stale)
+    return tuple(unmarked), tuple(stale), tuple(moved)
 
 
 class WakeUp:
@@ -119,14 +129,14 @@ class WakeUp:
         if queues is not None and not queues:
             return
         async for found in self._subjects(db, queues, marked_only=True):
-            await self._forget(db, found)
+            await self._settle(db, found)
 
     async def reach(self, db: aiosqlite.Connection, kind: str, subject: str) -> None:
         """Mark the next moment of *subject* of *kind*, in the save of *db*, before its time, as
         the advance command does. Nothing where none is left to mark."""
         async for found in self._subjects(db, None):
             if found.kind.kind == kind and found.subject == subject and found.unmarked:
-                await self._forget(db, found)
+                await self._settle(db, found)
                 await self._mark(db, found, found.unmarked[0])
 
     async def steps_to_ask(
@@ -169,9 +179,9 @@ class WakeUp:
         for kind in kinds:
             # One kind's bug holds up no other [ARC-ERR-016].
             try:
-                marks: dict[str, list[datetime]] = {}
+                marks: dict[str, dict[datetime, StepState]] = {}
                 for mark in await step_store.of_kind(db, kind.kind):
-                    marks.setdefault(mark.subject, []).append(mark.due_at)
+                    marks.setdefault(mark.subject, {})[mark.due_at] = mark.state
                 if marked_only and not marks:
                     continue
                 read = await kind.read(db, queues, self._now())
@@ -184,17 +194,25 @@ class WakeUp:
                     queue = subjects.get(subject)
                     if queue is None or (queues is not None and queue not in queues):
                         continue
-                    unmarked, stale = _matched(sorted(times), sorted(marks.get(subject, ())))
-                    found.append(_Due(kind, subject, queue, unmarked, stale))
+                    held = marks.get(subject, {})
+                    unmarked, stale, moved = _matched(sorted(times), sorted(held))
+                    found.append(_Due(
+                        kind, subject, queue, unmarked, stale,
+                        tuple((was, at, held[was]) for was, at in moved)))
             except Exception:  # noqa: BLE001 — that kind is left unmarked
                 log.exception("could not work out when the kind %s is due", kind.kind)
                 continue
             for each in found:
                 yield each
 
-    async def _forget(self, db: aiosqlite.Connection, found: _Due) -> None:
+    async def _settle(self, db: aiosqlite.Connection, found: _Due) -> None:
+        """Forget the marks no moment takes, and move those to be moved, earliest first, so that
+        each moves to a time already freed."""
         for at in found.stale:
             await step_store.forget(db, found.kind.kind, found.subject, at)
+        for was, at, state in found.moved:
+            await step_store.forget(db, found.kind.kind, found.subject, was)
+            await step_store.record(db, found.kind.kind, found.subject, at, state)
 
     async def _mark(self, db: aiosqlite.Connection, found: _Due, at: datetime) -> None:
         """Mark one moment: a timed step's to be carried out, a post's done with, as the save that
@@ -213,7 +231,7 @@ class WakeUp:
     async def _run_mark(self, db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         touched: set[str] = set()
         async for found in self._subjects(db, None):
-            await self._forget(db, found)
+            await self._settle(db, found)
             for at in found.unmarked:
                 if at <= ctx.now:
                     await self._mark(db, found, at)
