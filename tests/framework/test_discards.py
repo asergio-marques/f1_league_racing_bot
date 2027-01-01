@@ -288,3 +288,19 @@ async def test_a_retry_of_a_stuck_post_that_fails_is_recorded_and_moves_no_later
     assert len(world.tried) == 3
     await _try_at(env, 6)
     assert len(world.tried) == 4
+
+
+async def test_a_post_asked_for_again_as_soon_as_it_is_discarded_goes_up(env):
+    """Pro's calendar is stuck and a league admin discards it. It is asked for again before the
+    queue has taken its next turn: a new job is asked, and the calendar goes up."""
+    world = World(fails={"calendar": missing_access()})
+    _queue(env, post_kind(world))
+    await _stuck(env, "post", "calendar")
+    world.fails.clear()
+    await discard_job(env.bot, user=_admin(), run=False)
+
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    await run_queue(env.bot)
+
+    assert world.done == ["calendar"]
+    assert await unfinished(env) == []

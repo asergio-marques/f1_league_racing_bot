@@ -86,6 +86,7 @@ class Discards:
         ],
         tell: Callable[[discord.Interaction, str], Awaitable[None]],
         forget_retry: Callable[[int], None],
+        end_post: Callable[[aiosqlite.Row], Awaitable[None]],
         release: Callable[[aiosqlite.Row], None],
         wake: Callable[[], None],
     ) -> None:
@@ -110,6 +111,8 @@ class Discards:
         # Answers the member who pressed, seen by them alone.
         self._tell = tell
         self._forget_retry = forget_retry
+        # Tells what became of a post a Discard ended, and lets go of it.
+        self._end_post = end_post
         # Lets go of a change's interaction and wakes the worker; `wake` only wakes it.
         self._release = release
         self._wake = wake
@@ -130,7 +133,8 @@ class Discards:
         `{"discarded": {"by", "at"}}` and what a failure had kept of its partial result, so that the change's outcome tells what was not
         done, the mark holding as `standing` a link to each message the job left standing, where
         it left any (`StepView.left_standing`), and the request's later jobs run on; a change that had not started, which stopped
-        at its check, ends DISCARDED whole. The same save writes the log line naming the admin,
+        at its check, ends DISCARDED whole, as does a post's change, which holds that one job, so
+        that a post asked for again from then on is a new one. The same save writes the log line naming the admin,
         job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. A save is dropped
         whole, and what was done on Discord for it is undone by jobs asked in the same save. Then the
         worker is woken and the notice loses its buttons.
@@ -207,7 +211,10 @@ class Discards:
             links = await self._router.deliver_queued(saved.ids, interaction=interaction)
             self._replies.keep_link(change["id"], job["id"], saved.linked, links)
         await self._notices.strip(job)
-        if not started:
+        if change["work"] == WorkKind.POST.value:
+            await self._end_post(change)
+            self._wake()
+        elif not started:
             await self._replies.update(
                 change,
                 f"⛔ {change['what'][:1].upper() + change['what'][1:]} was discarded by a league "
@@ -323,6 +330,10 @@ class Discards:
                         mark["standing"] = list(standing)
                     discarded = {**kept, "discarded": mark}
                     dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
+                    # A post holds this one job, so it ends with it: one still to end would
+                    # count as the post waiting, and asking for it again would add nothing.
+                    if dropped and change["work"] == WorkKind.POST.value:
+                        await queue_store.set_state(db, change["id"], ChangeState.DISCARDED)
                 else:
                     dropped = await queue_store.discard_change(db, change["id"])
                     if dropped and change["work"] == WorkKind.SAVE.value:
@@ -355,7 +366,9 @@ class Discards:
                                    "change": change["id"], "request": change["what"],
                                    "failing_since": job["failing_since"],
                                    "last_failure": job["last_failure"]},
-                        new_value={"discarded": True, "change_ended": not started},
+                        new_value={"discarded": True,
+                                   "change_ended": (not started
+                                                    or change["work"] == WorkKind.POST.value)},
                         now=now,
                     )
                     for follow_on in follow_ons:

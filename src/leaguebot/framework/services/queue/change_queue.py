@@ -2717,6 +2717,18 @@ class ChangeQueue:
         )
         self._release(change)
 
+    async def _end_discarded_post(self, change: aiosqlite.Row) -> None:
+        """What `_finish` does for a post that ran, for the post of *change*, which a Discard
+        ended in its own save: the saves it follows and its own reply are told, and it is let go."""
+        await self._tell_saves(change["id"])
+        async with get_connection(self._db_path) as db:
+            steps = await read_steps(db, change["id"])
+        change_type = self._types[change["kind"]]
+        await self._replies.update(
+            change, change_type.outcome(self._outcome_context(change, steps))
+        )
+        self._release(change)
+
     async def _tell_saves(self, post_id: int) -> None:
         """Bring up to date the reply of each save that speaks of the post *post_id*."""
         async with get_connection(self._db_path) as db:
@@ -2855,6 +2867,7 @@ def make_change_queue(
         undoing=lambda db, save: queue._undoing(db, save),
         tell=ChangeQueue._tell,
         forget_retry=lambda job_id: queue._forget_retry(job_id),
+        end_post=lambda change: queue._end_discarded_post(change),
         release=lambda change: queue._release(change),
         wake=lambda: queue._signal.set(),
     )
