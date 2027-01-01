@@ -370,7 +370,7 @@
 
 #### The kinds of failure
 - [COR-QUE-091] A failure shall be taken as one of five kinds: not allowed; no longer needed; for the league to fix, such as a channel not set or deleted, or a missing permission; temporary, such as a network fault or a busy database; or the bot's own fault.
-  - A request that is not allowed is refused, saying why. One no longer needed is refused where a member asked for it, and dropped where the bot did. A job that fails in one of the other three ways is tried and told as "Clearing a stop" has it, save a member's save.
+  - [COR-QUE-097] A request that is not allowed is refused, saying why. One no longer needed is refused where a member asked for it, and dropped where the bot did. A job that fails in one of the other three ways is tried and told as "Clearing a stop" has it, save a member's save.
 - [COR-QUE-092] A member's change whose save fails, or whose work on Discord needed first fails, shall be undone, never left waiting on later tries. The member shall be told that nothing was saved, that the fault lies in the bot and not in anything they entered, to try again, and where it is recorded [COR-FLT-001, COR-FLT-014]. A busy database is tried three times first. What had been done on Discord for a save that is refused, fails or is discarded is taken back by a job of its own.
 
 #### Waiting, and what is ending
