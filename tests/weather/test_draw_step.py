@@ -1,0 +1,192 @@
+"""Weather's three phases drawn as their moments come (#1206): each once, recorded and logged in one
+save, the earlier before the later, and never held up by a post.
+
+The league is `weather_league`'s: Pro's round 3 is the one round whose weather falls due. What is
+posted of a draw is in `test_forecast_post.py`, and the draws themselves, number by number, in
+`test_phase1_draw.py` to `test_phase3_draw.py`.
+"""
+from __future__ import annotations
+
+import pytest
+
+from tests.support.change_queue import discard_job, stopped_job
+from tests.support.posts import start_again, step_states
+from tests.support.queue_jobs import missing_access
+from tests.support.season_league import PRO
+from tests.support.weather_posts import (
+    ROUND,
+    TRACK,
+    amend,
+    breaking_draws,
+    calculations,
+    come_to,
+    division_queue,
+    drawn,
+    fall_due,
+    phase_subject,
+    rearmed,
+    said,
+    showing,
+    weather_league,
+)
+
+_NOT_A_STEP = pytest.mark.xfail(
+    strict=True, reason="#1206: weather's phases are not drawn as timed steps yet")
+
+
+@_NOT_A_STEP
+@pytest.mark.parametrize("horizons", [
+    pytest.param((5, 2, 2), id="the deadlines as they come"),
+    pytest.param((7, 3, 4), id="the league's own deadlines"),
+])
+async def test_each_phase_is_drawn_once_as_its_moment_comes_whatever_is_stuck(tmp_path, horizons):
+    """The bot may not post in Pro's forecast channel, so the first forecast is stuck. Each phase is
+    drawn at the league's deadline for it all the same, not a minute before, once, with its
+    calculation in the log channel."""
+    env = await weather_league(tmp_path, horizons=horizons)
+    env.pro.fails = missing_access()
+
+    for phase, before in env.before.items():
+        await come_to(env, hours=before.total_seconds() / 3600, minutes=1)
+        assert await drawn(env) == list(range(1, phase))
+        await fall_due(env, phase, phase)
+        assert await drawn(env) == await calculations(env) == list(range(1, phase + 1))
+        assert await step_states(env, phase_subject(ROUND, phase)) == ["DONE"]
+
+    assert await stopped_job(env.db_path, division_queue(PRO)) is not None
+
+
+@_NOT_A_STEP
+async def test_a_draw_that_cannot_be_saved_leaves_nothing_behind_and_is_made_after_a_restart(
+    tmp_path, monkeypatch,
+):
+    """A fault in the bot strikes once Phase 1's draw has been written and before its save ends.
+    There is no draw, no calculation in the log channel and no forecast. The fault mended, the phase
+    is drawn when the bot next starts, once."""
+    env = await weather_league(tmp_path)
+    fails = breaking_draws(monkeypatch)
+    fails[1] = RuntimeError("a fault in recording the draw")
+    await fall_due(env, 1)
+    assert await stopped_job(env.db_path, division_queue(PRO)) is not None
+    assert await drawn(env) == await calculations(env) == showing(env.pro) == []
+
+    fails.clear()
+    await start_again(env)
+
+    assert await drawn(env) == await calculations(env) == showing(env.pro) == [1]
+
+
+@_NOT_A_STEP
+@pytest.mark.parametrize("what_comes, given", [
+    pytest.param("the next phase falls due", [1, 2], id="the next phase falls due"),
+    pytest.param("the round is amended", [1], id="the round is amended"),
+    pytest.param("the round is armed again", [1], id="the round is armed again"),
+    pytest.param("the bot is started again", [1], id="the bot is started again"),
+])
+async def test_a_discarded_draw_is_made_when_the_league_next_needs_it(
+    tmp_path, monkeypatch, what_comes, given,
+):
+    """Phase 1's draw is stuck on a fault in the bot, and a league admin discards it. Time alone does
+    not bring it back. It is drawn when Phase 2 falls due, before Phase 2 and logged before it; when
+    the round is amended, here an hour later; when it is armed again; or when the bot next starts."""
+    env = await weather_league(tmp_path)
+    fails = breaking_draws(monkeypatch)
+    fails[1] = RuntimeError("a fault in recording the draw")
+    await fall_due(env, 1)
+    await discard_job(env.bot, lane=division_queue(PRO))
+    fails.clear()
+    await come_to(env, days=4)
+    assert await drawn(env) == []
+
+    if what_comes == "the next phase falls due":
+        await fall_due(env, 2)
+    elif what_comes == "the round is amended":
+        await amend(env, days=4, hours=1)
+    elif what_comes == "the round is armed again":
+        await rearmed(env)
+    else:
+        await start_again(env)
+
+    assert await drawn(env) == await calculations(env) == given
+    assert showing(env.pro) == given[-1:]
+
+
+@_NOT_A_STEP
+@pytest.mark.parametrize("blocking, value, line", [
+    pytest.param("UPDATE rounds SET track_name = 'Nowhere Circuit' WHERE id = ?", ROUND,
+                 "Phase 1 BLOCKED for round 3 in **Pro** (Nowhere Circuit)", id="unknown circuit"),
+    pytest.param("UPDATE tracks SET sigma = 0.9 WHERE name = ?", TRACK,
+                 f"Phase 1 BLOCKED for round 3 in **Pro** ({TRACK})", id="impossible distribution"),
+    pytest.param("UPDATE rounds SET track_name = NULL WHERE id = ?", ROUND,
+                 "Phase 1 BLOCKED for round 3 in **Pro**: the round names no circuit.",
+                 id="no circuit"),
+])
+async def test_a_phase_that_cannot_be_drawn_says_so_and_holds_nothing_up(
+    tmp_path, blocking, value, line,
+):
+    """Round 3's circuit is one the bot does not know, has figures no weather can be drawn from, or
+    is not set. Phase 1's moment brings one line in the log channel that says so, naming the round;
+    nothing is drawn or posted, and nothing is stuck."""
+    env = await weather_league(tmp_path)
+    await env.league.write(blocking, value)
+
+    await fall_due(env, 1)
+
+    assert len([each for each in await said(env) if line in each]) == 1
+    assert await drawn(env) == showing(env.pro) == []
+    assert await stopped_job(env.db_path) is None
+
+
+@_NOT_A_STEP
+@pytest.mark.parametrize("why", [
+    "the race has started", "the round is cancelled", "its division is cancelled",
+    "weather is off", "it is a mystery round",
+])
+async def test_a_phase_no_longer_due_is_not_drawn(tmp_path, why):
+    """Phase 1 is drawn five days before the race. Then the bot is off until an hour after the race's
+    start, or the round or its division is cancelled, weather is switched off or the round becomes a
+    mystery round. Neither Phase 2 nor Phase 3 is drawn or logged."""
+    env = await weather_league(tmp_path)
+    await fall_due(env, 1)
+    assert await drawn(env) == [1]
+
+    written = {
+        "the round is cancelled": ("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND),
+        "its division is cancelled": ("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", PRO),
+        "it is a mystery round": ("UPDATE rounds SET format = 'MYSTERY' WHERE id = ?", ROUND),
+    }
+    if why in written:
+        await env.league.write(*written[why])
+    elif why == "weather is off":
+        await env.league.switch("weather", False)
+    else:
+        await come_to(env, hours=-1)
+    if why != "the race has started":
+        await fall_due(env, 2, 3)
+
+    assert await drawn(env) == await calculations(env) == [1]
+    assert await stopped_job(env.db_path) is None
+
+
+@_NOT_A_STEP
+async def test_a_phase_of_a_round_moved_is_drawn_at_its_new_moment(tmp_path):
+    """Round 3 is moved three days later before anything is due: Phase 1 is drawn five days before the
+    new date, and not at the moment it had. With Phase 2 drawn too, a day before the race, the round
+    is moved to four days away: Phase 2's draw no longer stands, and is made again two days before."""
+    env = await weather_league(tmp_path)
+    await come_to(env, days=6)
+    await amend(env, days=9)
+    await come_to(env, days=7)
+    assert await drawn(env) == []
+    await fall_due(env, 1, 2)
+    await come_to(env, days=1)
+    assert await drawn(env) == [1, 2]
+
+    await amend(env, days=4)
+    assert await drawn(env) == [1]
+    await come_to(env, days=3)
+    assert await drawn(env) == [1]
+
+    await fall_due(env, 2)
+    assert await drawn(env) == [1, 2]
+    assert await calculations(env) == [1, 2, 2]
