@@ -317,7 +317,46 @@ def pytest_xdist_auto_num_workers(config):
     return max(1, min(_cores(), (free - _MEMORY_RESERVE_MB) // _WORKER_MEMORY_MB))
 
 
+class _StaleLine(pytest.Item):
+    """A line of `tests/support/waiting_for_slice.py` that names no test, as a test that fails."""
+
+    def runtest(self):
+        pytest.fail(
+            f"tests/support/waiting_for_slice.py lists {self.name}, which is no test: delete its "
+            "line, or name the test as pytest does", pytrace=False,
+        )
+
+    def reportinfo(self):
+        return self.path, None, f"stale line: {self.name}"
+
+
+def _mark_what_waits_for_a_later_slice(config, items):
+    """Mark each case that waits for a later slice of #1206 as an expected failure, strictly, once
+    it waits (`tests/support/waiting_for_slice.py`), and add a failing item for each line of that
+    list naming no test of a file collected whole."""
+    from tests.support.waiting_for_slice import slices_by_case, waiting
+
+    slices = slices_by_case()
+    if waiting():
+        for item in items:
+            if item.nodeid in slices:
+                item.add_marker(pytest.mark.xfail(
+                    strict=True, reason=f"waits for slice {slices[item.nodeid]} of the post keeper"))
+    if any("::" in arg for arg in config.args):
+        return  # a file is collected in part, so a line may name a test left out of the run
+    whole = {item.nodeid.partition("::")[0] for item in items}
+    found = {item.nodeid for item in items}
+    session = items[0].session if items else None
+    items.extend(
+        _StaleLine.from_parent(session, name=case)
+        for case in slices if case not in found and case.partition("::")[0] in whole
+    )
+
+
+@pytest.hookimpl(tryfirst=True)  # before `-k` and `-m` leave anything out
 def pytest_collection_modifyitems(config, items):
+    _mark_what_waits_for_a_later_slice(config, items)
+
     from leaguebot.image.services.render.image_render_service import converter_available
 
     if converter_available(use_cache=False):
