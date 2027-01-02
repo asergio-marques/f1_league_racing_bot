@@ -753,8 +753,8 @@ async def test_the_notices_of_a_picture_whose_record_fails_are_told_once(
 async def test_the_line_of_a_picture_s_notices_opens_with_the_member_and_the_post(
     posting_env, goes_up,  # noqa: F811
 ):
-    """A bulletin's picture is drawn with a notice, and goes up, or Discord refuses it and the text
-    goes up. The one log line with the notice opens with the member who asked and what was being
+    """A bulletin's picture is drawn with a notice, and goes up, or cannot be drawn after all and the
+    text goes up. The one log line with the notice opens with the member who asked and what was being
     posted, and holds the notice as the drawing gave it. The line about the text ends in one full
     stop."""
     from leaguebot.framework.models.change import NoticeBlock

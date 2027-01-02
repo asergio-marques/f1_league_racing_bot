@@ -328,9 +328,9 @@ async def judged_with_the_modules(
     core judges by, both in UTC, and nothing else: core names no module's windows, each module
     reads its own and keeps in its part's ``kept`` what its later steps need. It answers an
     `AmendmentPart`, or None for a part of none. *held* is the division's rounds, handed on to
-    `judge_amendment` and to no subscriber. The changes are judged as they will be saved (`as_saved`), the one place the
-    subscribers and the rules are handed them, so a round made a mystery round reaches each with
-    its track cleared.
+    `judge_amendment` and to no subscriber. The changes are judged as they will be saved
+    (`as_saved`), the one place the subscribers and the rules are handed them, so a round made a
+    mystery round reaches each with its track cleared.
     """
     now = as_utc(now).astimezone(timezone.utc)
     changes = as_saved(rnd, changes)
