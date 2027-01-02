@@ -331,7 +331,8 @@ queue is woken for (`framework.md`, "Posts kept as they should be"): the draw st
 phase of a round, and each kind of post's own, which are Phase 1's horizon of a mystery round, the
 moment the first forecast of a round called off was due, and a day after each round that has a post.
 Weather still hands core its leads (`round_leads_read`), each marked `without_timer`, for the date
-check at the confirmation of placements, the season's status and `/test-mode advance`.
+check at the confirmation of placements and the season's status. The advance command reads no lead:
+weather answers it through `pending_steps_read`.
 
 **A restart needs nothing of weather's own.** What fell due while the bot was stopped is marked and
 done once the queue starts, and the comparison at the end of the start-up sweep puts up and takes

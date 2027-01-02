@@ -1861,7 +1861,7 @@ log says so, and the log channel too where the check gave the verdict a line).
     `test_scheduler_generic_calls.py::test_a_generic_call_arms_one_job_under_the_id_kind_and_key_handed`.
 - [ARC-TIM-008] A module shall answer what it wants of a round's timed work as `RoundLead` records,
   and core's `RoundJobs` shall arm them, save a lead marked `without_timer`, which arms nothing and
-  is read for the date check and `/test-mode advance` alone.
+  is read for the date check and `/season status` alone.
   *Held by:* none.
   - [ARC-TIM-009] A module shall build its leads and its own reads of the same moments from one
     function.

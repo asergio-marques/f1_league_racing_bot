@@ -1038,7 +1038,7 @@ Core's keyed hooks [ARC-MOD-009]:
 |---|---|---|---|
 | `ModuleService.register_switch` | the module's switch name (`images` for the image module) | `register_module_switches` | `SwitchNotSignedUp` (`test_a_switch_no_module_signed_up_for_is_an_error_not_off`) |
 | `SchedulerService.register_timer` | the kind of timed job | `register_scheduler_callbacks`, and `register_change_types` for one-off timers | logged and passed over |
-| `AdvanceSteps.register_step` | the kind of a round's job | `register_scheduler_callbacks`, beside each kind's handler | `AdvanceStepFailed` (`test_advance_reports_a_kind_with_no_step_signed_up`) |
+| `AdvanceSteps.register_step` | the kind of a round's job | `register_scheduler_callbacks`, beside each kind's handler; weather, which has no timer, signs its steps up alone | `AdvanceStepFailed` (`test_advance_reports_a_kind_with_no_step_signed_up`) |
 | `HubOptions.register_option` | the option's key, part of the button's custom id | `register_hub_options`, which signs core's About | a press refused |
 
 `ModuleService` and `SchedulerService` are the framework's (`framework.md`, "The module service"
