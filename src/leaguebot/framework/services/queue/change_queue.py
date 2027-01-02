@@ -2969,6 +2969,11 @@ class ChangeQueue:
                 actor_id=change["actor_id"], actor_name=change["actor_name"],
                 actor_display=change["actor_display"], what=change_type.doing(payload), now=now,
             )
+            if difference.read_first:
+                # Whether asked now or already waiting, a deletion asked here waits for it.
+                name = change_type.job_columns(payload, now).name
+                assert name is not None  # a post job always has one
+                to_read.setdefault(difference.queue, []).append(name)
             if first_job is None:
                 # A deletion already waiting waits for what is to be read first as well.
                 for name in payload.get("waits_for", ()):
@@ -2977,10 +2982,6 @@ class ChangeQueue:
                     db, change_id, bound_for=difference.channel_id, at=now
                 ):
                     continue
-            elif difference.read_first:
-                name = change_type.job_columns(payload, now).name
-                assert name is not None  # a post job always has one
-                to_read.setdefault(difference.queue, []).append(name)
             asked = True
             if lendable is not None:
                 self._replies.lend(change_id, change_type, *lendable)

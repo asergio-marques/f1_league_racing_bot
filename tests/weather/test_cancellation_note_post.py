@@ -7,18 +7,21 @@ it cancelled. The notes of a cancelled division and season are in `test_weather_
 """
 from __future__ import annotations
 
+import asyncio
+import time
 from datetime import timedelta
 
 import pytest
 
-from tests.support.change_queue import discard_job, run_queue, stopped_job
+from tests.support.change_queue import discard_job, restart_queue, run_queue, stopped_job
 from tests.support.posts import start_again
-from tests.support.queue_jobs import missing_access
+from tests.support.queue_jobs import missing_access, until
 from tests.support.season_league import (
     DIVISIONS,
     PRO,
     SEASON_ID,
     cancel_division,
+    cancel_round,
     complete_season,
 )
 from tests.support.weather_posts import (
@@ -291,3 +294,33 @@ async def test_the_note_up_is_edited_where_the_round_s_number_changes(tmp_path):
     assert env.pro.posted == [note]
     assert note.content == _note(f"Round 3 ({TRACK})").replace("Round 3", "Round 7")
     assert [what for what, _channel, _message in env.events[before:]] == ["edit"]
+
+
+async def test_a_forecast_still_being_sent_as_its_round_is_called_off_waits_for_the_note(tmp_path):
+    """Discord is slow to take Phase 1's forecast, and the round is called off meanwhile. The
+    forecast then goes up, and Pro's forecast channel refuses the note. The forecast stays up until
+    a league admin discards the note."""
+    env = await weather_league(tmp_path)
+    env.pro.fails = lambda this: missing_access() if this.content.startswith("📢") else None
+    sending = env.pro.hold()
+    env.clock.now = env.race - env.before[1]
+    await restart_queue(env.bot)
+    await until(sending.entered.is_set)
+    await cancel_round(env.league, "Pro", 3)
+    deadline = time.monotonic() + 5
+    while (await env.league.rows(
+            "SELECT status FROM rounds WHERE id = ?", ROUND))[0]["status"] != "CANCELLED":
+        assert time.monotonic() < deadline, "the round was not called off"
+        await asyncio.sleep(0.02)
+
+    sending.release.set()
+    while (await stopped_job(env.db_path) or {}).get("notice_message_id") is None:
+        assert time.monotonic() < deadline, "the note's stop was not told"
+        await asyncio.sleep(0.02)
+    await env.bot.change_queue.stop()
+    await run_queue(env.bot)
+    assert showing(env.pro) == [1]
+
+    await discard_job(env.bot, lane=division_queue(PRO))
+
+    assert showing(env.pro) == []

@@ -148,10 +148,11 @@ async def free_post(
 
 
 async def add_waits_for(db: aiosqlite.Connection, change_id: int, name: str) -> None:
-    """Have the change *change_id* wait for the job *name* too."""
+    """Have the change *change_id* wait for the job *name* too, where it does not already."""
     await db.execute(
         "UPDATE queued_changes SET waits_for = json_insert(COALESCE(waits_for, '[]'), '$[#]', ?) "
-        "WHERE id = ?", (name, change_id))
+        "WHERE id = ? AND NOT EXISTS (SELECT 1 FROM json_each(queued_changes.waits_for) "
+        "WHERE value = ?)", (name, change_id, name))
 
 
 async def add_tell(db: aiosqlite.Connection, change_id: int, save_id: int) -> None:
