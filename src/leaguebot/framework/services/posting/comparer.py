@@ -66,8 +66,12 @@ def _differs(facts: Mapping[str, Any], shown: Mapping[str, Any]) -> bool:
 
 
 def superseded(records: Sequence[PostRecord]) -> list[PostRecord]:
-    """The issues of *records*, oldest first, that still stand although a later one is up."""
-    up = [index for index, record in enumerate(records) if record.state is PostState.UP]
+    """The issues of *records*, oldest first, that still stand although a later one went up,
+    whether it is still up whole or somebody has since deleted a part of it."""
+    up = [
+        index for index, record in enumerate(records)
+        if record.state is PostState.UP or (record.state is PostState.GONE and record.in_part)
+    ]
     return [record for record in records[:up[-1]] if stands(record)] if up else []
 
 
@@ -87,12 +91,13 @@ def to_move(records: Sequence[PostRecord], channel_id: int | None) -> PostRecord
     """The issue of *records*, oldest first, that stands as the post and is not in *channel_id*,
     the channel its queue now posts to (None: none is set, and nothing moves).
 
-    It is the latest one up, past any after it that did not go up. A move to *channel_id* that a
-    league admin discarded is such an issue too, and is not asked for again."""
+    It is the latest one up, past any after it that did not go up, one somebody has deleted a
+    part of among them: what is left of it moves. A move to *channel_id* that a league admin
+    discarded is such an issue too, and is not asked for again."""
     if channel_id is None:
         return None
     for record in reversed(records):
-        if record.state is PostState.UP:
+        if record.state is PostState.UP or (record.state is PostState.GONE and record.in_part):
             moves = bool(record.message_ids) and record.channel_id != channel_id
             return record if moves else None
         passed = record.state in (PostState.WAITING, PostState.GONE) or (

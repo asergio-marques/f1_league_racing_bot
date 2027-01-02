@@ -531,13 +531,69 @@ class Poster:
                 error, None, f"{ctx.payload['called']} could not be moved", dict(ctx.kept or {}))
         if old is None:
             return StepResult(result={"gone": moved.id, "standing": []})
-        sent = await self._post(ctx, kind, channel_id, dict(moved.facts), (), "moved")
+        if moved.state is PostState.GONE:
+            sent = await self._post_what_is_left(ctx, kind, old, channel_id, moved)
+            if "gone" in sent.result:
+                return sent
+        else:
+            sent = await self._post(ctx, kind, channel_id, dict(moved.facts), (), "moved")
         return StepResult(
             result={
                 **sent.result, "moved": moved.id,
                 "first_up_at": (moved.first_up_at or ctx.now).isoformat(),
             },
             lines=sent.lines,
+        )
+
+    async def _post_what_is_left(
+        self, ctx: StepContext, kind: PostKind, old: discord.TextChannel, channel_id: int | None,
+        moved: PostRecord,
+    ) -> StepResult:
+        """Post in *channel_id* a copy of each message still standing in *old* of a post somebody
+        deleted a part of, in their order and notifying nobody: the deleted part is not brought
+        back, so the post is not made again from its facts. Where one fails, those already sent
+        are taken down, as for any post."""
+        called = ctx.payload["called"]
+        kept = {name: value for name, value in (ctx.kept or {}).items() if name != "sending"}
+        kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
+        kept["tags"] = dict(kept.get("tags") or {})
+        kept["bound_for"] = channel_id
+        await self._remove_kept(ctx, kept)
+        channel: discord.TextChannel | None = None
+        places: list[int] = []
+        sent: list[int] = []
+        try:
+            originals = []
+            for message_id in moved.message_ids:
+                try:
+                    originals.append(await old.fetch_message(message_id))
+                except discord.NotFound:
+                    continue
+            if not originals:
+                return StepResult(result={"gone": moved.id, "standing": []})
+            channel = await self._may_post(ctx.bot, kind, channel_id)
+            for index, original in enumerate(originals):
+                files = [await each.to_file() for each in original.attachments]
+                sent += await post_standing(
+                    channel, original.content or None, file=files[0] if files else None,
+                    mentions=discord.AllowedMentions.none(), silent=True,
+                    nonce=self._tags(ctx, kept, places, first=index))
+        except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
+            # Discord refuses the tag of a message deleted, as those sent are about to be.
+            for place in places[:len(sent)]:
+                kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+            kept["new"] = []
+            if channel is not None:
+                kept["channel_id"] = channel.id
+                if sent:
+                    kept["new"], _failures = await delete_several(
+                        channel, sent, now=ctx.now, one=delete_standing,
+                        together=delete_standings)
+            raise self._failed(error, channel, f"{called} could not be moved", kept)
+        return StepResult(
+            result={"posted": sent, "channel_id": channel.id, "facts": dict(moved.facts),
+                    "in_part": True},
+            lines=(second_copy_line(called, channel.mention),) if kept["doubt"] else (),
         )
 
     async def _record_move(
@@ -555,6 +611,11 @@ class Poster:
         for each in records:
             if each.id > made["moved"] and each.state in (PostState.DISCARDED, PostState.GONE):
                 await post_store.put_last(db, each.id)
+        if made.get("in_part"):
+            # Moved, it is still a post somebody deleted a part of.
+            for each in records:
+                if each.id > made["moved"] and list(each.message_ids) == made["posted"]:
+                    await post_store.gone(db, each.id, left=made["posted"])
 
     async def _edit(self, ctx: StepContext) -> StepResult:
         """Change the messages that are up to show what they should."""

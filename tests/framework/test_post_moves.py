@@ -36,9 +36,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
 )
 from tests.support.queue_jobs import missing_access, until
 
-_LEFT_BEHIND = pytest.mark.xfail(
-    strict=True, reason="#1206: what is left of a post somebody deleted a part of does not move yet")
-
 RAIN = "No 1: rain (by hand)"
 SUN = "No 1: sun (by hand)"
 #: Words too long for one message: three messages, beginning with "No 1", b and c.
@@ -311,7 +308,6 @@ async def test_a_post_left_in_the_old_channel_by_a_discarded_move_is_still_edite
     assert await stopped_job(posting_env.db_path, PRO) is None
 
 
-@_LEFT_BEHIND
 @pytest.mark.parametrize("part", [0, 1, 2])
 async def test_what_is_left_of_a_post_deleted_in_part_moves_with_its_channel(posting_env, other, part):  # noqa: F811
     """Somebody deletes one message of a bulletin that stands in three, and Pro's channel is then
