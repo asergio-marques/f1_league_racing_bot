@@ -1295,6 +1295,12 @@ const labelled = (tests, support) => {
   }
 }
 
+// The change tools/changed_tests.py printed for an entry, as the tester copied it. The tool gives where
+// an entry came from for a move and for nothing else, so an entry that carries it is a move whatever
+// the copy calls it: copying some four hundred entries, the tester twice called the same four moves
+// modified, and the round could not pass (#1233).
+const changeOf = x => filled(x.from) ? 'moved' : x.change
+
 // The builder's lists against what tools/changed_tests.py prints. The owner approves the tests
 // from the lists, so a change they leave out is a change nobody approved, and one they describe
 // without its scenario is a change approved blind.
@@ -1307,8 +1313,8 @@ const listProblems = (t, tests, support) => {
     const theirs = new Map(found.map(x => [keyOf(x), x]))
     for (const [key, x] of theirs) {
       const w = mine.get(key)
-      if (!w) problems.push(`${key} is ${x.change} on the branch, but ${where} does not list it`)
-      else if (w.change !== x.change) problems.push(`${key} is listed as ${w.change}, but the branch has it ${x.change}`)
+      if (!w) problems.push(`${key} is ${changeOf(x)} on the branch, but ${where} does not list it`)
+      else if (w.change !== changeOf(x)) problems.push(`${key} is listed as ${w.change}, but the branch has it ${changeOf(x)}`)
     }
     for (const [key, w] of mine) if (!theirs.has(key)) problems.push(`${key} is listed as ${w.change}, but the branch does not change it`)
   }
@@ -1550,13 +1556,13 @@ const unapprovedTestChanges = t => {
   // never one, whatever the builder lists. And it counts only from the Gate 2 it was made after: once
   // the owner approves the tests again, a later change to the same test is listed afresh.
   const listed = new Set(adjusted.filter(a => a.since === testsHead).map(a => bareId(a.target)))
-  const adjustedOnly = (x, key) => x.change === 'modified' && listed.has(key)
+  const adjustedOnly = (x, key) => changeOf(x) === 'modified' && listed.has(key)
   // A pinning test is only ever added, and counts only where it names a material finding (#892).
   const pinning = new Set(pinned.filter(a => a.since === testsHead && ledger.get(a.finding) && ledger.get(a.finding).material).map(a => bareId(a.nodeid)))
-  const pinnedOnly = (x, key) => x.change === 'added' && pinning.has(key)
+  const pinnedOnly = (x, key) => changeOf(x) === 'added' && pinning.has(key)
   return [
-    ...t.changes.tests.filter(x => !adjustedOnly(x, bareId(x.nodeid)) && !pinnedOnly(x, bareId(x.nodeid))).map(x => `${x.nodeid} is ${x.change} ${since}`),
-    ...t.changes.support.filter(x => !adjustedOnly(x, supportKey(x))).map(x => `${supportKey(x)} is ${x.change} ${since}`),
+    ...t.changes.tests.filter(x => !adjustedOnly(x, bareId(x.nodeid)) && !pinnedOnly(x, bareId(x.nodeid))).map(x => `${x.nodeid} is ${changeOf(x)} ${since}`),
+    ...t.changes.support.filter(x => !adjustedOnly(x, supportKey(x))).map(x => `${supportKey(x)} is ${changeOf(x)} ${since}`),
   ]
 }
 
