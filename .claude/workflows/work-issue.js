@@ -951,8 +951,8 @@ const TESTS_CHECK_SCHEMA = {
 // (#482 slices 2 and 3).
 const withUnmarked = schema => ({
   ...schema,
-  required: [...schema.required, 'unmarkedByBuild', 'unmarkedError'],
-  properties: { ...schema.properties, unmarkedError: { type: 'string', description: 'empty unless that step\'s run of tools/changed_tests.py exited non-zero: what it printed on stderr' }, unmarkedByBuild: { type: 'array', items: { type: 'string' }, description: 'the markersRemoved the step naming it printed, copied exactly; empty where it failed' } },
+  required: [...schema.required, 'unmarkedByBuild', 'unmarkedError', 'stageChanges', 'stageChangesError'],
+  properties: { ...schema.properties, stageChanges: { ...CHANGES, description: 'what tools/changed_tests.py printed in the step on what failed before the stage\'s commits, copied exactly; empty lists where that step was not due or it failed' }, stageChangesError: { type: 'string', description: 'empty unless that run of it exited non-zero: what it printed on stderr' }, unmarkedError: { type: 'string', description: 'empty unless that step\'s run of tools/changed_tests.py exited non-zero: what it printed on stderr' }, unmarkedByBuild: { type: 'array', items: { type: 'string' }, description: 'the markersRemoved the step naming it printed, copied exactly; empty where it failed' } },
 })
 const TESTS_CHECK_SINCE_SCHEMA = {
   ...TESTS_CHECK_SCHEMA,
@@ -1176,11 +1176,11 @@ ${tests.length ? '' : 'Every change this round is a deletion or to support alone
 ${since ? `7. What has changed under tests/ since ${since}: run ${CHANGED_TESTS(since)}, with a Bash timeout of 600000 ms, and copy what it prints into changedSince, exactly, leaving nothing out. Where it exits non-zero, put what it printed on stderr in changedSinceError, and leave the lists in changedSince empty.
 ` : ''}
 ${testsHead ? `${since ? 8 : 7}. What the build has made pass: run ${CHANGED_TESTS(testsHead, true)}, with a Bash timeout of 600000 ms, and copy the markersRemoved it prints into unmarkedByBuild, exactly. Where it exits non-zero, put what it printed on stderr in unmarkedError, and leave unmarkedByBuild empty.
-${since ? 9 : 8}. What failed before this stage's own commits, only where failures[] holds anything: the build is unfinished, and what it has yet to put right is not this stage's to answer for. Make a throwaway checkout of the branch as it then stood:
+${since ? 9 : 8}. What failed before this stage's own commits, only where failures[] holds anything: the build is unfinished, and what it has yet to put right is not this stage's to answer for. First list what this stage has changed: run ${CHANGED_TESTS(stageStart())}, with a Bash timeout of 600000 ms, and copy the head, tests, support and markersRemoved it prints into stageChanges, exactly. Where it exits non-zero, put what it printed on stderr in stageChangesError, and leave the lists in stageChanges empty. Then make a throwaway checkout of the branch as it stood before those changes:
 
     git -C ${worktree} worktree remove --force ${worktree}-before 2>/dev/null; git -C ${worktree} worktree add --detach ${worktree}-before ${stageStart()}
 
-In it, run pytest <the files of every entry in failures[] that exist there> -q -rpfExX, as below but with cd ${worktree}-before in place of cd ${worktree}. Set failedBefore true on each entry whose case, by the same node id, or whose file, failed there too, and false on every other: a case that passed there, was xfailed there or was not there at all. Then remove it, however the run ended: git -C ${worktree} worktree remove --force ${worktree}-before.
+In it, run pytest <the files of every entry in failures[] that exist there> -q -rpfExX, as below but with cd ${worktree}-before in place of cd ${worktree}. A test stageChanges gives as moved stood there under its from: run that file, and look for its cases under that id. Set failedBefore true on each entry whose case, or whose file, failed there too, and false on every other: a case that passed there, was xfailed there or was not there at all. Then remove it, however the run ended: git -C ${worktree} worktree remove --force ${worktree}-before.
 ` : ''}
 Name any log file /tmp/work-issue-${issue}-tests-r${k}-<step>.log.
 
@@ -1416,7 +1416,24 @@ const outcomesOf = (t, nodeid) => {
 // Once the build has begun, a failure that was there before the stage's own commits is the build's to
 // put right, and the build's own tester finds it again: it is left out of the problems, and returned
 // as leftForBuild. Counting it held the stage to a build nobody had finished (#1233).
-const leftForBuild = t => testsHead && t ? (t.failures || []).filter(f => f.failedBefore) : []
+//
+// Never a test the stage itself has added or changed since, nor one that uses support it has: the
+// stage often runs because the build broke that very test, which then failed before whatever the
+// stage has made of it, and the build may not change it again. One only moved is as it was. Where
+// what the stage changed is not known, nothing is left out.
+const changedByStage = t => {
+  if (filled(t.stageChangesError) || !t.stageChanges || !filled(t.stageChanges.head)) return null
+  const changed = list => list.filter(x => changeOf(x) !== 'moved')
+  const support = new Set(changed(t.stageChanges.support).map(supportKey))
+  return new Set([
+    ...changed(t.stageChanges.tests).map(x => x.nodeid),
+    ...supportWritten.filter(x => support.has(supportKey(x))).flatMap(x => x.affects || []),
+  ].map(bareId))
+}
+const leftForBuild = t => {
+  const own = testsHead && t ? changedByStage(t) : null
+  return own ? t.failures.filter(f => f.failedBefore && !own.has(bareId(f.nodeid))) : []
+}
 const testsProblems = t => {
   if (t === undefined) return ['no test is changed yet']
   if (!t) return ['the tester returned nothing']
@@ -1425,8 +1442,9 @@ const testsProblems = t => {
   const left = new Set(leftForBuild(t))
   // A file the build has left unable to collect runs none of its tests.
   const uncollected = new Set([...left].map(f => f.nodeid).filter(id => !id.includes('::')))
+  const own = uncollected.size ? changedByStage(t) : null
   for (const w of written) {
-    if (w.change === 'deleted' || uncollected.has(fileOf(w.nodeid))) continue
+    if (w.change === 'deleted' || (uncollected.has(fileOf(w.nodeid)) && !own.has(bareId(w.nodeid)))) continue
     const outcomes = outcomesOf(t, w.nodeid)
     if (!outcomes.length || outcomes.includes('not run')) { problems.push(`${w.nodeid} was not run by the tester`); continue }
     const wrong = outcomes.filter(o => !['passed', 'xfailed'].includes(o))
