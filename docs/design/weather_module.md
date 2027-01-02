@@ -118,6 +118,7 @@ code to it.
 |---|---|---|
 | `phase_results` | `weather_draw_store` | a phase's draw, with its flag, in the draw's save; a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save; a deleted round's rows |
 | `forecast_messages` | `forecast_store` | a row as a post is recorded, dropped as its message is deleted, the withdrawal's deletions (`forecasts_withdrawn`) included; a deleted round's rows; every row when the bot is packed |
+| `forecast_withdrawals` | `withdrawal_store` | what an amendment changed, in the amendment's save; a deleted round's row; every row when the bot is packed |
 | `weather_pipeline_config` | `weather_settings_store` | one horizon, in a setting's save |
 | `rounds.phase1_done`, `rounds.phase2_done`, `rounds.phase3_done` | `weather_draw_store` | raised with the phase's draw, lowered with its withdrawal |
 | `rounds.mystery_notice_given` | `forecast_store` | raised in the save that goes before the notice's post; lowered as the notice's record is dropped, except under a clean-up and a division's or a season's cancellation (`forget_forecast_on` decides); the withdrawal's deletions lower it too, no notice being owed again with weather off for the season |

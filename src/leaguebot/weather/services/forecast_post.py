@@ -167,6 +167,12 @@ class ForecastPost(PostKind):
         draw, payload = read.draws[(round_id, phase)]
         first = read.draws.get((round_id, 1))
         role = rnd.division.mention_role_id
+        due_at = forecast_moments(facts.scheduled_at, read.weather.windows)[f"weather_p{phase}"]
+        amendment = read.weather.withdrawals.get(round_id)
+        # One drawn since an amendment is due no sooner than it, so that the amendment's notice
+        # goes up before it.
+        if amendment is not None and draw > amendment.draw_mark:
+            due_at = max(due_at, amendment.amended_at)
         return Wanted(
             new={"phase": phase, "draw": draw},
             edit={"round_number": facts.round_number, "role": role},
@@ -176,7 +182,7 @@ class ForecastPost(PostKind):
                 "first": None if first is None else json.loads(first[1]),
             },
             notify=(role,) if role else (),
-            due_at=forecast_moments(facts.scheduled_at, read.weather.windows)[f"weather_p{phase}"],
+            due_at=due_at,
         )
 
     def called(self, read: ForecastRead, subject: str) -> str:

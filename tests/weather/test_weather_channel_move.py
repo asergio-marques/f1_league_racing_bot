@@ -40,7 +40,6 @@ def _reply(asking) -> list[str]:
     return str(asking.edit_original_response.await_args_list[-1].kwargs["content"]).split("\n")
 
 
-@_NOT_MOVED
 @pytest.mark.parametrize("up", ["forecast as a picture", "forecast and withdrawn notice"])
 async def test_what_is_up_moves_with_the_channel(tmp_path, monkeypatch, up):
     """Pro's round 3 has its forecast as a picture, or its forecast and the notice that the others no

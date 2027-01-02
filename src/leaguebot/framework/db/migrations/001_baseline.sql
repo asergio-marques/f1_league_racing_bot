@@ -50,6 +50,19 @@ CREATE INDEX idx_phase_results_round ON phase_results(round_id);
 CREATE UNIQUE INDEX uq_phase_results_standing
     ON phase_results(round_id, phase_number) WHERE status = 'ACTIVE';
 
+-- forecast_withdrawals
+-- What a round's latest amendment changed, for the notice that its forecasts no longer stand. `notice`
+-- counts the notices owed for the round, so that a later amendment's is a new post. `draw_mark` is the
+-- round's newest draw and `amended_at` the time, as the amendment was saved: a forecast drawn after
+-- it, or a mystery round's notice first up from then on, takes the notice down.
+CREATE TABLE forecast_withdrawals (
+    round_id   INTEGER PRIMARY KEY REFERENCES rounds(id),
+    notice     INTEGER NOT NULL,
+    changes    TEXT    NOT NULL,  -- JSON: [field, old, new], in the values stored
+    draw_mark  INTEGER NOT NULL,
+    amended_at TEXT    NOT NULL
+);
+
 -- forecast_messages
 CREATE TABLE "forecast_messages" (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -51,6 +51,7 @@ TABLE_OWNER: dict[str, str] = {
     "signup_availability_slots": "signup", "signup_windows": "signup", "signup_records": "signup",
     # weather
     "weather_pipeline_config": "weather", "phase_results": "weather", "forecast_messages": "weather",
+    "forecast_withdrawals": "weather",
     # image
     "image_config": "image", "image_aspect_toggles": "image", "image_tier_colour": "image",
     "driver_portraits": "image", "image_season_config": "image",

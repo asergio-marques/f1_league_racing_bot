@@ -46,9 +46,6 @@ from tests.support.weather_posts import (
     weather_league,
 )
 
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True, reason="#1206: no forecast is put up from what the round should show yet")
-
 
 async def _refused_and_discarded(env, phase: int) -> None:
     """*phase* falls due while the bot may not post in Pro's forecast channel, and a league admin
@@ -344,7 +341,6 @@ async def test_a_forecast_stuck_as_its_draw_is_withdrawn_is_never_posted(tmp_pat
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 async def test_a_discarded_forecast_whose_phase_falls_due_again_goes_up(tmp_path, monkeypatch):
     """Phase 1's forecast is refused, and a league admin discards it. Four days before the race the
     round is moved to eight days away, so that its draw is withdrawn, and Phase 1's new moment then

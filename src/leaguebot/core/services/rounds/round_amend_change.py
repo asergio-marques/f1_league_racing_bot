@@ -629,7 +629,9 @@ def _round_change(
         # What each module's part of the judgement kept for the save: the phases weather withdraws
         # and whether attendance reopens the check-in.
         kept: dict[str, Any] = {}
-        for part in await round_amended.call(db, round_id, **verdict.kept):
+        for part in await round_amended.call(
+            db, round_id, changed=differences, now=stamp, **verdict.kept
+        ):
             kept.update(part or {})
         released: list[FollowOn] = []
         if any(field == "scheduled_at" for field, _ in ctx.payload["changes"]):

@@ -8,7 +8,7 @@ a round's phases come from `forecast_moments`, as the date check's do, so the tw
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 import aiosqlite
@@ -24,11 +24,13 @@ from leaguebot.core.services.seasons.season_service import (
     round_facts_among_on,
 )
 from leaguebot.framework.services.posting.post_kinds import ChannelOf
+from leaguebot.weather.models.forecast import Withdrawal
 from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.draw_guard import WeatherRound, weather_enabled_on
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 from leaguebot.weather.services.round_phases import phases_drawn_on
 from leaguebot.weather.services.weather_config_service import read_config_on, windows_of
+from leaguebot.weather.stores import withdrawal_store
 
 
 def round_subject(round_id: int) -> str:
@@ -60,6 +62,8 @@ class WeatherRounds:
     rounds: Mapping[int, WeatherRound]
     #: Those whose stored moment cannot be read.
     unreadable: frozenset[int] = frozenset()
+    #: What an amendment withdrew of each round that has had a forecast withdrawn.
+    withdrawals: Mapping[int, Withdrawal] = field(default_factory=dict)
 
 
 def nothing_stands(weather: WeatherRounds, rnd: WeatherRound, now: datetime) -> bool:
@@ -101,4 +105,7 @@ async def weather_rounds_on(
             continue
         rounds[round_id] = WeatherRound(
             each, division, drawn[round_id], channels[each.division_id])
-    return WeatherRounds(weather_on, windows, rounds, frozenset(unreadable))
+    return WeatherRounds(
+        weather_on, windows, rounds, frozenset(unreadable),
+        await withdrawal_store.of_rounds(db, sorted(rounds)),
+    )

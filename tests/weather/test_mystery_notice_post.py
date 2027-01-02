@@ -29,9 +29,6 @@ from tests.support.weather_posts import (
     weather_league,
 )
 
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True, reason="#1206: no mystery notice is put up from what the round should show yet")
-
 OTHER_TRACK = "Bahrain International Circuit"
 
 
@@ -76,7 +73,6 @@ async def test_a_mystery_round_moved_and_staying_one_keeps_its_notice(tmp_path, 
     assert [what for what, _channel, _message in env.events] == ["post"]
 
 
-@_NOT_COMPARED
 async def test_a_mystery_round_given_another_format_has_its_forecasts_instead(tmp_path):
     """A day before the race the notice is up, and the round is given the Normal format and a circuit.
     Phases 1 and 2 are drawn and logged, the forecast of Phase 2 goes up, the notice comes down, and

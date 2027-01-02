@@ -31,10 +31,6 @@ from tests.support.weather_posts import (
     weather_league,
 )
 
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True,
-    reason="#1206: no notice that the forecasts no longer stand is put up from what was withdrawn yet")
-
 OTHER_TRACK = "Bahrain International Circuit"
 FOLLOWS = "An updated forecast will be posted automatically."
 NONE_FOLLOWS = "It is now a mystery round, so no updated forecast will be posted."
@@ -63,7 +59,6 @@ async def _refused_and_discarded(env) -> None:
     env.pro.fails = None
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("league_has", ["pictures off", "pictures on", "no role for Pro"])
 async def test_a_withdrawn_forecast_gives_way_to_the_notice(tmp_path, monkeypatch, league_has):
     """Phase 1's forecast is up, as a picture where the league has them on. The round is moved to eight
@@ -90,7 +85,6 @@ async def test_a_withdrawn_forecast_gives_way_to_the_notice(tmp_path, monkeypatc
     assert env.pro.tries[-1].notifies == ([] if league_has == "no role for Pro" else [PRO_ROLE])
 
 
-@_NOT_COMPARED
 async def test_the_notice_names_the_round_by_the_number_its_amendment_gives_it(tmp_path):
     """Phase 1's forecast is up, and the round is moved past round 4, so that it becomes round 4. The
     forecast comes down, and the notice calls it round 4 and names the date alone."""
@@ -107,7 +101,6 @@ async def test_the_notice_names_the_round_by_the_number_its_amendment_gives_it(t
         f"Round 4 ({TRACK})", f"**Date:** {discord_ts(was)} → {discord_ts(env.race)}", FOLLOWS)]
 
 
-@_NOT_COMPARED
 async def test_the_notice_stays_beside_a_forecast_posted_again_until_the_next_is_given(tmp_path):
     """#1024: Phases 1 and 2 were given, and a day before the race the round is moved to four days away,
     so that Phase 1's forecast is posted again with the notice beside it. Both are there after a
@@ -128,7 +121,6 @@ async def test_the_notice_stays_beside_a_forecast_posted_again_until_the_next_is
     assert [what for what, _channel, _message in env.events[before:]] == ["post", "delete", "delete"]
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("amended", ["circuit", "format", "date"])
 async def test_a_later_amendment_replaces_the_notice(tmp_path, amended):
     """The notice is up, and no forecast. The round is amended again: its circuit, its format or its
@@ -153,7 +145,6 @@ async def test_a_later_amendment_replaces_the_notice(tmp_path, amended):
     assert env.pro.tries[-1].notifies == [PRO_ROLE]
 
 
-@_NOT_COMPARED
 async def test_a_later_amendment_replaces_the_notice_beside_a_forecast_too(tmp_path):
     """Phase 1's forecast stands again beside the notice. The round is moved an hour later, which
     withdraws nothing. The forecast stays as it is, and a new notice, naming the date alone and
@@ -175,7 +166,6 @@ async def test_a_later_amendment_replaces_the_notice_beside_a_forecast_too(tmp_p
     assert env.pro.tries[-1].notifies == [PRO_ROLE]
 
 
-@_NOT_COMPARED
 async def test_an_amendment_that_changes_nothing_by_the_time_it_runs_leaves_the_notice(tmp_path):
     """The notice is up, and no forecast. A league admin confirms an amendment of the round to another
     circuit, and the round has been given that circuit by the time it runs, so that it changes
@@ -193,7 +183,6 @@ async def test_an_amendment_that_changes_nothing_by_the_time_it_runs_leaves_the_
     assert len(env.pro.tries) == tried
 
 
-@_NOT_COMPARED
 async def test_the_notice_stays_up_where_the_next_forecast_is_not(tmp_path):
     """The notice is up as Phase 1 falls due again. Its forecast is refused, and the notice stays; a
     league admin discards the forecast, and it still stays. Phase 2's goes up, and the notice comes
@@ -212,7 +201,6 @@ async def test_the_notice_stays_up_where_the_next_forecast_is_not(tmp_path):
     assert showing(env.pro) == [2]
 
 
-@_NOT_COMPARED
 async def test_a_round_made_a_mystery_round_has_a_notice_that_promises_nothing(tmp_path):
     """Phase 1's forecast is up, and the round is made a mystery round and moved to eight days away. The
     notice names the date and the format, and says that no updated forecast will be posted. Moved
@@ -242,7 +230,6 @@ async def test_a_round_made_a_mystery_round_has_a_notice_that_promises_nothing(t
     assert showing(env.pro) == ["mystery"] and len(env.pro.tries) == tries
 
 
-@_NOT_COMPARED
 async def test_a_discarded_notice_comes_back_only_with_a_rearming(tmp_path):
     """Pro's forecast channel refuses posts as the round is moved to eight days away, and a league admin
     discards the notice. Neither a restart nor moving the round again, which withdraws nothing, puts
@@ -263,7 +250,6 @@ async def test_a_discarded_notice_comes_back_only_with_a_rearming(tmp_path):
     assert env.pro.tries[-1].notifies == []
 
 
-@_NOT_COMPARED
 async def test_a_notice_still_stuck_as_the_race_starts_promises_nothing(tmp_path):
     """The notice is refused until the race has started. It then goes up, naming the date, and no longer
     says that an updated forecast will be posted."""
@@ -282,7 +268,6 @@ async def test_a_notice_still_stuck_as_the_race_starts_promises_nothing(tmp_path
         f"Round 3 ({TRACK})", f"**Date:** {discord_ts(was)} → {discord_ts(env.race)}")]
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("sql, value, number, mention", [
     pytest.param("UPDATE rounds SET round_number = ? WHERE id = ?", (7, ROUND), 7, MENTION,
                  id="the round's number"),
@@ -307,7 +292,6 @@ async def test_the_notice_up_is_edited_where_the_round_s_number_changes(
     assert [what for what, _channel, _message in env.events[before:]] == ["edit"]
 
 
-@_NOT_COMPARED
 async def test_the_notice_still_up_comes_down_a_day_after_the_round(tmp_path):
     """The notice is up, and a league admin discards the forecast of every phase after it. It stays up
     through the race, comes down 24 hours after the round's start, and a restart does not bring it

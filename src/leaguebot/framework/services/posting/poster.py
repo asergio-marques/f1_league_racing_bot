@@ -717,6 +717,15 @@ async def held(db: aiosqlite.Connection, kind: str) -> frozenset[str]:
         if state not in (PostState.CLOSED, PostState.COMING_DOWN))
 
 
+async def issued(db: aiosqlite.Connection, kind: str) -> Mapping[str, Sequence[PostRecord]]:
+    """Every issue of every post of *kind*, by subject, each oldest first, read on *db*: for a kind
+    whose post answers to what has been up of another."""
+    found: dict[str, list[PostRecord]] = {}
+    for record in await post_store.of_kind(db, kind):
+        found.setdefault(record.subject, []).append(record)
+    return found
+
+
 async def bring_back(db: aiosqlite.Connection, subjects: Collection[str]) -> None:
     """Let each discarded post of *subjects* come back, in the save of *db*. The issue discarded is
     closed, and stays as what has been shown, so that it comes back mentioning nobody. Where an

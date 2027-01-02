@@ -30,7 +30,7 @@ from leaguebot.framework.services.posting.standing_post_handler import delete_st
 from leaguebot.core.services.seasons.season_service import round_facts_on
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
-from leaguebot.weather.stores import forecast_store, weather_draw_store
+from leaguebot.weather.stores import forecast_store, weather_draw_store, withdrawal_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.league_bot import LeagueBot
@@ -71,7 +71,7 @@ async def forget_forecast_on(
 
 async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> None:
     """Delete weather's rows of *round_ids* on *db*, committing nothing: the round's drawn phases
-    and the record of each forecast posted for it.
+    and the record of each forecast posted for it, and what an amendment withdrew.
 
     Core hands it the round ids as it deletes the rounds, in the delete's own save, so that the
     module's rows go with the round or not at all [ARC-DAT-019]. Only the rows go: a forecast
@@ -79,6 +79,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     """
     await forecast_store.delete_round_forecasts(db, round_ids)
     await weather_draw_store.delete_round_draws(db, round_ids)
+    await withdrawal_store.delete_of(db, round_ids)
 
 
 async def bot_packed_on(db: aiosqlite.Connection) -> None:
@@ -90,6 +91,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     and the drawn phases stay with their rounds.
     """
     await forecast_store.delete_all_forecasts(db)
+    await withdrawal_store.clear(db)
 
 
 # ---------------------------------------------------------------------------

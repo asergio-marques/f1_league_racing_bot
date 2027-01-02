@@ -1,8 +1,11 @@
-"""What a phase's draw gives back, as plain data."""
+"""What a phase's draw gives back, and what an amendment withdrew of a round's, as plain data."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
+from typing import Any
 
 
 class PhaseResultStatus(str, Enum):
@@ -35,3 +38,18 @@ class Drawn:
     blocked: bool = False
     earlier: int | None = None
     written: bool = False
+
+
+@dataclass(frozen=True)
+class Withdrawal:
+    """What the latest amendment to owe a round's notice changed (``forecast_withdrawals``).
+
+    *notice* counts the notices owed for the round. *changes* is ``[field, old, new]`` in the values
+    stored. *draw_mark* is the round's newest draw as the amendment was saved, at *amended_at*, so
+    that what is given after it can be told from what was given before.
+    """
+
+    notice: int
+    changes: Sequence[Sequence[Any]]
+    draw_mark: int
+    amended_at: datetime

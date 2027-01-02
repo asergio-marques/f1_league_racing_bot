@@ -99,6 +99,11 @@ class MysteryNoticePost(PostKind):
         due_at = _due_at(read, rnd)
         if due_at > read.now and subject not in read.held:
             return NOTHING
+        # A round made a mystery round inside its horizon is owed the notice from the amendment,
+        # whose own notice goes up before it.
+        amendment = read.weather.withdrawals.get(round_id)
+        if amendment is not None:
+            due_at = max(due_at, amendment.amended_at)
         return Wanted(
             new={},
             edit={"round_number": facts.round_number},

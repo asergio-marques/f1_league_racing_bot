@@ -5,7 +5,7 @@ part of the judgement: the two refusals for a forecast already posted, the note 
 amendment does to the forecasts, and the phases it withdraws, which weather keeps for the
 amendment's save (`phase_withdrawal.round_amended_on`). `judge_forecasts` is pure: the phases
 drawn are read by `amendment_judged`, on the connection core hands it. When the round is armed
-again, `round_armed` plans the deletions and the notice the round now owes of weather's and answers the forecasts'
+again, `round_armed` plans the deletions the round now owes of weather's and answers the forecasts'
 timers it wants armed, as `RoundLead` records (`forecast_leads`), less the phases it draws at once.
 Core arms them, holding no switch and no rule of weather's.
 """
@@ -13,7 +13,7 @@ Core arms them, holding no switch and no rule of weather's.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -23,13 +23,11 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.amendment import AmendmentPart, RoundArming
 from leaguebot.framework.models.change import PlannedStep
 from leaguebot.core.models.round import Round, RoundFormat, RoundLead
-from leaguebot.weather.models.forecast_kinds import INVALIDATION_NOTICE
 from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.forecast_leads import forecast_leads, forecast_moments
 from leaguebot.weather.services.draw_guard import weather_enabled_on
 from leaguebot.weather.services.forecast_changes import (
     DELETE_FORECAST,
-    NOTIFY_INVALIDATION,
 )
 from leaguebot.weather.services.round_phases import (
     PhasesDrawn,
@@ -162,27 +160,6 @@ async def _notice_stands_beside(db: aiosqlite.Connection, rnd: Round) -> bool:
     return await cursor.fetchone() is not None
 
 
-async def _notice_stands_alone(
-    db: aiosqlite.Connection, rnd: Round, changed: Sequence[Sequence[Any]]
-) -> bool:
-    """Whether an earlier amendment's invalidation notice is all that tells the division of *rnd*
-    where its forecasts stand: it is up, no updated forecast being out yet. A record of a phase no
-    longer drawn is no forecast beside it: that forecast was withdrawn, and a league admin
-    discarded its deletion. A mystery round whose own notice is posted, and which stays a mystery
-    round (*changed* names no format), has been told by that notice."""
-    cursor = await db.execute(
-        "SELECT phase_number FROM forecast_messages WHERE round_id = ?", (rnd.id,)
-    )
-    standing = {int(row["phase_number"]) for row in await cursor.fetchall()}
-    stays_mystery = rnd.format == RoundFormat.MYSTERY and all(
-        name != "format" for name, _old, _new in changed
-    )
-    if INVALIDATION_NOTICE not in standing or (stays_mystery and 0 in standing):
-        return False
-    drawn: Mapping[int, bool] = (await phases_drawn_on(db, [rnd.id])).get(rnd.id, {})
-    return not any(number in standing and drawn.get(number, False) for number in (1, 2, 3))
-
-
 async def round_armed(
     db: aiosqlite.Connection,
     round_id: int,
@@ -195,18 +172,13 @@ async def round_armed(
     """What weather owes the round armed again, read on *db* at the queue's clock *now*.
 
     The steps, in order: the deletion of a mystery round's notice where the round is none now,
-    whatever weather's switch (it is no forecast, and no invalidation notice is posted for it), the
-    deletion of each withdrawn forecast that was posted and the notice that
-    the forecasts no longer stand. A phase due at once is drawn by its draw step, and a mystery
-    round's notice owed at once is its own kind of post's (`mystery_notice_post`). The notice that
-    the forecasts no longer stand is planned
-    where a forecast was withdrawn, and where an earlier amendment's notice still stands with no
-    forecast beside it and this one changed something, the new notice replacing it, save for a
-    mystery round that stays one and whose own notice is posted. *kept* is what
-    weather's part of the save kept (`phase_withdrawal.round_amended_on`) with what the amendment
-    changed (``changed``), and is empty where the save was not made. The horizons are those the
-    judgement kept (`windows_kept`), read afresh where it kept none. The phases due are drawn by
-    their draw step, so the forecasts' timers skip them.
+    whatever weather's switch, and the deletion of each withdrawn forecast that was posted. A phase
+    due at once is drawn by its draw step; the notice that the forecasts no longer stand and a
+    mystery round's notice owed at once are their own kinds of post's (`withdrawn_notice_post`,
+    `mystery_notice_post`). *kept* is what weather's part of the save kept
+    (`phase_withdrawal.round_amended_on`), and is empty where the save was not made. The horizons
+    are those the judgement kept (`windows_kept`), read afresh where it kept none. The phases due
+    are drawn by their draw step, so the forecasts' timers skip them.
 
     The forecasts are armed only while weather is on, and not for a mystery round inside its first
     horizon, whose notice is given already or is its kind of post's to give, so that no timer
@@ -225,9 +197,6 @@ async def round_armed(
         db, rnd
     ) else []
     planned += [PlannedStep(DELETE_FORECAST, {"phase": n}) for n in posted]
-    changed = kept.get("changed", [])
-    if posted or (changed and await _notice_stands_alone(db, rnd, changed)):
-        planned.append(PlannedStep(NOTIFY_INVALIDATION, {"changed": changed}))
     armed = on and (rnd.format != RoundFormat.MYSTERY or first_horizon_ahead(rnd, weather, at))
     jobs: tuple[RoundLead, ...] | None = None
     if armed:
