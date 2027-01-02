@@ -7,11 +7,13 @@ moves in `test_post_moves.py`, and posts deleted by hand in `test_posts_deleted_
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 
 import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.stores import post_store
 from tests.framework.test_change_queue import _lines
 from tests.framework.test_change_queue_controls import _buttons
 from tests.support.change_queue import (
@@ -362,3 +364,36 @@ async def test_a_rearming_brings_back_a_discarded_post_and_none_deleted_by_hand(
     assert standing(posting_env.pro) == [RAIN]
     assert (await states(posting_env))[-1] == "UP"
     assert await states(posting_env, "round:4") == ["GONE"]
+
+
+@pytest.mark.parametrize("then", ["retried after ten minutes", "discarded"])
+async def test_a_post_whose_record_fails_is_not_left_untracked(
+    posting_env, monkeypatch, then,  # noqa: F811
+):
+    """Discord takes a bulletin and the save recording it fails. Ten minutes on, when Discord no
+    longer knows the tag, the next try takes that message down and posts again, so one stands and
+    is recorded. Discarded instead, the line in the log channel names the message left standing."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    record = post_store.put_up
+
+    async def _full(*_args, **_kwargs):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(post_store, "put_up", _full)
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    [first] = posting_env.pro.posted
+    monkeypatch.setattr(post_store, "put_up", record)
+
+    if then == "discarded":
+        await discard_job(posting_env.bot, lane=PRO)
+        assert await states(posting_env) == ["DISCARDED"]
+        assert any(f"/{PRO_CHANNEL}/{first.id}" in line for line in await _lines(posting_env))
+        return
+    posting_env.clock.advance(minutes=10)
+    await run_queue(posting_env.bot)
+
+    [stands] = posting_env.pro.posted
+    assert stands.id != first.id
+    [row_] = await post_rows(posting_env)
+    assert (row_["state"], row_["message_ids"]) == ("UP", [stands.id])

@@ -26,6 +26,9 @@ as Discord refuses that of a message deleted. The job notes that it is sending b
 note still there at the next try means the bot stopped, and past the few minutes Discord knows a
 tag for, the log channel says a second copy may stand.
 
+**A post sent whose record fails is sent again.** The job keeps the ids, so that the next try
+takes them down first and a Discard names them.
+
 **A post somebody else deletes is recorded as gone** and said so once (`_record_deleted`), in a
 save of the bot's own. The bot's own deletions are told apart by the record: what it takes down is
 marked as coming down first, and what an edit no longer needs is out of the record once the edit is
@@ -298,9 +301,11 @@ class Poster:
         """Post what should be up, where it still is not."""
         async with get_connection(ctx.db_path) as db:
             kind, records, answer = await self._looked(db, ctx)
-            if not isinstance(answer, Wanted) or Work.PUT_UP not in work_for(records, answer):
-                return StepResult(result={"dropped": True})
-            channel_id = await kind.channel.read(db, ctx.payload["queue"])
+            owed = isinstance(answer, Wanted) and Work.PUT_UP in work_for(records, answer)
+            channel_id = await kind.channel.read(db, ctx.payload["queue"]) if owed else None
+        if not isinstance(answer, Wanted) or not owed:
+            await self._remove_kept(ctx, dict(ctx.kept or {}))
+            return StepResult(result={"dropped": True})
         notify = () if _shown_before(records, answer) else answer.notify
         return await self._post(ctx, kind, channel_id, _facts(answer), notify, "posted")
 
@@ -330,8 +335,7 @@ class Poster:
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # The places before the last one tried were sent, and have been taken down again or
             # are about to be: Discord refuses the tag of a message deleted.
-            for place in places[:-1]:
-                kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+            _new_tags(kept, places[:-1])
             kept["new"] = left_standing(error).get("new", [])
             if channel is not None:
                 kept["channel_id"] = channel.id
@@ -344,6 +348,7 @@ class Poster:
         pictures = notice_pictures(drawn, default=ctx.payload["called"])
         return StepResult(
             result={
+                **_to_take_down(kept, sent, places),
                 "posted": sent, "channel_id": channel.id, "facts": facts,
                 **PictureLines((), pictures).result(),
             },
@@ -525,6 +530,7 @@ class Poster:
         async with get_connection(ctx.db_path) as db:
             kind, _records, moved, channel_id = await self._moving(db, ctx)
         if moved is None:
+            await self._remove_kept(ctx, dict(ctx.kept or {}))
             return StepResult(result={"dropped": True})
         standing: list[int] | None = None
         try:
@@ -596,8 +602,7 @@ class Poster:
                     nonce=self._tags(ctx, kept, places, first=index))
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # Discord refuses the tag of a message deleted, as those sent are about to be.
-            for place in places[:len(sent)]:
-                kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+            _new_tags(kept, places[:len(sent)])
             kept["new"] = []
             if channel is not None:
                 kept["channel_id"] = channel.id
@@ -607,8 +612,8 @@ class Poster:
                         together=delete_standings)
             raise self._failed(error, channel, f"{called} could not be moved", kept)
         return StepResult(
-            result={"posted": sent, "channel_id": channel.id, "facts": dict(moved.facts),
-                    "in_part": True},
+            result={**_to_take_down(kept, sent, places), "posted": sent,
+                    "channel_id": channel.id, "facts": dict(moved.facts), "in_part": True},
             lines=(second_copy_line(called, channel.mention),) if kept["doubt"] else (),
         )
 
@@ -667,8 +672,7 @@ class Poster:
             # What the edit sent beyond the messages that stood has been taken down again: all
             # it tried, save one whose own send failed, whose tag is kept.
             answered = sent_before(error)
-            for place in places if answered is None else places[:answered]:
-                kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+            _new_tags(kept, places if answered is None else places[:answered])
             raise self._failed(
                 error, channel, f"{called} could not be edited", kept,
                 notice=(
@@ -890,6 +894,23 @@ def _stopped_long_ago(ctx: StepContext) -> bool:
     the message again."""
     noted = (ctx.kept or {}).get("sending")
     return noted is not None and ctx.now - datetime.fromisoformat(noted) > _TAG_KNOWN_FOR
+
+
+def _new_tags(kept: dict[str, Any], places: Sequence[int]) -> None:
+    """Give a new tag to each of *places*, whose message was sent and is deleted: Discord refuses
+    that of a message deleted."""
+    for place in places:
+        kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+
+
+def _to_take_down(
+    kept: Mapping[str, Any], sent: Sequence[int], places: Sequence[int]
+) -> dict[str, Any]:
+    """What a try after a record that failed needs of one that sent *sent* at *places*: the ids
+    to delete first, and new tags for what it sends in their place."""
+    after = {"tags": dict(kept["tags"])}
+    _new_tags(after, places)
+    return {"new": list(sent), "tags": after["tags"], "doubt": kept["doubt"]}
 
 
 def _facts(wanted: Wanted) -> dict[str, Any]:
