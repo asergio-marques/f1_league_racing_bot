@@ -62,9 +62,9 @@ class CancellationNotices:
 
     *steps* are planned before the rounds-called-off modules' `with_division` steps (today,
     attendance's check-in notice, so that it precedes attendance's own take-down of the call);
-    *after_with_division* are planned after them (today, weather's forecast note and results'
-    results note). Kept apart so that core places each where today's order puts it without
-    naming which module's job either is.
+    *after_with_division* are planned after them (today, results' note and its standings
+    redraw). Kept apart so that core places each where today's order puts it without naming
+    which module's job either is.
     """
 
     steps: tuple[PlannedStep, ...] = ()

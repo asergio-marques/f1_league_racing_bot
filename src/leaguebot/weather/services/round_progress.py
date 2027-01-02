@@ -5,7 +5,7 @@ Core's `round_progress_read` hook asks each module for its progress of the round
 [ARC-MOD-003]; core lays the status out and writes each step, and weather only says where each
 step stands. Weather hands back, for each round, the heading "Forecasts" with no word of its own
 for the round, and its steps in order: Phases 1 to 3 and the clean-up, or a mystery round's
-notice and the clean-up, keyed by the kind of job each is armed under.
+notice and the clean-up, keyed by the kind each goes by with `/test-mode advance` (`ADVANCE_KINDS`).
 
 A phase is done once drawn. A notice is done once it is up or has been given up, and one taken down
 for a change to the round is still to come (`RoundPosts.given`). The clean-up is done once no

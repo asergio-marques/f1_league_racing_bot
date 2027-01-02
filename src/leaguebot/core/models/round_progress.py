@@ -3,7 +3,7 @@
 A module hands core, for each round it was handed, a `RoundProgress`: its own heading
 ("Forecasts", "Check-in", "Results"), its own word for where the round stands in it where it has
 one, and its steps in order, each named in the module's own words and keyed by the kind of job it
-is armed under, so that core names no kind of timer. Core lays the lines out, writes each step's
+goes by, so that core names no kind of timer. Core lays the lines out, writes each step's
 mark and judges a step with no timer; the module only says where each step stands.
 
 Like `RoundLead`, the records name no module and hold no behaviour.
@@ -38,7 +38,7 @@ class SessionState(Enum):
 @dataclass(frozen=True)
 class StepProgress:
     """One step of a round as a module words it: its *label* ("Phase 1", "Call"), the *kind* of
-    round job it is armed under and its *state*."""
+    round job it goes by and its *state*."""
 
     label: str
     kind: str

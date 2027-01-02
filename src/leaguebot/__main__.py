@@ -1541,9 +1541,9 @@ def _sign_up_to_starting(bot: LeagueBot) -> None:
     Core's own steps come first, in the order they run: the season-review prompts a previous run
     left standing, then the hub, then the confirmations the last run left open, recorded as lapsed.
     Then each module's steps, the modules in the order the core
-    specification lists them (signup, results, attendance, weather, image), each under its switch
-    key, the name its switch reader is signed up under (`images` for the image module); a module
-    that is off is passed over in its turn. The order of a module's own steps is the module's. The
+    specification lists them (signup, results, attendance, image; weather has no step of its
+    own), each under its switch key, the name its switch reader is signed up under (`images` for
+    the image module); a module that is off is passed over in its turn. The order of a module's own steps is the module's. The
     scheduler is started paused before the first and resumed after the last, so no scheduled job
     runs while these do; each recovery is looked up when its step runs, so a step stands for that
     function and no other.

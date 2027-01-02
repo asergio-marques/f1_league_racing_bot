@@ -4,7 +4,7 @@ Core lays the status out and the modules mark it. Core reads the season, its div
 rounds; each module that is on hands back, through the `round_progress_read` hook, its own
 progress of each round as a record (`RoundProgress`): its heading, its own word for where the
 round stands and its steps, each done, pending, passed over or in hand on the change queue, keyed
-by the kind of job it is armed under. Core names no kind of timer and writes every step's mark.
+by the kind of job it goes by. Core names no kind of timer and writes every step's mark.
 
 A division's next round is its first round by date that is still to be raced: not called off,
 its race ahead of *now* and its results not begun, a mystery round included, so that under test

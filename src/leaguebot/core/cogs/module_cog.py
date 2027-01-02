@@ -313,9 +313,9 @@ class ModuleCog(commands.Cog):
     async def _disable_weather(
         self, interaction: discord.Interaction
     ) -> None:
-        # The switch-off is weather's own change on the queue: it lowers the flag
-        # and writes its audit entry in one save, then removes the season's weather jobs in a
-        # step of its own. This asks for it and does nothing else.
+        # The switch-off is weather's own change on the queue: it lowers the flag, writes its
+        # audit entry and says what becomes of the forecasts up in one save, and weather sets no
+        # timer to remove. This asks for it and does nothing else.
         await self.bot.change_queue.ask(
             module_off("weather"),
             {},

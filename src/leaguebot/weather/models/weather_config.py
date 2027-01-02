@@ -8,8 +8,8 @@ class WeatherPipelineConfig:
     """The league's configurable phase horizons for the weather pipeline.
 
     The defaults are the packaged horizons: Phase 1 at T−5 days, Phase 2 at T−2 days, Phase 3 at
-    T−2 hours. Core arms nothing by them: a round's forecasts are armed at the league's own
-    horizons (`forecast_leads`).
+    T−2 hours. Nothing is timed by these defaults: a round's forecasts fall due at the league's
+    own horizons (`forecast_leads`).
     """
 
     phase_1_days: int = 5
