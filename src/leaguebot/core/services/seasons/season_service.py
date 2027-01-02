@@ -964,8 +964,9 @@ async def end_round_not_held_on(
     of a round called off is planned through, on *db*, for the round's scope and the round
     (``round_id``, ``division_id``, ``division_name``, ``season_id``, ``season_number``,
     ``round_number`` and ``track_name``), as the three cancellations call it, and gives what its
-    subscribers planned beside the status the round ended from and that same target. The caller turns the notices
-    into jobs; this plans none.
+    subscribers planned beside the status the round ended from and that same target. A subscriber
+    may also hand back log lines for the save to write. The caller turns the notices into jobs and
+    writes the lines; this plans none and writes none of them.
 
     Returns None where nothing was moved, and calls no subscriber.
     """

@@ -746,23 +746,21 @@ scheduler").
 arms and cancels a round's jobs, removes any stale season-end job, and reads test mode's pending
 jobs and queued events, through the scheduler's generic calls. A round's job is named from the
 round's id and its kind (`_round_job_suffix`), never from its number, since a renumbering would let
-one
-round's jobs overwrite another's. The services that arm or cancel a round's jobs are
-handed it by the builder, a module's wiring or a cog; the cogs, the wirings and the builder alone
-read `bot.round_jobs`. It is handed the database path as well as the scheduler, to read the rounds
-it cancels for (`cancel_live_rounds`, which nothing asks now: weather's switch-off has no timer to
-remove). It holds
-the scheduler under a name other than `_scheduler`, which the check that nothing reaches past the
-scheduler reads as a reach wherever it appears outside the scheduler.
+one round's jobs overwrite another's. The services that arm or cancel a round's jobs are handed it
+by the builder, a module's wiring or a cog; the cogs, the wirings and the builder alone read
+`bot.round_jobs`. It is handed the database path as well as the scheduler, to read the rounds it
+cancels for (`cancel_live_rounds`, which nothing asks now: weather's switch-off has no timer to
+remove). It holds the scheduler under a name other than `_scheduler`, which the check that nothing
+reaches past the scheduler reads as a reach wherever it appears outside the scheduler.
 
 **A module signs up which of its kinds a round called off keeps** (`sign_up_kinds`'s
-`kept_when_called_off`, read back as `kept_kinds`). Core names none: attendance marks its call
-and results the round's own time, because each of those posts a notice of its own in the post's
-place, at the post's moment, and so needs its timer. A round's cancellation removes the others
-(`only`, the kinds less the kept) and leaves the two to find the round called off when they fall
-due; no new kind of timer carries a notice, so the restart rule that each handler judges its own
-moment from the database holds for it as for any timer. Weather signs up no kind: its note of a
-round called off is worked out from what is saved, as every post of its is (`weather_module.md`).
+`kept_when_called_off`, read back as `kept_kinds`). Core names none: attendance marks its call and
+results the round's own time, because each of those posts a notice of its own in the post's place,
+at the post's moment, and so needs its timer. A round's cancellation removes the others (`only`, the
+kinds less the kept) and leaves the two to find the round called off when they fall due; no new kind
+of timer carries a notice, so the restart rule that each handler judges its own moment from the
+database holds for it as for any timer. Weather signs up no kind: its note of a round called off is
+worked out from what is saved, as every post of its is (`weather_module.md`).
 
 A module's own standing job is its module's [ARC-TIM-012].
 

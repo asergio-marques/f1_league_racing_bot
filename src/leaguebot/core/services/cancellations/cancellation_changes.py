@@ -426,8 +426,8 @@ async def _notices_planned_by_the_modules(
     only the notice already due (`cancellation_notices`).
 
     Returns the steps planned before the rounds-called-off modules' `with_division` steps, and
-    those planned after, each in that order, and the log lines the save writes: today, attendance's check-in notice before, and
-    after, attendance's sheet, results' note and results' standings.
+    those planned after, each in that order, and the log lines the save writes: today, attendance's
+    check-in notice before, and after, attendance's sheet, results' note and results' standings.
     """
     steps: list[PlannedStep] = []
     after: list[PlannedStep] = []

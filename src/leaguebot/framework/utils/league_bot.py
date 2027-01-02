@@ -281,9 +281,10 @@ class LeagueBot(commands.Bot):
     #: signing up its part: what stands in the way (each hands back a refusal or None), the rounds
     #: concerned, each marked called off or not, inside the save (each hands back the steps it
     #: plans), the notices told of a division, inside the save for each division told (each hands
-    #: back the steps it plans for its own notice), and the steps a module plans (each hands back
-    #: its step definitions by name). The builder makes them and hands them to the three
-    #: cancellations and results' not-held round end [ARC-MOD-003].
+    #: back the steps it plans for its own notice, and may hand back log lines for the save to
+    #: write), and the steps a module plans (each hands back its step definitions by name). The
+    #: builder makes them and hands them to the three cancellations and results' not-held round
+    #: end [ARC-MOD-003].
     cancellation_refused: AwaitedHook
     rounds_called_off: AwaitedHook
     cancellation_notices: AwaitedHook
