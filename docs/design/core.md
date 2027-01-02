@@ -1404,8 +1404,10 @@ purge` (`core.test_mode_purge`, `test_mode_purge_change`) carries out the core s
 "Clearing the bot's posts", which holds its rules. Each table is its owner's alone [ARC-DAT-009], so
 core asks every part for the ids of the messages it holds through `held_messages_read`: core's own
 (the hub panel, the lineups, the calendars, the review prompts and the reports under them, and the
-stop notices still standing, read through `queue_records.notice_message_ids_on`) and each module's
-from its own service, whatever its switch, in any season. A guard test ties every column whose name
+stop notices still standing, read through `queue_records.notice_message_ids_on`), the framework's
+every message of every post the shared part holds a record of (`poster.held_messages`, weather's
+forecasts and notices among them), and each module's from its own service, whatever its switch, in
+any season. A guard test ties every column whose name
 records a message id, and one named by hand, to one of those readers, so such a column added later
 fails the suite until a reader holds it. The spec's button rule is applied in `purgeable` itself,
 since no part's reader holds the ids of a signup wizard's questions: a driver's signup-channel
