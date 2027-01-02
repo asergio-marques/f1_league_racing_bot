@@ -34,7 +34,9 @@ facts, whatever it sent itself, so that comparing puts the message right.
 **A message in doubt is got back only by a try under its tag, to its channel, while Discord still
 knows the tag.** A job that ends without having got it back says so, as does its Discard: the
 message may stand with no record of it, and the bot cannot find it. So it does where the job sends
-nothing, posts to another channel, sends fewer messages, or comes too late.
+nothing, posts to another channel, sends fewer messages, or comes too late. Where the job has
+posted to that message's own channel, the line says that the post is up and that a second copy may
+stand.
 
 **A post sent whose record fails is sent again.** The job keeps the ids, so that the next try
 takes them down first and a Discard names them.
@@ -125,6 +127,7 @@ from leaguebot.framework.utils.log_lines import (
     notice_pictures,
     deleted_by_hand_line,
     picture_notices_line,
+    earlier_try_line,
     posted_as_text_line,
     second_copy_line,
     unknown_post_line,
@@ -1095,14 +1098,19 @@ def _stray_lines(
     called: str, doubts: Sequence[Mapping[str, Any]], channel_id: int, places: Sequence[int]
 ) -> list[str]:
     """The log channel's lines for the *doubts* a job leaves unsettled once it has sent the
-    messages at *places* to *channel_id*: where it sent again what the bot stopped on, that a
-    second copy may stand, and else that a message may stand in the channel it was sent to."""
-    return list(dict.fromkeys(
-        second_copy_line(called, f"<#{each['channel_id']}>")
-        if each["stopped"] and each["channel_id"] == channel_id and each["place"] in places
-        else unknown_post_line(called, f"<#{each['channel_id']}>")
-        for each in doubts
-    ))
+    messages at *places* to *channel_id*: for one sent to that channel, that a second copy may
+    stand beside the post, saying so where the bot stopped while sending it, and else that a
+    message may stand in the channel it was sent to."""
+
+    def _line(doubt: Mapping[str, Any]) -> str:
+        channel = f"<#{doubt['channel_id']}>"
+        if doubt["channel_id"] != channel_id:
+            return unknown_post_line(called, channel)
+        if doubt["stopped"] and doubt["place"] in places:
+            return second_copy_line(called, channel)
+        return earlier_try_line(called, channel)
+
+    return list(dict.fromkeys(_line(each) for each in doubts))
 
 
 def _taken_down(

@@ -890,6 +890,17 @@ def unknown_post_line(called: str, channel: str) -> str:
     )
 
 
+def earlier_try_line(called: str, channel: str) -> str:
+    """The log channel's line where the bot, not knowing whether Discord took an earlier try of
+    *called*, has since posted it in the same channel: a second copy, or part of one, may stand in
+    *channel*."""
+    return (
+        f"⚠️ The bot did not learn whether Discord took an earlier try of {called}, which is now "
+        f"up, so a second copy, or part of one, may stand in {channel}: delete it by hand if there "
+        f"is one."
+    )
+
+
 def unworked_post_line(called: str) -> str:
     """The log channel's line where a bug stopped the bot working out what *called* should show."""
     return (

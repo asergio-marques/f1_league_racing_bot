@@ -500,7 +500,7 @@ async def test_a_post_which_may_stand_unrecorded_is_said_in_the_log_channel(post
 async def test_a_message_lost_in_an_outage_is_said_once_the_post_goes_up(posting_env):  # noqa: F811
     """Discord takes a bulletin and its answer is lost, and the next two tries do not reach it. The
     one after them, eleven minutes on, goes through: Discord no longer knows the tag, so two stand,
-    and a line in the log channel says that one may stand unrecorded."""
+    and a line in the log channel says that it is up and that a second copy may stand."""
     post_queue(posting_env, bulletin_kind(Bulletins()))
     posting_env.pro.loses_the_answer = TimeoutError()
     await save_bulletin(posting_env)
@@ -516,13 +516,14 @@ async def test_a_message_lost_in_an_outage_is_said_once_the_post_goes_up(posting
 
     assert standing(posting_env.pro) == [RAIN, RAIN]
     [said] = [line for line in await _lines(posting_env) if "may stand" in line]
-    assert f"<#{PRO_CHANNEL}>" in said
+    assert "which is now up" in said and "second copy" in said and f"<#{PRO_CHANNEL}>" in said
 
 
 async def test_a_message_a_shorter_post_does_not_send_again_is_said(posting_env):  # noqa: F811
     """A bulletin's picture cannot be drawn, so it goes up as text in three messages, and the
     answer for the third is lost. At the next try the picture is drawn and one message does. The
-    third of the text still stands above it, and a line in the log channel says that one may."""
+    third of the text still stands above it, and a line in the log channel says that the bulletin is
+    up and that a second copy, or part of one, may stand."""
     world = Bulletins(picture=RuntimeError("no rasteriser"))
     post_queue(posting_env, bulletin_kind(world))
     lost: list[bool] = []
@@ -542,7 +543,7 @@ async def test_a_message_a_shorter_post_does_not_send_again_is_said(posting_env)
 
     assert len(standing(posting_env.pro)) == 2
     [said] = [line for line in await _lines(posting_env) if "may stand" in line]
-    assert f"<#{PRO_CHANNEL}>" in said
+    assert "which is now up" in said and "part of one" in said and f"<#{PRO_CHANNEL}>" in said
 
 
 async def test_a_post_the_bot_stopped_on_long_ago_is_still_said_after_a_refused_try(posting_env):  # noqa: F811
