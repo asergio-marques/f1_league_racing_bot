@@ -41,8 +41,13 @@ PHASE_1, PHASE_2, PHASE_3 = (1, "weather_p1"), (2, "weather_p2"), (3, "weather_p
                  id="a mystery round's notice still to post"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "UP"}}, [CLEAN_UP], [],
                  id="a mystery round's notice posted and still up"),
-    pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "CLOSED"}}, [], [],
+    pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "CLOSED"},
+                         "taken_down_early": True}, [], [],
                  id="a mystery round's notice posted and taken down"),
+    pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "CLOSED"}}, [NOTICE], [],
+                 id="a mystery round again after another format",
+                 marks=pytest.mark.xfail(strict=True, reason="#1206: a notice owed again is taken "
+                                         "as given, and the advance does not offer it")),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "DISCARDED"}}, [], [],
                  id="a mystery round's notice discarded"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "WAITING"}}, [], [],
@@ -87,8 +92,11 @@ async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
     Weather hands back each of Phases 1 to 3 not yet drawn (a mystery round's notice in their place),
     and the clean-up while a forecast, a mystery round's notice, the notice that its forecasts no
     longer stand or a cancelled round's note is up. It hands back no step called already, no notice
-    or note given and still stuck, and no post coming down already. It hands back no notice or note that was discarded, or whose division has no
-    forecast channel, as giving it would do nothing; a phase is drawn all the same. Of a raced round,
+    or note given and still stuck, and no post coming down already. It hands back no notice or note
+    that was discarded, or whose division has no forecast channel, as giving it would do nothing; a
+    phase is drawn all the same. A mystery round's notice that came down as the round was given
+    another format is handed back once the round is a mystery round again, as it is owed again; one
+    the advance command took down before its time is not. Of a raced round,
     the phases not drawn are passed over instead, though its clean-up is still to come. Of a round
     cancelled on its own, it hands back its first step alone, in whose place its note goes, until the
     note is given (#757). While weather is off, it hands back nothing."""

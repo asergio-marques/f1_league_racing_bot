@@ -140,13 +140,14 @@ def league_channel(env: Any, channel_id: int) -> Any:
 async def one_round(
     db_path: str, race: datetime, *, weather_on: bool = True, format: str = "NORMAL",
     done: tuple[int, ...] = (), reached: tuple[int, ...] = (), posts: dict[str, str] | None = None,
-    called_off: bool = False, channel: bool = True,
+    called_off: bool = False, channel: bool = True, taken_down_early: bool = False,
 ) -> None:
     """A league with one round, round 1 (Bahrain) of Division A in the season being raced, its race at
     *race*, with weather on or off. The phases in *done* are drawn and those in *reached* due and not
     drawn yet; *posts* is the round's posts, each kind's with its state, and one that waits
     has no message. The round is cancelled on its own where *called_off*, and the division's forecast
-    channel is set where *channel*."""
+    channel is set where *channel*. Where *taken_down_early*, the advance command gave the taking down
+    of the round's posts, which is otherwise due a day after the race."""
     before = {1: timedelta(days=5), 2: timedelta(days=2), 3: timedelta(hours=2)}
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -169,6 +170,11 @@ async def one_round(
                 "INSERT INTO timed_steps (kind, subject, due_at, state) VALUES (?, ?, ?, ?)",
                 (DRAW, phase_subject(1, phase), (race - before[phase]).isoformat(),
                  "DONE" if phase in done else "REACHED"))
+        if taken_down_early:
+            await db.execute(
+                "INSERT INTO timed_steps (kind, subject, due_at, state) VALUES (?, ?, ?, 'DONE')",
+                ("weather.taken_down_early", round_subject(1),
+                 (race + timedelta(days=1)).isoformat()))
         for message_id, (kind, state) in enumerate((posts or {}).items(), start=801):
             await db.execute(
                 "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
