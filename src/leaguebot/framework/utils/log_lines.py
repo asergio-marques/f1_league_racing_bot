@@ -872,8 +872,9 @@ def picture_notices_line(called: str, notices: Sequence[str]) -> str:
 
 
 def second_copy_line(called: str, channel: str) -> str:
-    """The log channel's line where the bot stopped while posting *called*, and was gone too long
-    for Discord to know the message again: it may stand twice in *channel*."""
+    """The log channel's line where the bot stopped while posting *called*, was gone too long for
+    Discord to know the message again, and posted it in the same channel: it may stand twice in
+    *channel*."""
     return (
         f"⚠️ The bot stopped while it was posting {called}, so a second copy may stand in "
         f"{channel}: delete it by hand if there is one."
@@ -882,7 +883,7 @@ def second_copy_line(called: str, channel: str) -> str:
 
 def unknown_post_line(called: str, channel: str) -> str:
     """The log channel's line where the bot, not knowing whether Discord took *called*, ends its
-    job sending nothing: it may stand in *channel* unrecorded."""
+    job without having got the message back: it may stand in *channel* unrecorded."""
     return (
         f"⚠️ The bot did not learn whether Discord took {called}, so it may stand in {channel} "
         f"with no record of it: delete it by hand if it is there."

@@ -27,11 +27,14 @@ note still there at the next try means the bot stopped, and past the few minutes
 tag for, the log channel says a second copy may stand.
 
 **What goes out under a tag is what Discord gives back for it.** Where it is not known whether
-Discord took a message (its answer lost, or a stop), the job keeps the facts it sent. A later try
-under that tag records those, whatever it sent itself, so that comparing puts the message right.
+Discord took a message (its answer lost, or a stop), the job keeps its tag, the channel it was
+sent to, when it was first sent and the facts sent. A later try under that tag records those
+facts, whatever it sent itself, so that comparing puts the message right.
 
-**A job that ends sending nothing while a message is in doubt says so**, as does its Discard: the
-message may stand with no record of it, and the bot cannot find it.
+**A message in doubt is got back only by a try under its tag, to its channel, while Discord still
+knows the tag.** A job that ends without having got it back says so, as does its Discard: the
+message may stand with no record of it, and the bot cannot find it. So it does where the job sends
+nothing, posts to another channel, sends fewer messages, or comes too late.
 
 **A post sent whose record fails is sent again.** The job keeps the ids, so that the next try
 takes them down first and a Discard names them.
@@ -66,6 +69,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
+import aiohttp
 import aiosqlite
 import discord
 
@@ -109,7 +113,7 @@ from leaguebot.framework.services.queue.job_kinds import (
     Payload,
     PostJob,
     SaveJob,
-    doubted_channel,
+    doubted_channels,
 )
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.stores import post_store, queue_store, step_store
@@ -317,7 +321,7 @@ class Poster:
         payload = ctx.payload
         bound = channel_id or await kind.channel.read(db, payload["queue"])
         await queue_store.keep_result(db, ctx.change_id, {
-            **(ctx.kept or {}), "under": _doubted(ctx),
+            **(ctx.kept or {}), "doubts": _doubts(ctx),
             "sending": ctx.now.isoformat(), "sending_facts": dict(facts), "bound_for": bound,
         })
         waiting = [each for each in records if each.state is PostState.WAITING]
@@ -352,7 +356,6 @@ class Poster:
         # What the job keeps for its next try. A note that it was sending is left off: a try
         # that fails says so itself.
         kept = _carried(ctx)
-        kept["under"] = under = _doubted(ctx)
         # A try that fails is made again at once when the queue's posts go elsewhere.
         kept["bound_for"] = channel_id
         await self._remove_kept(ctx, kept)
@@ -372,25 +375,27 @@ class Poster:
                 sent, lines = await self._send(
                     ctx, kind, channel, facts, notify, kept, places, missed, undrawn, drawn)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
-            # The places before the last one tried were sent, and have been taken down again or
-            # are about to be: Discord refuses the tag of a message deleted.
-            _new_tags(kept, places[:-1])
-            if places and not _refused(error):
-                under.setdefault(str(places[-1]), facts)
             kept["new"] = left_standing(error).get("new", [])
             if channel is not None:
                 kept["channel_id"] = channel.id
+                # The places before the last one tried were sent, and have been taken down again
+                # or are about to be.
+                _taken_down(ctx, kept, places[:-1], channel.id)
+                if places and not _refused(error):
+                    _note_doubt(ctx, kept, places[-1], channel.id, facts)
             raise self._failed(
                 error, channel, f"{ctx.payload['called']} could not be {done}", kept,
                 notice=_both_failed(missed, undrawn),
             )
-        if kept["doubt"]:
-            lines.append(second_copy_line(ctx.payload["called"], channel.mention))
+        shown = _shown(ctx, kept, places, facts, channel.id)
+        after = _to_take_down(ctx, kept, sent, places, channel.id)
+        lines.extend(
+            _stray_lines(ctx.payload["called"], after["doubts"], channel.id, places))
         pictures = notice_pictures(drawn, default=ctx.payload["called"])
         return StepResult(
             result={
-                **_to_take_down(kept, sent, places),
-                "posted": sent, "channel_id": channel.id, "facts": _shown(under, places, facts),
+                **after,
+                "posted": sent, "channel_id": channel.id, "facts": shown,
                 **PictureLines((), pictures).result(),
             },
             lines=tuple(lines),
@@ -404,11 +409,17 @@ class Poster:
         """Delete every message of *sent*, which stand out of order, and give each of *places* a
         new tag, so that the caller sends them again in order [COR-CHN-031]. Discord gives back by
         its tag a message whose answer was lost, which then stands above those sent since. Raises
-        where one cannot be deleted, noting on the failure those left."""
-        left, failures = await delete_several(
-            channel, sent, now=ctx.now, one=delete_standing, together=delete_standings)
-        _new_tags(kept, places)
-        places.clear()
+        where one cannot be deleted, noting on the failure those left, which is every one where
+        what was deleted is not known."""
+        try:
+            left, failures = await delete_several(
+                channel, sent, now=ctx.now, one=delete_standing, together=delete_standings)
+        except Exception as error:
+            note_left_standing(error, channel.id, sent)
+            raise
+        finally:
+            _taken_down(ctx, kept, places, channel.id)
+            places.clear()
         if left:
             note_left_standing(failures[0], channel.id, left)
             raise failures[0]
@@ -467,7 +478,7 @@ class Poster:
         def _tag(index: int) -> str:
             place = first + index
             places.append(place)
-            return f"{ctx.change_id}-{place}-{kept['tags'].get(str(place), 0)}"
+            return _tag_of(ctx, kept, place)
 
         return _tag
 
@@ -667,20 +678,27 @@ class Poster:
                 sent.clear()
                 await _copy(channel, originals)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
-            # Discord refuses the tag of a message deleted, as those sent are about to be.
-            _new_tags(kept, places[:len(sent)])
             kept["new"] = []
             if channel is not None:
                 kept["channel_id"] = channel.id
+                # Those sent are about to be deleted.
+                _taken_down(ctx, kept, places[:len(sent)], channel.id)
+                if len(places) > len(sent) and not _refused(error):
+                    _note_doubt(ctx, kept, places[len(sent)], channel.id, dict(moved.facts))
                 if sent:
-                    kept["new"], _failures = await delete_several(
-                        channel, sent, now=ctx.now, one=delete_standing,
-                        together=delete_standings)
+                    try:
+                        kept["new"], _failures = await delete_several(
+                            channel, sent, now=ctx.now, one=delete_standing,
+                            together=delete_standings)
+                    except (aiohttp.ClientError, OSError):  # a timeout is an OSError
+                        log.exception("could not take down what a move of %s sent", called)
+                        kept["new"] = list(sent)
             raise self._failed(error, channel, f"{called} could not be moved", kept)
+        after = _to_take_down(ctx, kept, sent, places, channel.id)
         return StepResult(
-            result={**_to_take_down(kept, sent, places), "posted": sent,
+            result={**after, "posted": sent,
                     "channel_id": channel.id, "facts": dict(moved.facts), "in_part": True},
-            lines=(second_copy_line(called, channel.mention),) if kept["doubt"] else (),
+            lines=tuple(_stray_lines(called, after["doubts"], channel.id, places)),
         )
 
     async def _record_move(
@@ -718,9 +736,7 @@ class Poster:
         # that need a new post.
         latest = [each for each in records if each.state is not PostState.WAITING][-1]
         facts = _facts(answer) if up is latest else {**up.facts, **answer.edit}
-        kept = dict(ctx.kept or {})
-        kept["tags"] = dict(kept.get("tags") or {})
-        kept["under"] = under = _doubted(ctx)
+        kept = _carried(ctx)
         await self._remove_kept(ctx, kept)
         kept.pop("new", None)
         channel: discord.TextChannel | None = None
@@ -730,7 +746,7 @@ class Poster:
         try:
             channel = None if up.channel_id is None else await _channel(ctx.bot, up.channel_id)
             if channel is None:
-                return _found_gone(called, up.id, [])
+                return _saying_it_may_stand(ctx, _found_gone(called, up.id, []))
             try:
                 ids, surplus, lines = await self._change(
                     ctx, kind, channel, up.message_ids, facts, kept, places, missed, drawn)
@@ -738,19 +754,21 @@ class Poster:
                 # With a message it added still standing, it is not done: the next try removes it.
                 if left_standing(error):
                     raise
-                return _found_gone(called, up.id, await _still_there(channel, up.message_ids))
+                return _saying_it_may_stand(ctx, _found_gone(
+                    called, up.id, await _still_there(channel, up.message_ids)))
             left, failures = await delete_several(
                 channel, surplus, now=ctx.now, one=delete_standing, together=delete_standings)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # What the edit sent beyond the messages that stood has been taken down again: all
             # it tried, save one whose own send failed.
             answered = sent_before(error)
-            _new_tags(kept, places if answered is None else places[:answered])
-            if answered is not None and answered < len(places) and not _refused(error):
-                under.setdefault(str(places[answered]), facts)
             kept["new"] = left_standing(error).get("new", [])
             if channel is not None:
                 kept["channel_id"] = channel.id
+                _taken_down(
+                    ctx, kept, places if answered is None else places[:answered], channel.id)
+                if answered is not None and answered < len(places) and not _refused(error):
+                    _note_doubt(ctx, kept, places[answered], channel.id, facts)
             raise self._failed(
                 error, channel, f"{called} could not be edited", kept,
                 notice=(
@@ -758,6 +776,8 @@ class Poster:
                     if missed else None
                 ),
             )
+        shown = _shown(ctx, kept, places, facts, channel.id)
+        _answered(ctx, kept, places, channel.id)
         if left:
             standing = [*ids, *left]
             raise self._failed(
@@ -767,10 +787,11 @@ class Poster:
         pictures = notice_pictures(drawn, default=called)
         return StepResult(
             result={
-                "edited": up.id, "message_ids": ids, "facts": _shown(under, places, facts),
+                "edited": up.id, "message_ids": ids, "facts": shown,
+                "doubts": kept["doubts"], "tags": kept["tags"],
                 **PictureLines((), pictures).result(),
             },
-            lines=tuple(lines),
+            lines=(*lines, *_stray_lines(called, kept["doubts"], channel.id, places)),
             linked=0 if pictures else None,
         )
 
@@ -975,13 +996,12 @@ def _found_gone(called: str, post_id: int, standing: list[int]) -> StepResult:
 
 
 def _saying_it_may_stand(ctx: StepContext, result: StepResult) -> StepResult:
-    """*result*, the end of a job that sends nothing, with a line for the log channel where a
-    message of an earlier try may stand with no record of it (`doubted_channel`)."""
-    channel_id = doubted_channel(ctx.kept or {})
-    if channel_id is None:
-        return result
-    line = unknown_post_line(ctx.payload["called"], f"<#{channel_id}>")
-    return replace(result, lines=(*result.lines, line))
+    """*result*, the end of a job that sends nothing, with a line for the log channel for each
+    channel a message of an earlier try may stand in with no record of it (`doubted_channels`)."""
+    lines = tuple(
+        unknown_post_line(ctx.payload["called"], f"<#{channel_id}>")
+        for channel_id in doubted_channels(ctx.kept or {}))
+    return replace(result, lines=(*result.lines, *lines))
 
 
 def _stopped_long_ago(ctx: StepContext) -> bool:
@@ -993,50 +1013,116 @@ def _stopped_long_ago(ctx: StepContext) -> bool:
 
 def _carried(ctx: StepContext) -> dict[str, Any]:
     """What the job's last try kept, as a try that sends carries it on. The note that it was
-    sending is left off: a try that fails says so itself."""
+    sending is left off, and is kept as a doubt: a try that fails says so itself."""
     kept = {
         name: value for name, value in (ctx.kept or {}).items()
         if name not in ("sending", "sending_facts")
     }
-    kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
+    kept["doubts"] = _doubts(ctx)
     kept["tags"] = dict(kept.get("tags") or {})
     return kept
 
 
-def _doubted(ctx: StepContext) -> dict[str, Any]:
-    """By place in the post, the facts sent under its tag where it is not known whether Discord
-    took the message: an answer lost, or a stop too recent for the tag to be forgotten."""
+def _tag_of(ctx: StepContext, kept: Mapping[str, Any], place: int) -> str:
+    """The tag of the message at *place* in the post, as *kept* stands."""
+    return f"{ctx.change_id}-{place}-{(kept.get('tags') or {}).get(str(place), 0)}"
+
+
+def _doubts(ctx: StepContext) -> list[dict[str, Any]]:
+    """Each message of an earlier try that it is not known whether Discord took: its `tag` and
+    `place` in the post, the `channel_id` it was sent to, when it was first sent (`at`), the
+    `facts` a try under that tag is to record, and whether the bot `stopped` while sending it.
+
+    A note that the bot was sending is a stop, and stands for the post's first message; its facts
+    are dropped where Discord has forgotten the tag, as it then takes the next one as new."""
     before = ctx.kept or {}
-    under = dict(before.get("under") or {})
-    if "sending" in before and "sending_facts" in before and not _stopped_long_ago(ctx):
-        under.setdefault("0", before["sending_facts"])
-    return under
+    kept: dict[str, Any] = {"doubts": list(before.get("doubts") or ()), "tags": before.get("tags")}
+    if "sending" in before and before.get("bound_for") is not None:
+        facts = None if _stopped_long_ago(ctx) else before.get("sending_facts")
+        _note_doubt(
+            ctx, kept, 0, before["bound_for"], facts,
+            at=datetime.fromisoformat(before["sending"]), stopped=True)
+    return list(kept["doubts"])
+
+
+def _note_doubt(
+    ctx: StepContext, kept: dict[str, Any], place: int, channel_id: int,
+    facts: Mapping[str, Any] | None, *, at: datetime | None = None, stopped: bool = False,
+) -> None:
+    """Note in *kept* that it is not known whether Discord took the message at *place*, sent to
+    *channel_id*. One already noted under its tag there keeps its time and its facts."""
+    tag = _tag_of(ctx, kept, place)
+    if any(each["tag"] == tag and each["channel_id"] == channel_id for each in kept["doubts"]):
+        return
+    kept["doubts"].append({
+        "tag": tag, "place": place, "channel_id": channel_id, "at": (at or ctx.now).isoformat(),
+        "facts": None if facts is None else dict(facts), "stopped": stopped,
+    })
+
+
+def _answered(
+    ctx: StepContext, kept: dict[str, Any], places: Sequence[int], channel_id: int
+) -> None:
+    """Drop the doubts settled by the ids given for the messages sent at *places* to *channel_id*:
+    those under the same tag there which Discord still knew, as it then gave back what it had
+    taken."""
+    tags = {_tag_of(ctx, kept, place) for place in places}
+    kept["doubts"] = [
+        each for each in kept["doubts"]
+        if not (
+            each["tag"] in tags and each["channel_id"] == channel_id
+            and ctx.now - datetime.fromisoformat(each["at"]) <= _TAG_KNOWN_FOR
+        )
+    ]
 
 
 def _shown(
-    under: Mapping[str, Any], places: Sequence[int], facts: dict[str, Any]
+    ctx: StepContext, kept: Mapping[str, Any], places: Sequence[int], facts: dict[str, Any],
+    channel_id: int,
 ) -> dict[str, Any]:
-    """The facts to record of messages sent at *places*: those first sent under a tag in doubt,
-    which Discord may have given back, and else *facts*."""
-    return next((under[str(place)] for place in places if str(place) in under), facts)
+    """The facts to record of messages sent at *places* to *channel_id*: those first sent there
+    under a tag in doubt, which Discord may have given back, and else *facts*."""
+    return next((
+        each["facts"] for place in places for each in kept["doubts"]
+        if each["tag"] == _tag_of(ctx, kept, place) and each["channel_id"] == channel_id
+        and each["facts"] is not None
+    ), facts)
 
 
-def _new_tags(kept: dict[str, Any], places: Sequence[int]) -> None:
-    """Give a new tag to each of *places*, whose message was sent and is deleted: Discord refuses
-    that of a message deleted."""
+def _stray_lines(
+    called: str, doubts: Sequence[Mapping[str, Any]], channel_id: int, places: Sequence[int]
+) -> list[str]:
+    """The log channel's lines for the *doubts* a job leaves unsettled once it has sent the
+    messages at *places* to *channel_id*: where it sent again what the bot stopped on, that a
+    second copy may stand, and else that a message may stand in the channel it was sent to."""
+    return list(dict.fromkeys(
+        second_copy_line(called, f"<#{each['channel_id']}>")
+        if each["stopped"] and each["channel_id"] == channel_id and each["place"] in places
+        else unknown_post_line(called, f"<#{each['channel_id']}>")
+        for each in doubts
+    ))
+
+
+def _taken_down(
+    ctx: StepContext, kept: dict[str, Any], places: Sequence[int], channel_id: int
+) -> None:
+    """Give a new tag to each of *places*, whose message was sent to *channel_id* and is deleted:
+    Discord refuses that of a message deleted."""
+    _answered(ctx, kept, places, channel_id)
     for place in places:
         kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
-        kept.get("under", {}).pop(str(place), None)
 
 
 def _to_take_down(
-    kept: Mapping[str, Any], sent: Sequence[int], places: Sequence[int]
+    ctx: StepContext, kept: Mapping[str, Any], sent: Sequence[int], places: Sequence[int],
+    channel_id: int,
 ) -> dict[str, Any]:
-    """What a try after a record that failed needs of one that sent *sent* at *places*: the ids
-    to delete first, and new tags for what it sends in their place."""
-    after = {"tags": dict(kept["tags"])}
-    _new_tags(after, places)
-    return {"new": list(sent), "tags": after["tags"], "doubt": kept["doubt"]}
+    """What a try after a record that failed needs of one that sent *sent* at *places* to
+    *channel_id*: the ids to delete first, new tags for what it sends in their place, and the
+    doubts still unsettled."""
+    after: dict[str, Any] = {"tags": dict(kept["tags"]), "doubts": list(kept["doubts"])}
+    _taken_down(ctx, after, places, channel_id)
+    return {"new": list(sent), **after}
 
 
 def _in_order(message_ids: Sequence[int]) -> bool:

@@ -401,3 +401,45 @@ async def _move_discarded(env, other) -> None:
     await run_queue(env.bot)
     await discard_job(env.bot, lane=PRO)
     other.fails = None
+
+
+async def test_a_message_lost_in_the_channel_left_behind_is_named(posting_env, other):  # noqa: F811
+    """Discord takes a bulletin in Pro's channel and its answer is lost. Pro's channel is then changed,
+    and the bulletin is posted in the new one: a line in the log channel names the old channel as
+    where it may stand."""
+    from tests.framework.test_change_queue import _lines
+
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.loses_the_answer = TimeoutError()
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+
+    assert (standing(posting_env.pro), standing(other)) == ([RAIN], [RAIN])
+    [said] = [line for line in await _lines(posting_env) if "may stand" in line]
+    assert f"<#{PRO_CHANNEL}>" in said and f"<#{OTHER_CHANNEL}>" not in said
+
+
+async def test_a_copy_of_what_is_left_whose_answer_is_lost_is_said_if_discarded(posting_env, other):  # noqa: F811
+    """A bulletin stands in three messages and somebody deletes one. Pro's channel is changed, the
+    new channel takes the first of the two left and its answer is lost, the next try is refused and
+    a league admin discards the move: the line says that it may stand in the new channel."""
+    from tests.framework.test_change_queue import _lines
+
+    await _up(posting_env, words=LONG)
+    listen(posting_env)
+    await delete_by_hand(posting_env, posting_env.pro, posting_env.pro.posted[1].id)
+    other.loses_the_answer = TimeoutError()
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+    await heard(posting_env)
+    other.fails = missing_access()
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    await discard_job(posting_env.bot, lane=PRO)
+
+    [said] = [line for line in await _lines(posting_env) if "may stand" in line]
+    assert f"<#{OTHER_CHANNEL}>" in said

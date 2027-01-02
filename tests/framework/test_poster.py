@@ -495,3 +495,98 @@ async def test_a_post_which_may_stand_unrecorded_is_said_in_the_log_channel(post
     assert await asked(posting_env) == []
     [said] = [line for line in await _lines(posting_env) if "may stand" in line]
     assert f"<#{PRO_CHANNEL}>" in said
+
+
+async def test_a_message_lost_in_an_outage_is_said_once_the_post_goes_up(posting_env):  # noqa: F811
+    """Discord takes a bulletin and its answer is lost, and the next two tries do not reach it. The
+    one after them, eleven minutes on, goes through: Discord no longer knows the tag, so two stand,
+    and a line in the log channel says that one may stand unrecorded."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.loses_the_answer = TimeoutError()
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    posting_env.pro.fails = TimeoutError()
+    for minutes in (1, 5):
+        posting_env.clock.advance(minutes=minutes)
+        await run_queue(posting_env.bot)
+
+    posting_env.pro.fails = None
+    posting_env.clock.advance(minutes=5)
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [RAIN, RAIN]
+    [said] = [line for line in await _lines(posting_env) if "may stand" in line]
+    assert f"<#{PRO_CHANNEL}>" in said
+
+
+async def test_a_message_a_shorter_post_does_not_send_again_is_said(posting_env):  # noqa: F811
+    """A bulletin's picture cannot be drawn, so it goes up as text in three messages, and the
+    answer for the third is lost. At the next try the picture is drawn and one message does. The
+    third of the text still stands above it, and a line in the log channel says that one may."""
+    world = Bulletins(picture=RuntimeError("no rasteriser"))
+    post_queue(posting_env, bulletin_kind(world))
+    lost: list[bool] = []
+
+    def _lose_the_third(this):
+        if this.content.startswith("c") and not lost:
+            lost.append(True)
+            posting_env.pro.loses_the_answer = TimeoutError()
+
+    posting_env.pro.fails = _lose_the_third
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+
+    world.picture = "drawn"
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    assert len(standing(posting_env.pro)) == 2
+    [said] = [line for line in await _lines(posting_env) if "may stand" in line]
+    assert f"<#{PRO_CHANNEL}>" in said
+
+
+async def test_a_post_the_bot_stopped_on_long_ago_is_still_said_after_a_refused_try(posting_env):  # noqa: F811
+    """The bot stops while sending a bulletin and is back ten minutes on. The next try is refused, and
+    a league admin discards it: the line says that the bulletin may stand in the channel."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.loses_the_answer = asyncio.CancelledError()
+    await save_bulletin(posting_env)
+    with pytest.raises(asyncio.CancelledError):
+        await run_queue(posting_env.bot)
+
+    posting_env.clock.advance(minutes=10)
+    posting_env.pro.fails = missing_access()
+    await restart_queue(posting_env.bot)
+    await until(lambda: len(posting_env.pro.tries) == 2)
+    await run_queue(posting_env.bot)
+    await discard_job(posting_env.bot, lane=PRO)
+
+    [said] = [line for line in await _lines(posting_env) if "may stand" in line]
+    assert f"<#{PRO_CHANNEL}>" in said
+
+
+async def test_parts_whose_deletion_goes_unanswered_are_removed_by_the_next_try(posting_env):  # noqa: F811
+    """The bot is given a part back out of its place, and its deletion of the three to send them
+    again gets no answer. The next try deletes them first, and the three stand once each."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    lost: list[bool] = []
+
+    def _lose_the_third(this):
+        if this.content.startswith("c") and not lost:
+            lost.append(True)
+            posting_env.pro.loses_the_answer = TimeoutError()
+
+    posting_env.pro.fails = _lose_the_third
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+
+    posting_env.pro.fails_delete = TimeoutError()
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+    posting_env.pro.fails_delete = None
+    posting_env.clock.advance(minutes=5)
+    await run_queue(posting_env.bot)
+
+    assert [each[:4] for each in standing(posting_env.pro)] == ["No 1", "bbbb", "cccc"]
+    [record] = await post_rows(posting_env)
+    assert record["message_ids"] == [message.id for message in posting_env.pro.posted]

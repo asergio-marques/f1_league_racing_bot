@@ -150,14 +150,14 @@ class DiscordJob(_Job):
 Job = SaveJob | PostJob | DiscordJob
 
 
-def doubted_channel(kept: Mapping[str, Any]) -> int | None:
-    """The channel a message of a post's job may stand in with no record of it: the one its last
-    try was bound for, where it keeps facts sent under a tag in doubt (`under`) or a note that it
-    was sending (`sending`); else None."""
-    if not kept.get("under") and "sending" not in kept:
-        return None
-    channel_id = kept.get("bound_for") or kept.get("channel_id")
-    return None if channel_id is None else int(channel_id)
+def doubted_channels(kept: Mapping[str, Any]) -> tuple[int, ...]:
+    """The channels a message of a post's job may stand in with no record of it: those its tries
+    sent to without learning whether Discord took it (`doubts`), and the one it was bound for
+    where it keeps a note that it was sending (`sending`)."""
+    channels = [int(each["channel_id"]) for each in kept.get("doubts") or ()]
+    if "sending" in kept and kept.get("bound_for") is not None:
+        channels.append(int(kept["bound_for"]))
+    return tuple(dict.fromkeys(channels))
 
 
 @dataclass(frozen=True)

@@ -39,7 +39,7 @@ from leaguebot.framework.services.queue.change_types import (
     DiscardedContext,
     SavedLines,
 )
-from leaguebot.framework.services.queue.job_kinds import JobType, PostJob, SaveJob, doubted_channel
+from leaguebot.framework.services.queue.job_kinds import JobType, PostJob, SaveJob, doubted_channels
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import worker_of
 from leaguebot.framework.services.queue.replies import Replies
@@ -386,9 +386,9 @@ class Discards:
                     if standing:
                         mark["standing"] = list(standing)
                     discarded = {**kept, "discarded": mark}
-                    channel_id = (
-                        doubted_channel(kept) if change["work"] == WorkKind.POST.value else None)
-                    may_stand_in = None if channel_id is None else f"<#{channel_id}>"
+                    if change["work"] == WorkKind.POST.value:
+                        may_stand_in = ", ".join(
+                            f"<#{channel_id}>" for channel_id in doubted_channels(kept)) or None
                     dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
                     # A post holds this one job, so it ends with it: one still to end would
                     # count as the post waiting, and asking for it again would add nothing.
