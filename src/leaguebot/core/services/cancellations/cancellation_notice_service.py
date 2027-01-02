@@ -3,7 +3,7 @@
 Core announces nothing of its own: telling the drivers a race is off is each enabled module's
 own notice, in its own words, found and posted through its own subscriber to the
 `cancellation_notices` hook (`cancellation_changes`, "Cancellation notices";
-`attendance.services.hooks.cancellation_notice`, `weather.services.cancellation_notice`,
+`attendance.services.hooks.cancellation_notice`, `weather.services.cancellation_note_post`,
 `results.services.publishing.cancellation_notice`). A round's cancellation, a division's, a season's, and a
 round ended because every session was entered as not held (results' `submission_changes`) all
 call the hook, inside the save, for every division it tells; the calendar, owned by core, is
@@ -16,7 +16,7 @@ What stays core's own:
 - `round_label` — the round's name in a notice, shared because attendance's, weather's and
   results' notices word a round the same way;
 - `post_cancellation_message`, `post_cancellation_notice` and `require_division` — the one shape
-  attendance's, weather's and results' own notice jobs share: posting to a channel id read from
+  attendance's and results' own notice jobs share: posting to a channel id read from
   the module's own table, answered "no channel is set" where there is none, a channel gone from
   the server or a send Discord refuses raising `StepFailedOnDiscord`, the message handed back by
   the first for a module that keeps its id (results does, to take its note down) and dropped by
@@ -74,7 +74,7 @@ async def post_cancellation_message(
     Discord's refusal where it refuses the send. Any other exception is a fault of the bot's own
     and propagates unchanged.
 
-    The one shape attendance's, weather's and results' own cancellation notices share: each
+    The one shape attendance's and results' own cancellation notices share: each
     module reads its own channel id and builds its own wording, mentions and silence (*parts*),
     and calls this to post it, keeping the message's id where it must later take the note down.
     Posting itself is `notice_handler.send_notice`; this merely answers "no channel is set" and

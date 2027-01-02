@@ -19,12 +19,12 @@ audit trail: the `TEST_MODE_SET` entry first, then each part's entries in the or
 signed up, all stamped by the queue's clock.
 
 **Turning it off is one SAVE too**: the flag (`switch_test_mode_off_on`, as a season's end does it)
-and the audit entry; the fake drivers are kept, with their history. Two jobs follow it, each
-stopping the queue where it fails: the clearing of the forecasts posted under test mode
-(`flush_forecasts`, which plans a job for each forecast, once the flag reads off) and the deletion
-of the saved test-mode backup, which the backup commands, running in test mode alone, could no
-longer restore (`discard_backup`). A job a league admin discards is dropped, and the reply says
-what was not done and what to do by hand, in the season end's words.
+and the audit entry; the fake drivers are kept, with their history. The jobs the modules sign up
+to `test_mode_flushed` for follow it (none does now, weather's posts coming down by comparing),
+then the deletion of the saved test-mode backup, which the backup commands, running in test mode
+alone, could no longer restore (`discard_backup`). Each stops the queue where it fails. A job a
+league admin discards is dropped, and the reply says what was not done and what to do by hand, in
+the season end's words.
 
 **The `/driver` and `/signup` swap follows the save**, as the first job after it, whichever way the flag went
 (`swap_test_mode_commands`, `driver_commands.py`). It ends on a fault where Discord refuses it, as role

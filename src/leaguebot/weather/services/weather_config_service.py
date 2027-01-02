@@ -31,7 +31,7 @@ _DEFAULTS = WeatherPipelineConfig()  # default field values only
 
 
 #: The name weather keeps its horizons under in what its part of an amendment's judgement keeps,
-#: which core stores as it is given and hands back (`amendment_judged`, `round_armed`).
+#: which core stores as it is given and hands back (`amendment_judged`).
 WINDOWS_KEPT = "weather_windows"
 
 
@@ -58,8 +58,8 @@ async def windows_kept_or_read(kept: Mapping[str, Any], db_path: str) -> Weather
 
 
 async def round_leads(modules: "ModuleService", db_path: str) -> tuple[RoundLead, ...]:
-    """Weather's part of a round's leads read: the timers its forecasts want set, at the league's
-    own horizons, or none where the module is off. The subscriber to the hook
+    """Weather's part of a round's leads read: the moments of its forecasts, for which no timer is
+    set, at the league's own horizons, or none where the module is off. The subscriber to the hook
     (`round_leads_read`)."""
     if not await modules.is_enabled(SWITCH_KEY):
         return ()

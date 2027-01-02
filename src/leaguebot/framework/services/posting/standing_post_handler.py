@@ -12,9 +12,9 @@ of a message already gone goes on as before; a caller that wants a reason of its
 failure in `StepFailedOnDiscord` itself.
 
 What the caller keeps is its own: the jobs that remember the new id and delete the old message
-are `standing_posts`', and a picture a post carries is built and closed by the caller. Every
-function runs in a job of the change queue and carries `posts_in_a_job`; a post off the queue
-cannot go through it.
+are `standing_posts`', or `poster`'s for a module on the shared part of posting, and a picture a
+post carries is built and closed by the caller. Every function runs in a job of the change queue and
+carries `posts_in_a_job`; a post off the queue cannot go through it.
 """
 
 from __future__ import annotations

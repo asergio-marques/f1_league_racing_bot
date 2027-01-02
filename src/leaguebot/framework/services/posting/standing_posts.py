@@ -1,6 +1,6 @@
 """What every standing post shares: the job that deletes the message a post replaced.
 
-A standing post (a calendar, a lineup, an attendance sheet, a results table, a forecast) is two
+A standing post (a calendar, a lineup, an attendance sheet, a results table) is two
 jobs of a change [ARC-CHG-018, ARC-CHG-020]. The *post* job reads, as it runs, the message it
 replaces from the place the owning module keeps it, posts (the picture on the first try alone, text
 on every later one) and returns `{"new": <id>, "old": <id or None>, "old_channel_id": <id or None>,
@@ -26,9 +26,10 @@ The delete itself is the standing-post handler's (`standing_post_handler.delete_
 `delete_standings` for several), which `_delete_replaced` goes through, and `remove_kept` where
 its caller hands it no other; this module keeps the jobs.
 
-There are three delete sites, and this is the generic one. `review_posting`'s `delete_message` is
-what a review uses for its tables, its sheet and its lineup, and weather's `delete_forecast` has a
-`record` of its own, since a forecast's row is keyed by phase and is forgotten with its message.
+There are two delete sites among the chains of jobs, and this is the generic one.
+`review_posting`'s `delete_message` is what a review uses for its tables, its sheet and its lineup.
+A module on the shared part of posting, as weather is, plans neither: `poster` posts and deletes
+for it.
 """
 
 from __future__ import annotations
@@ -67,8 +68,8 @@ def posted_in(recorded: int | str | None, present: int | None) -> int | None:
 
     A division's channel can move after a post is made, and the next post goes to the new one; the
     old post stands in the channel it was posted in, so that is where its delete is aimed. Where no
-    channel is recorded the delete falls back to the division's present channel, as weather's
-    does, and no database constraint pairs a message id with its channel. A NULL comes only from a
+    channel is recorded the delete falls back to the division's present channel, and no database
+    constraint pairs a message id with its channel. A NULL comes only from a
     row written before the column existed; a channel left beside a cleared id is never read, since
     no id is looked for there, and the next record overwrites both. Pinned by
     `test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in`, whose
@@ -94,7 +95,7 @@ def replaced(
     there is nothing to delete: no old message, none of the old that is not also *new*, or no
     channel to look in. *channel_id* is the division's present channel and *old_channel_id* the
     one *old* was posted in (see `posted_in`). A module whose deletion wears a name of its own
-    (weather's `delete_forecast_part`) plans it as *name*."""
+    (attendance's `DELETE_EARLIER`) plans it as *name*."""
     kept = set(_ids(new))
     gone = [each for each in _ids(old) if each not in kept]
     if not gone or channel_id is None:

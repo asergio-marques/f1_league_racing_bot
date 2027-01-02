@@ -708,9 +708,8 @@ async def approve_season(
     # behind us, and unrefused that would be silent. An overdue check-in call is never
     # scheduled at all, so the round asks nobody whether they are racing, distributes
     # no reserves, and is recorded afterwards as perfect attendance for the whole
-    # division, with nothing able to recover it. An overdue weather phase is armed
-    # past-dated and, having no lateness limit, fires at once: drawn the moment the
-    # season is approved.
+    # division, with nothing able to recover it. An overdue weather phase falls due
+    # at once: drawn the moment the season is approved.
     #
     # **And the round's own moment is judged, whatever the modules**. The windows
     # above are contributed by the modules that configure them, so a league running

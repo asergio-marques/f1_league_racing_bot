@@ -165,7 +165,7 @@ class RoundLead:
     A module answers with the leads it wants and core arms them (`RoundJobs.arm_leads`), so the
     record names no module and no kind of its own: *kind* is what the module's timer is stored
     under, *offset* is its moment from the round's (negative for before it) and *label* heads the
-    timer's name ("Weather P1" in ``Weather P1 s7 d1 r3``).
+    timer's name ("RSVP notice" in ``RSVP notice s7 d1 r3``).
 
     *ahead_only* arms the timer only while its moment is still ahead of now; otherwise it is armed
     whatever the hour. *clean_up* marks one that takes a round's posts down, the only kind a

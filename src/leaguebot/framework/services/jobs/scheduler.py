@@ -5,10 +5,11 @@ database, so jobs survive restarts. A job whose moment passed while the bot was 
 on start only if that moment is less than five minutes gone (`_GRACE_SECONDS`, the misfire grace
 a job has unless it is armed with none). Later than that, APScheduler skips it with a warning in
 the host's log, and whatever should be caught up after a longer stop is caught up by each
-module's start-up steps, signed up by its wiring. A one-off timer, an overdue results submission,
-a round's forecast phases and clean-up, and a round's four check-in timers are armed with no
-lateness limit, and fire at once on start whatever the stop. What becomes of a job missed in a
-longer stop is its kind's handler's to decide [ARC-TIM-002].
+module's start-up steps, signed up by its wiring. A one-off timer, an overdue results submission
+and a round's four check-in timers are armed with no lateness limit, and fire at once on start
+whatever the stop. What becomes of a job missed in a longer stop is its kind's handler's to decide
+[ARC-TIM-002]. A module on the shared part of posting, as weather is, arms no timer here: what it
+owes falls due through the change queue.
 
 The separation is deliberate and is not tidiness. `SQLAlchemyJobStore` is synchronous, and
 it is attached to an `AsyncIOScheduler`, so every job it adds, updates or removes writes to

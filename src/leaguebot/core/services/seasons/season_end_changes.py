@@ -24,8 +24,9 @@ fails:
    `season_completed` for that division and round — results' final standings, then attendance's
    final sheet, the modules' own steps (`season_completed_steps`), defined beside their opening
    posts in `season_standings_posts` and `sheet_posting`.
-3. A `revoke_roles` for each real driver, then `close_window`, then `flush_forecasts` where test
-   mode is on.
+3. A `revoke_roles` for each real driver, then `close_window`, then, where test mode is on, the
+   jobs the modules sign up to `test_mode_flushed` for: none does now, weather's posts coming
+   down by comparing.
 4. `end` (one save): the history (each driver's last standing asked of the modules through
    `season_standing_read`), the driver pass, test mode switched off and the season marked
    completed, **last**, with its audit record. A fault leaves the season as it was, Pending
@@ -50,11 +51,13 @@ payload's `command` says which asked, and the stages taken and the words are tha
 confirmation word and finds that season at the press, then asks the queue. The change is checked
 when asked and again when it runs, in the words the command used: no season set up or active, or
 one at a stage the command does not take. Its jobs:
-`close_window` (the signup close timer cancelled, the window closed), `flush_forecasts` where
-test mode is on, then `end`, one save that runs the driver pass (no history is written, the season
-having none), switches test mode off and deletes the season, **last**. After that save, where test mode
-was on, the `/driver` and `/signup` swap runs (as in the completion's fifth step), then each driver the pass reaches has their signup channel's notice and lock or their driver role as jobs of their
-own, and the portraits of the drivers deleted are discarded. The saved test-mode state is kept,
+`close_window` (the signup close timer cancelled, the window closed), the jobs signed up to
+`test_mode_flushed` where test mode is on (none now), then `end`, one save that runs the driver
+pass (no history is written, the season having none), switches test mode off and deletes the season,
+**last**. After that save, where test mode was on, the `/driver` and `/signup` swap runs (as in the
+completion's fifth step), then each driver the pass reaches has their signup channel's notice and
+lock or their driver role as jobs of their own, and the portraits of the drivers deleted are
+discarded. The saved test-mode state is kept,
 a season ended before it is raced being one abandoned. The save deletes the season's signup records with it, but a
 signup channel is found through the wizard's record, which is kept by account, so a channel is
 still held after the save.

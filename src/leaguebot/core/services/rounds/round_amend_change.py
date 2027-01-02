@@ -680,8 +680,9 @@ def _round_change(
         would only fire late. So, judged at the queue's clock: a round still to be run
         whose moment has passed has the lead marked to run at once, results' submission, run at
         once through the round jobs, and what each module owes is its own answer to the round
-        armed again (`plan_posts`): the forecast phases due are drawn at once, and the call, where
-        none stands and its check-in is not over, is posted where it has fallen due.
+        armed again (`plan_posts`): the call, where none stands and its check-in is not over, is
+        posted where it has fallen due. Weather answers no part of it, its draws and posts falling
+        due through the change queue.
 
         Under test mode the results submission is not run at once: `/test-mode advance` runs a test
         season's rounds in their turn. Where results is on and weather off the lead marked as left
@@ -766,9 +767,8 @@ def _round_change(
         ctx: StepContext, rnd: Round, *, kept: Mapping[str, Any]
     ) -> tuple[PlannedStep, ...]:
         """The clean-ups a day after the round, which the modules plan where that day has come:
-        the forecast (whichever of Phases 1 to 3 still stands, a mystery round's notice or an
-        invalidation notice), then the standing check-in call. Read when the arming runs, as the
-        arming reads the round."""
+        the standing check-in call. Weather plans none, its posts coming down by comparing. Read
+        when the arming runs, as the arming reads the round."""
         async with get_connection(ctx.db_path) as db:
             handed = await round_clean_ups_due.call(db, rnd.id, rnd=rnd, kept=kept, now=now)
         return tuple(step for steps in handed for step in steps or ())
@@ -780,12 +780,11 @@ def _round_change(
     ]:
         """The posts the amendment owes and the timed work to arm, as each module answers the
         round armed again (`RoundArming`): its steps, which the queue runs in today's order (the
-        check-in call taken down and posted again, its deadline run, each withdrawn forecast that
-        was posted deleted, the notice that the forecasts no longer stand, each phase due drawn
-        at once) and then the clean-ups due a day after the round (`plan_clean_ups`), and its
-        jobs, which `arm` hands the round jobs. Planned once the round is armed, which is where the
-        amendment stood before them, but read before the timed work is scheduled; what the save
-        withdraws, from what each module's part of it kept (`apply`), and only where it was saved.
+        check-in call taken down and posted again, then its deadline run) and then the clean-ups due
+        a day after the round (`plan_clean_ups`), and its jobs, which `arm` hands the round jobs.
+        Planned once the round is armed, which is where the amendment stood before them, but read
+        before the timed work is scheduled; what the save withdraws, from what each module's part of
+        it kept (`apply`), and only where it was saved.
 
         What each module plans and arms, and how it reads its own tables, is its own."""
         # What `judge` kept, which holds each module's windows as it read them, and, where the

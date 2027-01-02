@@ -45,12 +45,12 @@ class PhaseEntry(TypedDict):
     round_id: int
     round_number: int
     division_id: int
-    #: 0 = mystery notice — from the job store as well, where it is armed as Phase 1's kind and
-    #: weather's step reads the round's format, 1|2|3 = weather phases of a round of any other
-    #: format, 4 = result submission, 5|6|7 = the check-in call, its last notice and its
-    #: deadline, 8|9 = the forecast and the check-in cleanups a day after the round.
+    #: 0 = mystery notice, which weather hands back under Phase 1's kind, its step reading the
+    #: round's format, 1|2|3 = weather phases of a round of any other format, 4 = result
+    #: submission, 5|6|7 = the check-in call, its last notice and its deadline, 8|9 = the forecast
+    #: and the check-in cleanups a day after the round.
     phase_number: int
-    #: The kind of round job the step is armed under (`RoundJobs.sign_up_kinds`): Phase 1's for the
+    #: The kind of round job the step goes by (`RoundJobs.sign_up_kinds`): Phase 1's for the
     #: mystery notice (0) as for Phase 1, the key of the step its module signed up
     #: (`AdvanceSteps.register_step`).
     kind: str
@@ -292,9 +292,9 @@ async def switch_test_mode_off_on(db: aiosqlite.Connection) -> None:
     `account`, which could name a kept fake driver: they refuse one by a check of their own
     (`driver_reference.real_driver_named`, pinned by
     `test_a_command_that_settles_a_driver_refuses_what_names_none`).
-    The forecasts posted under test mode are not flushed here: that is a job of its own, before the
-    save at a season's end and after it at the toggle, and the saved backup's deletion one after
-    it. A server not in test mode is left as it is.
+    What weather posted under test mode is not taken down here: it comes down by comparing, after
+    the save. The saved backup's deletion is a job of its own. A server not in test mode is left
+    as it is.
     """
     await league_store.turn_test_mode_off(db)
 
@@ -333,7 +333,7 @@ async def _active_rounds(db_path: str) -> list[ActiveRound]:
     """The rounds of the active season as core reads them, by race time and then division: those
     of a cancelled division are left out. A cancelled round is read: one that ended so because
     every session was entered as not held still has its clean-ups, and one called off still has
-    the notices its kept timers owe (`get_next_pending_phase`)."""
+    the notices it owes (`get_next_pending_phase`)."""
     return await read_active_rounds(db_path, "1 = 1", "r.scheduled_at ASC, d.id ASC")
 
 

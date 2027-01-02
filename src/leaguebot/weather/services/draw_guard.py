@@ -3,23 +3,21 @@
 A phase computes, records *and* posts, and a module that is off produces nothing, whatever path
 arrives at it [COR-MOD-021]: that can only hold for every route in if the draw itself refuses
 (issue #113). Nor does a draw do anything for a round that is cancelled, or
-whose division is: the cancellation removes the round's timed work before it records the round
-cancelled, but a phase that fell due in between, or one fired late, can still arrive here. The
+whose division is, though the phase was marked as reached before the cancellation. The
 round is read again, on the connection the draw writes on, and acted on only while it is still
 due [ARC-TIM-001]; the skip is written to the host's log alone, the league having been told
 of the cancellation itself.
 
-A module of its own because the guards are shared: each of the four draws (`draw_phase1_on`,
-`draw_phase2_on`, `draw_phase3_on` and the mystery notice's `record_mystery_notice_on`) holds to
-`round_if_due`, and the forecast change's check reads the module's switch through
-`weather_enabled_on`, so that the draw and the queue read the switch the same way. It reads core's
-`server_configs` and writes nothing.
+A module of its own because the guards are shared: each of the three draws (`draw_phase1_on`,
+`draw_phase2_on` and `draw_phase3_on`) holds to `round_if_due`, and weather's kinds of post read
+the module's switch through `weather_enabled_on`, so that a draw and a post read it the same way.
+It reads core's `server_configs` and writes nothing.
 
 The round is read once, here (`weather_round_on`): core's half through its readers (the round, its
 division and its season) beside weather's own (the phases drawn, the division's forecast channel),
 so that no service of the module reads core's tables of its own. What it judges of the round,
-whether the work is still due, is judged once as well (`lapse`), for the draw's guard and for the
-forecast change's check and its post alike.
+whether the work is still due, is judged once as well (`lapse`), for a draw's guard and the
+draw step alike.
 """
 
 from __future__ import annotations
@@ -82,10 +80,9 @@ class Lapse(Enum):
 
 def lapse(rnd: WeatherRound | None, weather_on: bool) -> Lapse | None:
     """Why the work for *rnd* is no longer due, else None: the judgement a draw's guard
-    (`round_if_due`) and weather's posts share, in the order they judge it.
+    (`round_if_due`) and the draw step share, in the order they judge it.
 
-    The race time is no part of it: the change judges that as it starts and again as it posts, and
-    the draw does not.
+    The race time is no part of it: whoever owes the work judges that.
     """
     if rnd is None:
         return Lapse.GONE

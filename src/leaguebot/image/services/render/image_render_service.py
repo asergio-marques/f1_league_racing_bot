@@ -291,8 +291,8 @@ def discard_render(*paths: Path | None) -> None:
 
     Called once a posting attempt is over, **whatever its outcome**. A rendered file is
     read only between ``rasterise`` returning and the send completing; after that nothing
-    will ever look at it again, because a transport failure re-posts the textual body and
-    never the picture [ARC-PST-013, ARC-PST-014].
+    will ever look at it again: a further try of a posting step posts the textual body, and one of a
+    post on the shared part draws the picture afresh [ARC-PST-013, ARC-PST-014].
 
     Tolerant throughout. Tidying up is not the posting, and a failure to tidy up must
     never reach a league or abort a caller mid-flow.

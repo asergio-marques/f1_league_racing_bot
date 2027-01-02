@@ -1669,8 +1669,8 @@ async def rounds_of_the_active_season(db_path: str) -> tuple[list[Round], list[i
     earliest first and, at the same moment, by id; and, apart, the ids of such rounds whose stored
     moment cannot be read, in id order.
 
-    For a module catching up what came due while the bot was down: weather's missed phases, which
-    a season is owed while it is live, whatever stage it is in. A round that can be placed nowhere
+    For a caller catching up what came due while the bot was down; none in the bot asks it now,
+    weather's draws falling due through the change queue. A round that can be placed nowhere
     is not passed over in silence: its id is handed back for the caller to report as that round's
     own failure, the rounds that can be read being asked all the same. It writes nothing.
     """

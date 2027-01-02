@@ -560,8 +560,9 @@ def season_approval_change(
         every round, whatever the modules: results always answers its submission, so every round
         leaves Not run. Save where results is on under test mode with weather off, whose
         `/test-mode advance` opens each round's wizard by hand, and where the submission, a lead
-        left to the advance, is dropped (`results_left_to_advance`). Weather on arms each round's
-        phases; the check-in jobs follow with attendance on. Every job is armed against its round
+        left to the advance, is dropped (`results_left_to_advance`). Weather's leads set no timer
+        (`RoundLead.without_timer`), its phases falling due through the change queue; the check-in
+        jobs follow with attendance on. Every job is armed against its round
         and replaces its own (`replace_existing`), so a retry arms nothing twice.
         """
         season_id = int(ctx.payload["season_id"])

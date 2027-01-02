@@ -11,9 +11,8 @@ horizons. Approve a season late enough and some of those moments are already beh
 Unchecked, what happens then is silent and different for each module. The check-in's jobs are
 armed only while ahead (`RoundLead.ahead_only`) and a past-dated one is skipped with a line nobody
 reads, so the round asks nobody whether they are racing, distributes no reserves, and is recorded
-afterwards as perfect attendance for the whole division. The weather jobs are armed regardless and,
-having no lateness limit, a past-dated one fires at once: a phase whose horizon had passed would be
-drawn the moment the season is approved.
+afterwards as perfect attendance for the whole division. Weather sets no timer: a phase whose
+horizon had passed would fall due, and be drawn, the moment the season is approved.
 
 This module is the check that makes both unreachable from approval. It judges the *leads* the
 enabled modules answer (`RoundLead`): a lead that carries the date check's label and wording is a
@@ -45,10 +44,10 @@ manager sixty things where two would do, and runs a season built wholly in the p
 elapsed. That is precisely the complement of `RoundJobs.arm_leads`' own
 ``fire_at <= now`` skip of a lead armed only while ahead, so the gate and the arming cannot
 disagree about a single round: nothing this module reports would have been scheduled, and nothing
-it passes over would have been skipped. For the weather phases, whose jobs have no lateness limit, a moment exactly
-now is refused all the same, rather than armed to fire at once. `test_a_window_exactly
-_now_is_overdue` pins the check-in's half. The offsets are not worked out here: they are
-the leads' own, which the scheduler's arming reads too, so the two cannot drift apart.
+it passes over would have been skipped. For the weather phases, which would fall due at once, a
+moment exactly now is refused all the same. `test_a_window_exactly_now_is_overdue` pins the
+check-in's half. The offsets are not worked out here: they are the leads' own, which the scheduler's
+arming reads too, so the two cannot drift apart.
 
 Pure by design: no database, no Discord, and ``now`` passed in rather than read from the
 wall clock, so the tests can pin a date and a moment together.

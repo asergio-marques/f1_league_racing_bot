@@ -59,7 +59,7 @@ def _round_job_suffix(rnd: "Round", season_number: int, division_tier: int) -> s
     kept jobs saying ``r5``, and the next amendment of the round that became number 5 scheduled
     ``..._r5`` on top of them — and because the scheduler replaces a job armed
     under an id already taken, that silently destroyed the first round's entire schedule: its
-    forecasts, its result submission and its check-in, with nothing reporting it.
+    result submission and its check-in, with nothing reporting it.
 
     The round id never changes, so the collision cannot happen. The season, tier and number stay
     in the ID because they are what makes it readable in an APScheduler admin view; they are

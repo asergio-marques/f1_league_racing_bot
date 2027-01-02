@@ -16,7 +16,7 @@ posts again: every subscriber hands back a `CancellationNotices`, whose `steps` 
 the rounds-called-off modules' `with_division` steps for that division and whose
 `after_with_division` are placed after them, so that the jobs keep their order without this module
 naming which job is whose. The subscribers sign up in this order, and their jobs land in it:
-attendance's check-in notice, then attendance's live sheet posted again, weather's forecast note,
+attendance's check-in notice, then attendance's live sheet posted again,
 then results' results note and results' latest standings posted again, the calendar following them
 all. A job the hook plans says in its own payload or result which target it is (`notice_target`,
 "check-in channel" and so on), so that `not_notified` can name it without naming the module; a
@@ -39,14 +39,15 @@ a manager pastes.
 [ARC-CHG-008]: the round recorded cancelled with the status it was cancelled from, its division
 finished and the season moved on where that was the last it waited on, reading nothing but the
 connection it is handed. **A round's removal keeps the kinds its modules marked as kept**
-(`RoundJobs.kept_kinds`): the timer of its Phase 1 forecast, of its check-in call and of its start
-fall due at their usual moments, each finds the round called off, and posts its module's notice in
-place of its usual post. The removal goes first so that no other timer of the round, a later
-forecast phase or a check-in deadline, outlives the save; a stop there means the scheduler itself
-failed, and the removal of a division's or a season's rounds lists every round before it takes any,
-so that a stopped removal has taken none. **The save cannot be discarded**: with the timed work off,
-dropping it would leave the rounds neither cancelled nor ever run, so a stopped save can only be
-retried. **A save that refuses arms the timed work again**: the check lies before the removal and
+(`RoundJobs.kept_kinds`): the timer of its check-in call and of its start fall due at their usual
+moments, each finds the round called off, and posts its module's notice in place of its usual post.
+Weather sets no timer: its note follows from the round being called off.
+The removal goes first so that no other timer of the round, such as a check-in deadline, outlives
+the save; a stop there means the scheduler itself failed, and the removal of a division's or a
+season's rounds lists every round before it takes any, so that a stopped removal has taken none.
+**The save cannot be discarded**: with the timed work off, dropping it would leave the rounds
+neither cancelled nor ever run, so a stopped save can only be retried. **A save that refuses arms
+the timed work again**: the check lies before the removal and
 the save after it, so a session accepted on a round's submission between them, or a round that moved
 on, refuses the save with the timed work already off. The refusal then asks, in its own save, one
 `season.round.rearm` (`round_amend_change`) for each round the removal took jobs from: the whole of
@@ -419,7 +420,7 @@ async def _notices_planned_by_the_modules(
 ) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
     """Each module's own steps for *target*, told inside the save on *db*
     (`cancellation_notices`), together in the order the modules signed up: attendance's
-    check-in notice and its live sheet posted again, weather's forecast note, then results'
+    check-in notice and its live sheet posted again, then results'
     results note and its latest standings posted again.
 
     *now* is the moment the save judges at, handed to each module so that it plans, for a round,
@@ -649,19 +650,19 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     it was posted, and its fallback is recorded by the posting's own log line, not named here.
 
     A module's own notice job is named by `notice_target`, its own word for what it is
-    ("check-in channel", "forecast channel", "results channel") carried on the job's own payload
+    ("check-in channel", "results channel") carried on the job's own payload
     (`cancellation_notice.notices_on`, each module), so that core names it without naming the
     module or its job; a channel never set is named with `notice_command`, the command that sets
     it, from the same payload. A channel a job could not delete is named the same way, by its own
     `channel_target` (results' `close_called_off_on`); a call Discord would not delete is named
-    by its own `call_target` (attendance's `take_down_called_off_on`, weather's deletion of a
-    forecast), read without naming either job. A discarded repost of a table is named by its
-    `picture_target` (results' "standings", attendance's "attendance sheet"), with what puts it
-    right in the `redo` its payload carries, chosen when the repost was planned, and with any part
-    of it posted before it stopped (the `new` its result keeps) named, to be deleted by hand,
-    "first" where a command is to post the table again. Whether the remedy is instead that the
-    earlier post stands, so that nothing is to come first, is the flag `earlier_post_stands` the
-    module sets on the repost (under a season's cancellation, where no command posts it again,
+    by its own `call_target` (attendance's `take_down_called_off_on`), read without naming either
+    job. A discarded repost of a table is named by its `picture_target` (results' "standings",
+    attendance's "attendance sheet"), with what puts it right in the `redo` its payload carries,
+    chosen when the repost was planned, and with any part of it posted before it stopped (the `new`
+    its result keeps) named, to be deleted by hand, "first" where a command is to post the table
+    again. Whether the remedy is instead that the earlier post stands, so that nothing is to come
+    first, is the flag `earlier_post_stands` the module sets on the repost (under a season's
+    cancellation, where no command posts it again,
     and on a repost of an opening post, which none posts again at any stage);
     core reads the flag, never the words of `redo`, and a payload with no `redo` counts as
     standing. A discarded
@@ -701,10 +702,10 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                 ))
         elif call_target is not None:
             if _discarded(view):
-                # A discarded job may leave no result: a forecast's deletion names its message
-                # by its payload, a link its result kept, or every message by the list its result
-                # kept where it was posted in several, and a call that left no list of messages
-                # (a fault that is not Discord's) names none.
+                # A discarded job may leave no result: a message is then named by its payload, or
+                # by a link its result kept, or every message by the list its result kept where
+                # there are several, and a call that left no list of messages (a fault that is not
+                # Discord's) names none.
                 if "undeleted" in result:
                     count = len(result["undeleted"])
                     links = [str(each) for each in result.get("links") or ()]
@@ -829,8 +830,9 @@ def _follow_steps(*, seasons: SeasonService, drawing: ImageDrawing) -> dict[str,
     """The jobs core carries out after the save: the calendar's repost. Every notice of the
     cancellation is now its own module's step, planned through `cancellation_notices` and
     registered on `cancellation_steps` (`attendance.services.hooks.cancellation_notice`,
-    `weather.services.cancellation_notice`, `results.services.publishing.cancellation_notice`). A job
-    reads its division from its own payload (`division_id`, `division_name`, `season_id`).
+    `results.services.publishing.cancellation_notice`; weather plans none, saying its notes in the
+    save). A job reads its division from its own payload (`division_id`, `division_name`,
+    `season_id`).
 
     *drawing* is the image module's own answer to core's drawing protocol, handed on to
     `calendar_steps`.
