@@ -33,7 +33,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     post_queue,
     posting_env,
     save_bulletin,
-    standing,
 )
 from tests.support.queue_jobs import (
     World,
@@ -309,6 +308,8 @@ async def test_a_save_s_reply_speaks_of_no_posting_where_nothing_is_posted(
 ):
     """A bulletin is up. A member's save makes it unwanted, or changes only its number, so that the
     bot deletes or edits it. The reply says nothing of a posting."""
+    from tests.support.posts import standing
+
     post_queue(posting_env, bulletin_kind(Bulletins()))
     await save_bulletin(posting_env)
     await run_queue(posting_env.bot)
