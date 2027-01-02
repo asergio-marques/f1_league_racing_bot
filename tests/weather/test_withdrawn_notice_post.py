@@ -230,6 +230,31 @@ async def test_a_round_made_a_mystery_round_has_a_notice_that_promises_nothing(t
     assert showing(env.pro) == ["mystery"] and len(env.pro.tries) == tries
 
 
+async def test_a_round_made_a_mystery_round_within_phase_1_s_deadline_is_told_before_its_mystery_notice(
+    tmp_path,
+):
+    """The notice is up, and no forecast: Phase 1's was withdrawn as the round was moved to eight days
+    away. The round is then made a mystery round and moved to four days away, which is past Phase 1's
+    moment, so that its mystery notice is due at once. Pro's forecast channel is sent a new notice that
+    the forecasts no longer stand, saying that none will follow, and then the mystery notice. Both
+    notices that they no longer stand come down, and the mystery notice alone is left.
+
+    A round whose Phase 1 draw still stands at its new moment cannot be made a mystery round
+    [WTH-AMD-002], so its forecasts are withdrawn by an amendment of their own first."""
+    env = await weather_league(tmp_path)
+    await _withdrawn(env)
+    first, tries = env.race, len(env.pro.tries)
+
+    await amend(env, format="MYSTERY", days=4)
+
+    told, mystery = env.pro.tries[tries:]
+    assert told.content == _notice(
+        "Round 3 (Mystery)", f"**Date:** {discord_ts(first)} → {discord_ts(env.race)}",
+        "**Format:** Normal → Mystery", NONE_FOLLOWS)
+    assert TITLES["mystery"] in mystery.content
+    assert showing(env.pro) == ["mystery"]
+
+
 async def test_a_discarded_notice_comes_back_only_with_a_rearming(tmp_path):
     """Pro's forecast channel refuses posts as the round is moved to eight days away, and a league admin
     discards the notice. Neither a restart nor moving the round again, which withdraws nothing, puts
