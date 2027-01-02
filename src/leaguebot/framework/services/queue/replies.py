@@ -499,22 +499,12 @@ class Replies:
 
     async def _say_beneath(self, save: aiosqlite.Row, held: Held, about: str) -> None:
         """Have the message beneath the reply *held* of *save* say *about*, the lines about its
-        posts, the reply's own words going out first where they have not. A failure is logged, as
-        an update's is."""
+        posts, the reply's own words going out first where they have not."""
         if held.beneath is None:
             assert held.own is not None  # a save's lines are all its reply says
             await self.update(save, held.own)
-        if held.gone or held.said_beneath == about:
-            return
-        try:
-            if held.beneath is None:
-                held.beneath = await held.interaction.followup.send(about, ephemeral=True, wait=True)
-            else:
-                await held.beneath.edit(content=about)
-            held.said_beneath = about
-        except Exception:  # noqa: BLE001 — the change is done whatever the reply's fate
-            log.error("could not say how the posts of %s stand (change %s)",
-                      save["what"], save["id"], exc_info=True)
+        if held.said_beneath != about:
+            await self.update(save, about, beneath=True)
 
     async def tell_origin(
         self, change: aiosqlite.Row, word_note: Callable[[], str | None] | None
@@ -569,7 +559,7 @@ class Replies:
 
     async def update(
         self, change: aiosqlite.Row | None, text: str, *, onto: Held | None = None,
-        apart: bool = False,
+        apart: bool = False, beneath: bool = False,
     ) -> None:
         """Update the acknowledgement with *text*, in as many parts as it needs.
 
@@ -582,7 +572,8 @@ class Replies:
         `test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again`. *onto* is the reply
         of the change that asked for *change*, or one a command lent, which a note is added to
         without the reply being updated as its own. *apart* sends *text* as a private follow-up of
-        its own and leaves the reply as it stands. *change* is None only for a lent reply
+        its own and leaves the reply as it stands. *beneath* does too, and keeps that follow-up
+        (`Held.beneath`), which a later call edits. *change* is None only for a lent reply
         (`send_lent`).
 
         **A reply whose channel the change took down is left alone**
@@ -607,14 +598,20 @@ class Replies:
             held.gone = True
             return
         own_messages = [text] if apart else []
-        if onto is None:
+        if onto is None and not beneath:
             if held.notes and not fits_one_chunk("\n".join([text, *held.notes])):
                 own_messages, held.notes = held.notes, []
             text = "\n".join([text, *held.notes])
             held.told = text
         interaction = held.interaction
         try:
-            for number, part in enumerate([] if apart else chunk_message(text)):
+            if beneath:
+                if held.beneath is None:
+                    held.beneath = await interaction.followup.send(text, ephemeral=True, wait=True)
+                else:
+                    await held.beneath.edit(content=text)
+                held.said_beneath = text
+            for number, part in enumerate([] if apart or beneath else chunk_message(text)):
                 if number == 0 and held.message is not None:
                     await held.message.edit(content=part)
                 elif number == 0:

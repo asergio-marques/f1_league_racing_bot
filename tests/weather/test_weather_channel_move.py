@@ -96,8 +96,8 @@ async def test_a_forecast_stuck_in_the_old_channel_goes_up_in_the_new_at_once(tm
     assert showing(new) == [1]
     assert new.tries[0].notifies == [PRO_ROLE]
     assert await stopped_job(env.db_path) is None
-    own, beneath = _reply(asking)
-    assert own == CHANNEL_SET
+    own, between, beneath = _reply(asking)
+    assert (own, between) == (CHANNEL_SET, "")
     assert "forecast of round 3" in beneath and "is posted" in beneath
 
 
@@ -113,16 +113,16 @@ async def test_the_reply_says_that_the_new_channel_refuses_the_forecast(tmp_path
 
     asking = await set_channel(env, NEW)
     assert showing(new) == []
-    own, beneath = _reply(asking)
-    assert own == CHANNEL_SET
+    own, between, beneath = _reply(asking)
+    assert (own, between) == (CHANNEL_SET, "")
     assert "forecast of round 3" in beneath and "isn't up" in beneath
 
     new.fails = None
     env.clock.advance(minutes=5)
     await run_queue(env.bot)
     assert showing(new) == [1]
-    own, beneath = _reply(asking)
-    assert own == CHANNEL_SET
+    own, between, beneath = _reply(asking)
+    assert (own, between) == (CHANNEL_SET, "")
     assert "forecast of round 3" in beneath and "is posted" in beneath
 
 
