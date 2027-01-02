@@ -20,16 +20,17 @@ it for its own sake (`FaultSorter.picture_alone`). Where the text fails too, the
 the picture afresh.
 
 **Each message of a post is sent under a tag**, its job, its place in the post and how often that
-place has been deleted again, so that every try of it is the same message to Discord, which gives
-back the one it took where its answer was lost. A part the bot took down again gets a new tag,
-as Discord refuses that of a message deleted. The job notes that it is sending before it does: a
-note still there at the next try means the bot stopped, and past the few minutes Discord knows a
-tag for, the log channel says a second copy may stand.
+place has been deleted again, so that a try made in the few minutes Discord knows the tag is the
+same message to Discord, which gives back the one it took where its answer was lost. A part the bot
+took down again gets a new tag, as Discord refuses that of a message deleted. The job notes that it
+is sending before it does: a note still there at the next try means the bot stopped, and past those
+minutes the log channel says a second copy may stand.
 
 **What goes out under a tag is what Discord gives back for it.** Where it is not known whether
-Discord took a message (its answer lost, or a stop; not a refusal, nor a connection never made), the job keeps its tag, the channel it was
-sent to, when it was first sent and the facts sent. A later try under that tag records those
-facts, whatever it sent itself, so that comparing puts the message right.
+Discord took a message (its answer lost, or a stop; not a refusal, nor a connection never made),
+the job keeps its tag, the channel it was sent to, when it was first sent and the facts sent. A
+later try under that tag records those facts, whatever it sent itself, so that comparing puts the
+message right.
 
 **A message in doubt is got back only by a try under its tag, to its channel, while Discord still
 knows the tag.** A job that ends without having got it back says so, as does its Discard: the

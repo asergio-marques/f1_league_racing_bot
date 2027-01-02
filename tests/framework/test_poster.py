@@ -626,4 +626,3 @@ async def test_a_try_that_never_connected_leaves_nothing_in_doubt(posting_env, f
     assert [line for line in await _lines(posting_env) if "may stand" in line] == []
     [record] = await post_rows(posting_env)
     assert (record["state"], record["facts"]["words"]) == ("UP", "sun")
-

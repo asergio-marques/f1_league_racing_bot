@@ -49,8 +49,9 @@ async def post_standing(
     for one, the embed, picture and buttons on the last.
 
     *silent* sends it without a notification. *nonce*, where given, is the tag of each message
-    sent, by its place in the post (0, 1, ...): Discord gives back the message it already took
-    under a tag, so that a try whose answer was lost posts no second copy.
+    sent, by its place in the post (0, 1, ...): for the few minutes Discord knows a tag it gives
+    back the message it already took under it, so that a try made then, after one whose answer was
+    lost, posts no second copy.
     """
     parts: dict = {}
     if embed is not None:
