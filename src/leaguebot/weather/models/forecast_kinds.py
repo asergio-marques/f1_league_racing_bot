@@ -15,6 +15,10 @@ POST_KINDS = (FORECAST_POST, MYSTERY_NOTICE_POST, WITHDRAWN_NOTICE_POST, CANCELL
 #: The records of the note of a cancelled division or season, which is said once.
 CANCELLED_SCOPE_NOTE = "weather.cancelled_scope_note"
 
+#: The mark of a round whose posts `/test-mode advance` took down before a day after it: its own
+#: kind, so that no other mark of the round, such as a notice given early, reads as this one.
+TAKEN_DOWN_EARLY = "weather.taken_down_early"
+
 #: The kind of the save `/test-mode advance` asks for one of weather's steps.
 ADVANCE = "weather.advance"
 

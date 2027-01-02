@@ -202,3 +202,21 @@ async def test_a_mystery_notice_up_is_edited_where_the_round_s_number_changes(tm
     assert env.pro.posted == [up]
     assert [what for what, _channel, _message in env.events] == ["post", "edit"]
     assert [each["phase"] for each in handed] == [0, 0]
+
+
+async def test_a_mystery_notice_given_early_stays_once_the_round_is_brought_well_forward(tmp_path):
+    """Test mode's advance gives the notice of a mystery round thirty days away, and the round is then
+    moved to ten days away, so that a day after it falls before the moment the notice was reached for.
+    The notice stays: nothing is posted again or deleted."""
+    from tests.core.test_test_mode_advance import _advance_weather
+
+    env = await weather_league(tmp_path, days=30, mystery=True)
+    await _advance_weather(env, 0)
+    await come_to(env, days=30)
+    [notice] = env.pro.posted
+
+    await amend(env, days=10)
+
+    assert showing(env.pro) == ["mystery"]
+    assert env.pro.posted == [notice]
+    assert [what for what, _channel, _message in env.events] == ["post"]

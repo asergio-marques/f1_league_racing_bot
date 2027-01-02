@@ -32,9 +32,8 @@ from leaguebot.weather.services.test_mode_steps import (
     ADVANCE_KINDS,
     asked_steps,
     round_posts_on,
-    taken_down_early_on,
 )
-from leaguebot.weather.services.weather_rounds import round_subject
+from leaguebot.weather.services.weather_rounds import round_subject, taken_down_early_of
 
 #: The heading of weather's lines of the status.
 HEADING = "\U0001f326️ Forecasts"
@@ -59,7 +58,7 @@ async def round_progress(
         called = await awaited(db, DRAW_STEP)
         posts = await round_posts_on(db, ids)
         reached = await marked_times(db, MYSTERY_NOTICE_POST)
-        early = await taken_down_early_on(db, rounds)
+        early = await taken_down_early_of(db, {r.round_id: r.scheduled_at for r in rounds})
 
     progress: dict[int, RoundProgress] = {}
     for rnd in rounds:

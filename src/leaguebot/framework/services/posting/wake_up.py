@@ -91,6 +91,17 @@ async def fall_due_again(db: aiosqlite.Connection, subjects: Collection[str]) ->
     await step_store.forget_subjects(db, subjects)
 
 
+async def mark_done(
+    db: aiosqlite.Connection, kind: str, subject: str, at: datetime
+) -> None:
+    """Record, in the save of *db*, the moment *at* of *subject* as done with, under a *kind* no
+    registered kind has, so that no moment takes the mark and none forgets it: for something a
+    caller brings about before its time, and reads back with `marked_times`. It goes with the
+    records of what it is about."""
+    await step_store.forget(db, kind, subject, at)
+    await step_store.record(db, kind, subject, at, StepState.DONE)
+
+
 async def marked_times(db: aiosqlite.Connection, kind: str) -> Mapping[str, datetime]:
     """The latest time marked of each subject of *kind*, read on *db*: for a post the advance
     command may reach before its time, which its kind then takes as due."""
@@ -154,20 +165,13 @@ class WakeUp:
         async for found in self._subjects(db, queues, marked_only=True):
             await self._settle(db, found)
 
-    async def reach(
-        self, db: aiosqlite.Connection, kind: str, subject: str, *, upto: datetime | None = None
-    ) -> None:
+    async def reach(self, db: aiosqlite.Connection, kind: str, subject: str) -> None:
         """Mark the next moment of *subject* of *kind*, in the save of *db*, before its time, as
-        the advance command does; with *upto*, every moment of it no later than that, as a later
-        mark would otherwise be taken by an earlier moment. Nothing where none is left to mark."""
+        the advance command does. Nothing where none is left to mark."""
         async for found in self._subjects(db, None):
             if found.kind.kind == kind and found.subject == subject and found.unmarked:
                 await self._settle(db, found)
-                reached = (
-                    found.unmarked[:1] if upto is None
-                    else [at for at in found.unmarked if at <= upto])
-                for at in reached:
-                    await self._mark(db, found, at)
+                await self._mark(db, found, found.unmarked[0])
 
     async def steps_to_ask(
         self, db: aiosqlite.Connection

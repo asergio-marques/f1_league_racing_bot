@@ -19,7 +19,9 @@ down once the note is up. Nothing is offered while weather is off.
 
 **An advance marks the moment as reached** (`advance_job`), and what follows is what the clock
 would have done: the draw's own save, or the comparing that puts a post up or takes it down. So a
-step given early is not given again at its own moment [WTH-TST-002].
+step given early is not given again at its own moment [WTH-TST-002]. A taking down given early has
+a mark of its own (`TAKEN_DOWN_EARLY`). *Rejected:* marking each post's moments up to it, as the
+mark of a notice given early, its round then brought forward, read as the taking down.
 """
 
 from __future__ import annotations
@@ -49,7 +51,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import ChangeOrigin, StepResult, Verdict
 from leaguebot.framework.models.posts import PostState
 from leaguebot.framework.services.posting.poster import issued
-from leaguebot.framework.services.posting.wake_up import WakeUp, awaited, marked_times
+from leaguebot.framework.services.posting.wake_up import WakeUp, awaited, mark_done, marked_times
 from leaguebot.framework.services.queue.change_queue import ChangeQueue, LentReply
 from leaguebot.framework.services.queue.change_types import CheckContext, StepContext
 from leaguebot.framework.services.queue.job_kinds import SaveJob
@@ -61,6 +63,7 @@ from leaguebot.weather.models.forecast_kinds import (
     INVALIDATION_NOTICE,
     MYSTERY_NOTICE_POST,
     POST_KINDS,
+    TAKEN_DOWN_EARLY,
     WITHDRAWN_NOTICE_POST,
     forecasts_named,
 )
@@ -68,7 +71,7 @@ from leaguebot.weather.services.draw_guard import called_off, weather_enabled_on
 from leaguebot.weather.services.draw_step import DRAW_STEP, PHASES, phase_subject
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 from leaguebot.weather.services.round_phases import phases_drawn_on
-from leaguebot.weather.services.weather_rounds import round_subject
+from leaguebot.weather.services.weather_rounds import round_subject, taken_down_early_of
 
 #: The step that takes a round's forecasts, notices and note down, a day after it.
 CLEAN_UP_PHASE = 8
@@ -122,20 +125,6 @@ async def round_posts_on(
     return found
 
 
-async def taken_down_early_on(
-    db: aiosqlite.Connection, rounds: Sequence[ActiveRound]
-) -> set[int]:
-    """The rounds of *rounds* whose taking down has been reached, read on *db*."""
-    found: set[int] = set()
-    for kind in POST_KINDS:
-        marked = await marked_times(db, kind)
-        for rnd in rounds:
-            at = marked.get(round_subject(rnd.round_id))
-            if at is not None and at >= clean_up_moment(rnd.scheduled_at):
-                found.add(rnd.round_id)
-    return found
-
-
 async def asked_steps(db_path: str) -> set[tuple[int, str]]:
     """The advances asked of the change queue and not yet run, each as (round, step)."""
     return {
@@ -158,7 +147,7 @@ async def pending_steps(
         called = await awaited(db, DRAW_STEP)
         posts = await round_posts_on(db, ids)
         reached = await marked_times(db, MYSTERY_NOTICE_POST)
-        early = await taken_down_early_on(db, rounds)
+        early = await taken_down_early_of(db, {r.round_id: r.scheduled_at for r in rounds})
         channels = await forecast_channels_on(db, sorted({rnd.division_id for rnd in rounds}))
 
     pending: list[PendingStep] = []
@@ -245,9 +234,8 @@ def advance_job(wake_up: WakeUp, *, now: Callable[[], datetime]) -> SaveJob:
         if step == _CLEAN_UP:
             rnd = await weather_round_on(db, round_id)
             assert rnd is not None  # the check found it, on this save's own connection
-            for kind in POST_KINDS:
-                await wake_up.reach(
-                    db, kind, subject, upto=clean_up_moment(rnd.facts.scheduled_at))
+            await mark_done(
+                db, TAKEN_DOWN_EARLY, subject, clean_up_moment(rnd.facts.scheduled_at))
         elif step == _NOTE:
             await wake_up.reach(db, CANCELLATION_NOTE_POST, subject)
         elif step == _NOTICE:

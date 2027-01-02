@@ -26,7 +26,7 @@ from leaguebot.core.services.seasons.season_service import (
 )
 from leaguebot.framework.services.posting.post_kinds import ChannelOf
 from leaguebot.framework.services.posting.wake_up import marked_times
-from leaguebot.weather.models.forecast_kinds import POST_KINDS
+from leaguebot.weather.models.forecast_kinds import TAKEN_DOWN_EARLY
 from leaguebot.weather.models.forecast import Withdrawal
 from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.draw_guard import WeatherRound, weather_enabled_on
@@ -106,6 +106,20 @@ def nothing_stands(weather: WeatherRounds, rnd: WeatherRound, now: datetime) -> 
         facts.status == RoundStatus.CANCELLED and not facts.not_held)
 
 
+async def taken_down_early_of(
+    db: aiosqlite.Connection, scheduled: Mapping[int, datetime]
+) -> frozenset[int]:
+    """Those rounds of *scheduled*, each id with its start, whose posts the advance command has
+    taken down before their time, read on *db*. One since moved later than that taking down
+    reached is not among them."""
+    marked = await marked_times(db, TAKEN_DOWN_EARLY)
+    return frozenset(
+        round_id for round_id, start in scheduled.items()
+        if (at := marked.get(round_subject(round_id))) is not None
+        and at >= clean_up_moment(start)
+    )
+
+
 async def weather_rounds_on(
     db: aiosqlite.Connection, queues: Collection[str] | None
 ) -> WeatherRounds:
@@ -136,14 +150,9 @@ async def weather_rounds_on(
             continue
         rounds[round_id] = WeatherRound(
             each, division, drawn[round_id], channels[each.division_id])
-    cleaned: set[int] = set()
-    for kind in POST_KINDS:
-        marked = await marked_times(db, kind)
-        for round_id, rnd in rounds.items():
-            at = marked.get(round_subject(round_id))
-            if at is not None and at >= clean_up_moment(rnd.facts.scheduled_at):
-                cleaned.add(round_id)
+    cleaned = await taken_down_early_of(
+        db, {round_id: rnd.facts.scheduled_at for round_id, rnd in rounds.items()})
     return WeatherRounds(
         weather_on, windows, rounds, unreadable,
-        await withdrawal_store.of_rounds(db, sorted(rounds)), frozenset(cleaned),
+        await withdrawal_store.of_rounds(db, sorted(rounds)), cleaned,
     )
