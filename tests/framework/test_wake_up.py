@@ -12,8 +12,15 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from tests.framework.test_change_queue import _scratch
-from tests.support.change_queue import Clock, discard_job, restart_queue, run_queue, stopped_job
+from tests.framework.test_change_queue import _ask, _scratch, _type
+from tests.support.change_queue import (
+    Clock,
+    discard_job,
+    member_interaction,
+    restart_queue,
+    run_queue,
+    stopped_job,
+)
 from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     AM,
     NOW,
@@ -261,3 +268,33 @@ async def test_a_moment_moved_to_the_time_of_an_earlier_mark_still_falls_due(pos
         posting_env.clock.now = _at(minute)
         await run_queue(posting_env.bot)
     assert await _scratch(posting_env) == ["bell", "bell", "other", "other"]
+
+
+async def test_a_moment_falling_due_while_an_acknowledgement_is_slow_is_marked(posting_env):  # noqa: F811
+    """A bell falls due as Discord is slow to take the acknowledgement of a member's change with
+    steps. The bell is marked and rings before Discord answers."""
+    post_queue(posting_env, step_kind(world=Bells()), types=[_type(steps=[])])
+    await save_rows(posting_env, bell("bell", _at(60)))
+    await run_queue(posting_env.bot)
+    interaction = member_interaction(posting_env.bot)
+    held, release = asyncio.Event(), asyncio.Event()
+
+    async def _hold(*_args, **_kwargs):
+        held.set()
+        await release.wait()
+
+    interaction.response.send_message.side_effect = _hold
+    asking = asyncio.create_task(_ask(posting_env, "dummy", interaction=interaction))
+    await asyncio.wait_for(held.wait(), 5)
+
+    posting_env.clock.now = _at(60)
+    await posting_env.bot.change_queue.start()
+
+    deadline = time.monotonic() + 5
+    while await _scratch(posting_env) == []:
+        assert time.monotonic() < deadline, "the bell did not ring"
+        await asyncio.sleep(0.02)
+    assert not asking.done()
+    release.set()
+    await asking
+    await posting_env.bot.change_queue.stop()

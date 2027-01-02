@@ -1489,8 +1489,7 @@ class ChangeQueue:
         of what the start-up sweep asks. While the marking save is still to be done there is
         nothing to wake for: its end wakes the dispatcher."""
         self._next_due = None
-        hold = self._hold
-        if self._standstill_reason is not None or (hold is not None and not hold.is_set()):
+        if self._marking_barred():
             return False
         async with get_connection(self._db_path) as db:
             if await queue_store.unfinished_save(db, MARK):
@@ -1500,10 +1499,14 @@ class ChangeQueue:
         if due is None or due > now:
             self._next_due = due
             return False
+        # Not `asking`, which is held while Discord takes an acknowledgement: this is a save, and
+        # the dispatcher waits here before it starts any lane.
         async with (
-            self._locks.asking, self._locks.taking_saves, self._locks.writing,
-            get_connection(self._db_path) as db,
+            self._locks.taking_saves, self._locks.writing, get_connection(self._db_path) as db,
         ):
+            # Read again: the queue may have been stood still while the locks were waited for.
+            if self._marking_barred():
+                return False
             await db.execute("BEGIN IMMEDIATE")
             if await queue_store.unfinished_save(db, MARK):
                 await db.rollback()
@@ -1515,6 +1518,11 @@ class ChangeQueue:
             )
             await db.commit()
         return True
+
+    def _marking_barred(self) -> bool:
+        """Whether nothing may be marked as due: the queue stands still, or is held."""
+        hold = self._hold
+        return self._standstill_reason is not None or (hold is not None and not hold.is_set())
 
     async def compare_all(self) -> None:
         """Ask for the comparison of every post with what should be up, as a save of the bot's
