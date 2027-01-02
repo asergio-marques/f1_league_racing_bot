@@ -590,3 +590,39 @@ async def test_parts_whose_deletion_goes_unanswered_are_removed_by_the_next_try(
     assert [each[:4] for each in standing(posting_env.pro)] == ["No 1", "bbbb", "cccc"]
     [record] = await post_rows(posting_env)
     assert record["message_ids"] == [message.id for message in posting_env.pro.posted]
+
+
+@pytest.mark.parametrize("fault", ["refused", "timed out"])
+async def test_a_try_that_never_connected_leaves_nothing_in_doubt(posting_env, fault):  # noqa: F811
+    """The internet is down as a bulletin falls due: three tries cannot connect to Discord, and its
+    words change meanwhile. The next try goes through: one message stands, recorded with the new
+    words, nothing says that another may stand, and nothing is posted again."""
+    import aiohttp
+    from aiohttp.client_reqrep import ConnectionKey
+
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.fails = (
+        aiohttp.ClientConnectorError(
+            ConnectionKey("discord.com", 443, True, True, None, None, None, None),
+            OSError(111, "Connection refused"))
+        if fault == "refused"
+        else aiohttp.ConnectionTimeoutError("Connection timeout to host discord.com")
+    )
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    for minutes in (1, 5):
+        posting_env.clock.advance(minutes=minutes)
+        await run_queue(posting_env.bot)
+    assert len(posting_env.pro.tries) == 3
+
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+    posting_env.pro.fails = None
+    posting_env.clock.advance(minutes=5)
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [SUN]
+    assert [line for line in await _lines(posting_env) if "may stand" in line] == []
+    [record] = await post_rows(posting_env)
+    assert (record["state"], record["facts"]["words"]) == ("UP", "sun")
+

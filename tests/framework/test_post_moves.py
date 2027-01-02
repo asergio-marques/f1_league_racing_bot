@@ -443,3 +443,32 @@ async def test_a_copy_of_what_is_left_whose_answer_is_lost_is_said_if_discarded(
 
     [said] = [line for line in await _lines(posting_env) if "may stand" in line]
     assert f"<#{OTHER_CHANNEL}>" in said
+
+
+async def test_a_move_that_never_connected_says_nothing_of_a_second_copy(posting_env, other):  # noqa: F811
+    """A bulletin is up and Pro's channel is changed while the internet is down for ten minutes, so
+    that the move cannot ask the old channel for the message. Once it is back, the bulletin moves,
+    and no line says that another copy may stand."""
+    import aiohttp
+
+    from tests.framework.test_change_queue import _lines
+
+    await _up(posting_env)
+    asked_for = posting_env.pro.fetch_message.side_effect
+    posting_env.pro.fetch_message.side_effect = aiohttp.ConnectionTimeoutError(
+        "Connection timeout to host discord.com")
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+    for minutes in (1, 5):
+        posting_env.clock.advance(minutes=minutes)
+        await run_queue(posting_env.bot)
+    assert standing(other) == []
+
+    posting_env.pro.fetch_message.side_effect = asked_for
+    posting_env.clock.advance(minutes=5)
+    await run_queue(posting_env.bot)
+
+    assert (standing(posting_env.pro), standing(other)) == ([], [RAIN])
+    assert [line for line in await _lines(posting_env)
+            if "may stand" in line or "second copy" in line] == []
+

@@ -27,7 +27,7 @@ note still there at the next try means the bot stopped, and past the few minutes
 tag for, the log channel says a second copy may stand.
 
 **What goes out under a tag is what Discord gives back for it.** Where it is not known whether
-Discord took a message (its answer lost, or a stop), the job keeps its tag, the channel it was
+Discord took a message (its answer lost, or a stop; not a refusal, nor a connection never made), the job keeps its tag, the channel it was
 sent to, when it was first sent and the facts sent. A later try under that tag records those
 facts, whatever it sent itself, so that comparing puts the message right.
 
@@ -381,7 +381,7 @@ class Poster:
                 # The places before the last one tried were sent, and have been taken down again
                 # or are about to be.
                 _taken_down(ctx, kept, places[:-1], channel.id)
-                if places and not _refused(error):
+                if places and not _took_nothing(error):
                     _note_doubt(ctx, kept, places[-1], channel.id, facts)
             raise self._failed(
                 error, channel, f"{ctx.payload['called']} could not be {done}", kept,
@@ -615,8 +615,10 @@ class Poster:
                 except discord.Forbidden:
                     standing = None
         except Exception as error:  # noqa: BLE001 — sorted by what raised it
+            # Nothing was sent, so the note that this try was sending is not kept.
             raise self._failed(
-                error, None, f"{ctx.payload['called']} could not be moved", dict(ctx.kept or {}))
+                error, None, f"{ctx.payload['called']} could not be moved",
+                {**_carried(ctx), "bound_for": channel_id})
         if old is None:
             return _saying_it_may_stand(ctx, StepResult(result={"gone": moved.id, "standing": []}))
         if standing is not None and len(standing) < len(moved.message_ids):
@@ -683,7 +685,7 @@ class Poster:
                 kept["channel_id"] = channel.id
                 # Those sent are about to be deleted.
                 _taken_down(ctx, kept, places[:len(sent)], channel.id)
-                if len(places) > len(sent) and not _refused(error):
+                if len(places) > len(sent) and not _took_nothing(error):
                     _note_doubt(ctx, kept, places[len(sent)], channel.id, dict(moved.facts))
                 if sent:
                     try:
@@ -767,7 +769,7 @@ class Poster:
                 kept["channel_id"] = channel.id
                 _taken_down(
                     ctx, kept, places if answered is None else places[:answered], channel.id)
-                if answered is not None and answered < len(places) and not _refused(error):
+                if answered is not None and answered < len(places) and not _took_nothing(error):
                     _note_doubt(ctx, kept, places[answered], channel.id, facts)
             raise self._failed(
                 error, channel, f"{called} could not be edited", kept,
@@ -1131,9 +1133,12 @@ def _in_order(message_ids: Sequence[int]) -> bool:
     return list(message_ids) == sorted(message_ids)
 
 
-def _refused(error: BaseException) -> bool:
-    """Whether Discord answered with a refusal, so that it took no message."""
-    return isinstance(error, discord.HTTPException) and 400 <= error.status < 500
+def _took_nothing(error: BaseException) -> bool:
+    """Whether Discord is known to have taken no message: it answered with a refusal, or no
+    connection to it was made, so that nothing was sent."""
+    if isinstance(error, discord.HTTPException):
+        return 400 <= error.status < 500
+    return isinstance(error, (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError))
 
 
 def _facts(wanted: Wanted) -> dict[str, Any]:
