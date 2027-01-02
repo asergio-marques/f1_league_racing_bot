@@ -1,7 +1,7 @@
 # Weather — why the code is shaped as it is
 
 This file says how the weather module's code is laid out and why: its tables and the columns it
-keeps on core's, its services, its changes on the queue, its timed work and start-up, what it posts,
+keeps on core's, its services, its draws and its kinds of post, its timed work, what it posts,
 how it meets core and the image module, how it fails, and the constraints a later reader might tune
 away. Every path is under `src/leaguebot/` unless it says otherwise.
 
@@ -63,39 +63,32 @@ is not its own. Weather hands the image module the forecast's words, composed, t
 [ARC-MOD-014] (see "How modules and core fit together"). Phase 3's slots are held in the phase 3
 draw's `payload` alone, so no column carries them.
 
-**One flag says a draw stands, and another says a notice was given.** A mystery round's notice is no
-forecast [WTH-CON-009, WTH-AMD-004], so it does not raise `phase1_done`: what weather says is drawn,
-to the amendment's judgement, to the start-up recovery, to `/test-mode advance` and to `/season
-status`, is read through `phases_drawn_on` alone, where `PhasesDrawn` holds the three phases and the
-notice apart and `first_done` says whether a round's first post is done: its notice where it is a
-mystery round, Phase 1 otherwise. So a mystery round changed to another type is judged by the
-forecasts drawn for it, of which there are none, and its Phase 1 is still owed [WTH-MYS-013]. The
-notice's flag is lowered as the notice's record is dropped (`forget_forecast_on`), so a round that
-is mystery again is owed its notice again, except under the clean-up a day after the round, and a
-division's or a season's cancellation (`keep_notice_given`): either takes the notice down and leaves
-the flag set, as it leaves `phaseN_done`, so that the round is not read as one whose notice was
-never given (`forget_forecast_on`'s docstring; [WTH-STD-009, WTH-MYS-015]). Core carries none of the
-four flags.
+**A flag says a draw stands, and nothing else has one.** `phases_drawn_on` returns each round's
+three flags by phase, and is the one place they are read. A mystery round's notice is no forecast
+[WTH-CON-009, WTH-AMD-004] and the note of a round called off is no draw, so neither has a column:
+both are known from `posts`, and a moment reached from `timed_steps`. So a mystery round changed to
+another format is judged by the forecasts drawn for it, of which there are none, and its Phase 1 is
+still owed [WTH-MYS-013]. Core carries none of the three flags.
 
 ### The switch
 
 The module's switch is `server_configs.weather_module_enabled`. `draw_guard.weather_enabled_on`
 reads it on a connection, and the reader weather registers with `ModuleService` is that function
-(`wiring.register_switch`). A job's check and a draw read it themselves. Switching off is a save of
-the flag and an audit entry, then an `After` step that removes the season's weather timers
-(`cancel_all_weather`, in `module_switch_settings`, which asks core's `RoundJobs.cancel_live_rounds`
-for the jobs of `WEATHER_JOB_KINDS` of the rounds of every season being set up or running): the flag
-is read by every job's check, so a job that fires in between is dropped, which is why the removal
-can follow the flag (`module_switch_settings`' docstring,
-`tests/weather/test_weather_module_gate.py`).
+(`wiring.register_switch`). A draw and every kind of post read it as they run. **A switch-off removes
+nothing and asks nothing further:** the flag is lowered in its save, and the comparing made inside
+that save finds nothing of weather's owed and takes every post down [WTH-MOD-017]
+(`framework.md`, "Posts kept as they should be"). What a switch-off keeps is the weather
+specification's [WTH-MOD-016].
 
-A further `After` step, `WITHDRAW_FORECASTS`, asks the withdrawal of the forecasts and notices still
-standing as a follow-on (`forecasts_withdrawn`, "The withdrawal of the standing forecasts"). It is a
-change of its own [ARC-CHG-032], since a deletion Discord refuses must hold up the queue. Nothing
-else would ever take them down: the switch-off removes the clean-up with the rest of the timers. The
-save reads whether any forecast or notice of the live season stands (`standing_forecasts_on`,
-through core's readers) so that the reply says so only where one does. What a switch-off keeps
-beyond the forecasts and notices is the weather specification's [WTH-MOD-016].
+The save adds only what a league is told (`module_switch_settings._say_withdrawn_on`). Where a
+forecast, a mystery round's notice or the notice that forecasts no longer stand is up in a division
+of the live season, it says one note in that division's forecast channel (`say`), silent and
+mentioning nobody [WTH-MOD-018, WTH-MOD-019], with the division's deletions waiting until the note is
+up or discarded, and writes one "Forecasts withdrawn" line to the log channel [WTH-LOG-017]. A
+division with no channel set gets no note, and the line names it with the command that sets one. A
+round's note alone up brings neither, and the reply says the forecasts will be replaced only where
+something is up. *Rejected:* a change of weather's own asked as a follow-on, planning its note and
+deletions, which had to be kept in step with every sort of post.
 
 The switch-on runs a step before its save, `kept_channels_check` (`core.md`, "Core's change types"),
 handed `forecast_channel.kept_channels`, a reader that asks `channel_needs` of the drawing as the
@@ -139,15 +132,15 @@ and its copy in one save.
 | `draw_phase3_on` | the phase 3 result and `phase3_done` | `test_the_draw_writes_only_on_the_connection_it_is_handed`, in `tests/weather/test_phase3_draw.py` |
 | `withdraw_phases_on` | the rows invalidated, the flags lowered and, where phase 2 is withdrawn, the sessions' slot types cleared | `test_withdrawing_phases_writes_only_those_phases_on_the_connection_handed` |
 
-The one case where the text a league reads is a copy, the forecast's words, is not stored at all: it
-is composed from the stored payload when the forecast is sent ("Constraints a later reader might
-tune away").
+A forecast's post record holds the draw's figures among the facts it shows (`posts.facts`), so
+that a forecast moved to another channel reads as it did without the draw being read again. The
+words are stored nowhere: they are composed from those facts as the post is sent ("Constraints a
+later reader might tune away").
 
 ### What is deleted, and by which hook
 
-Weather's tables link to `rounds` and `divisions` with no delete action, so every path that removes
-one of those removes weather's rows first, which is what weather signs up to core's delete hooks
-for.
+Weather's tables link to `rounds` with no delete action, so every path that removes a round removes
+weather's rows first, which is what weather signs up to core's delete hooks for.
 
 | Hook | Function | What it does |
 |---|---|---|
@@ -159,8 +152,8 @@ the delete's own connection [ARC-DAT-019].
 
 ### What a restart loses
 
-Nothing the database holds. A draw, its flag, a posted forecast's ids and channel are rows. What a
-restart leaves to be done is found from them by the start-up steps ("Timed work and restarts").
+Nothing the database holds. A draw, its flag, a post's record and a moment reached are rows. What
+fell due while the bot was stopped is found from them ("Timed work and restarts").
 
 ---
 
@@ -174,26 +167,24 @@ Answers to `architecture.md`, "How the code is laid out". Weather's code sits in
 
 | Service | What it owns |
 |---|---|
-| `forecast_changes` | the `weather.forecast` and `weather.forecast.clean_up` changes, their jobs, the timer handlers and `/test-mode advance`'s steps, the jobs weather defines for a season's end and the test-mode flush, the steps it plans in an amendment, and the words for weather's jobs left undone |
-| `forecast_amendment` | weather's part of an amendment: its judgement, and its answer when the round is armed again |
-| `forecast_leads` | the round's leads (`forecast_leads`), the moments they and weather's recovery and amendment rules all read (`forecast_moments`), and the kinds weather owns (`WEATHER_JOB_KINDS`) |
-| `forecast_recovery` | the two start-up steps |
-| `forecast_cleanup_service` | what dropping a forecast's record means for a mystery round's notice, the send of a forecast, and the plan to delete forecasts, of a round or of a set of rounds |
-| `forecasts_withdrawn` | the `weather.forecasts_withdrawn` change, its kind, its follow-on and the note it posts, and the read of which forecasts and notices of the live season stand |
+| `weather_rounds` | the one read the kinds of post and the draw step share: the rounds of the season being raced, each with its division, what is drawn, its forecast channel, what an amendment withdrew and whether the advance command took its posts down; and the forecast channel as a post names it (`FORECAST_CHANNEL`) |
+| `draw_step` | the three phases as one timed step |
 | `phase1_service`, `phase2_service`, `phase3_service` | the three draws |
-| `mystery_notice_service` | the record of a mystery round's notice, which posts nothing |
+| `forecast_post`, `mystery_notice_post`, `withdrawn_notice_post`, `cancellation_note_post` | the four kinds of post. `withdrawn_notice_post` also records, in an amendment's save, that a notice is owed (`withdraw_on`), and `cancellation_note_post` says the notes of a cancelled division and season (`notices_on`) |
+| `forecast_amendment` | weather's part of judging an amendment |
+| `phase_withdrawal` | what weather does in an amendment's save |
+| `forecast_leads` | the round's leads, for core's date check, and the moments every read of them uses (`forecast_moments`) |
+| `weather_records` | what is deleted with a round and on a pack |
 | `draw_guard` | the one reader of a round as weather judges it, the guards a draw holds to, and the switch's reader |
-| `round_phases` | weather's record of the phases a round has had drawn (`phases_drawn_on`), the slot types phase 2 drew, the phases, or a mystery round's notice, due at a moment and whether a round's first horizon is still ahead |
-| `phase_withdrawal` | the withdrawal of phases inside an amendment's save |
+| `round_phases` | which phases a round has had drawn (`phases_drawn_on`), and the slot types Phase 2 drew |
 | `forecast_channel` | the forecast channel's readers, and `set_division_forecast_channel`, which sets or clears it where that changes it |
 | `weather_config_service` | the three horizons, their reading and ordering, and what a change of one decides |
 | `weather_settings`, `module_switch_settings` | the two settings and the switch, as `Setting`s |
-| `cancellation_notice` | the note that no forecast is coming |
 | `fingerprint_areas`, `test_mode_steps`, `round_progress` | what weather hands the season's fingerprint, `/test-mode advance`, and its progress of each round for `/season status` |
 
 Services take the database's path, a connection or the queue's clock as a parameter; none looks a
-service up on the bot, and one that posts is handed the bot or reads it from its step's context.
-The draws use `random` directly, so their tests patch it.
+service up on the bot, and none posts [ARC-PST-023]. The draws use `random` directly, so their tests
+patch it.
 
 ### Stores
 
@@ -212,9 +203,11 @@ check. `view` checks the switch, reads the horizons and replies, asking nothing 
 ### The wiring and the models
 
 `wiring.py` is weather's part of the builder [ARC-LAY-019]. The models are plain data:
-`PhaseResultStatus` and `Drawn` (`forecast.py`), `WeatherPipelineConfig`, `RecoveryFailed` and
-`SWITCH_KEY` (`switch.py`), the key weather's switch is read by. The utils are plain helpers:
-`math_utils` makes the random draws, and `message_builder` composes a forecast's words.
+`PhaseResultStatus`, `Drawn` and `Withdrawal` (`forecast.py`), `WeatherPipelineConfig` and
+`WeatherWindows` (`weather_config.py`), the names of the kinds of post and how a clean-up names what
+it deletes (`forecast_kinds.py`), and `SWITCH_KEY` (`switch.py`), the key weather's switch is read
+by. The utils are plain helpers: `math_utils` makes the random draws, and `message_builder` composes
+a forecast's words.
 
 ---
 
@@ -222,65 +215,89 @@ check. `view` checks the switch, reads the horizons and replies, asking nothing 
 
 Answers to `architecture.md`, "How a change is carried out".
 
-### The forecast change and its steps
+### The draw and the posts are apart
 
-`weather.forecast` draws, posts and supersedes one phase's forecast, as three kinds of job of one
-change, so that a stop between any two resumes where it stopped (a round called off is asked a
-fourth, `notify_forecast`, which posts the cancellation note in place of the draw):
+A phase's draw changes the league's data, and what a channel shows follows from that data. So weather
+has no change that draws and then posts: a timed step draws, and four kinds of post say what should
+be up, which the framework compares with what is up and puts right (`framework.md`, "Posts kept as
+they should be"). A draw is never held up by a post, and an event needs no code of its own for the
+posts: an amendment, a cancellation, a channel changed or a switch-off saves what it changes, and the
+comparing does the rest. *Rejected:* a change for each forecast, clean-up, withdrawal and
+cancellation, each planning its own posts and deletions, which left a forecast up, missing or
+doubled wherever nobody had written it for the event.
 
-1. **`draw_forecast`**, a save: the phase is drawn and recorded, its flag set and its calculation
-   line written to the log channel, in one save [WTH-LOG-001], the line naming the round as
-   [WTH-LOG-002] asks: through core's own naming (`round_called_on`, read on the save's connection,
-   handed to `phase_log_message` as `called`). A phase whose earlier phase has not been drawn plans
-   the earlier phase first. A Phase 1 that cannot be drawn, for a round naming no circuit, a circuit
-   that cannot be resolved or an impossible distribution, writes nothing but its BLOCKED line, which
-   reaches the log channel as the specification says [WTH-DRW-016]. A mystery round's notice is this
-   job too, with phase 0: it records `mystery_notice_given` and draws nothing.
-2. **`post_forecast`**: the forecast is posted. Its record saves the message's ids and channel, and
-   it plans the deletion of the forecast it supersedes, then of a standing invalidation notice,
-   whichever phase or mystery round notice was posted, so that the notice stays up until what it
-   promised is up. The picture, where one is due, is handed the forecast's words, composed here
-   (`forecast_values`), and any reason one was due but not drawn comes back as a line of this job,
-   written to the log channel (see "Posting to Discord").
-3. **`delete_forecast`**: the deletion of one superseded or cleaned-up forecast or notice, the
-   record dropping the row. A forecast posted in parts plans a `delete_forecast_part` job for each
-   earlier part. That job is the shared standing-post delete under weather's own name and words
-   (`DELETE_FORECAST_PART`, from `standing_posts.delete_replaced_step`), so that core's shared step
-   names no forecast: a part a league admin discards is worded by weather, whether it was found at a
-   season's end or in an amendment. The job deletes the last part itself and plans the others only
-   then, so where Discord refuses it every part still stands: its kept result names them all, for a
-   Discard to name each by its link.
+### The draw step
 
-**The test-mode flush is weather's job.** `flush_forecasts` plans a `delete_forecast` for each
-forecast or notice test mode posted, so that a refusal of one stops the queue there. Weather hands
-it back through `test_mode_flushed` (`test_mode_flushed_on`), so core names it nowhere (`core.md`,
-"The hooks core declares"). Where core hands the hook a flag, weather puts it in the job's payload,
-and the job clears nothing where test mode is already off as it comes up. Weather defines the step
-for a season's end (`season_end_steps`), with its own words for it left undone.
+`draw_step.DrawStep` gives each phase of each round a moment at the league's horizon for it, save for
+a mystery round, a round called off, a cancelled division or weather switched off. Its save draws,
+records the draw, sets its flag and writes the calculation line to the log channel [WTH-LOG-001], the
+line naming the round as [WTH-LOG-002] asks, through core's naming (`round_called_on`, read on the
+save's connection). Nothing is drawn once the race has started. A phase whose earlier phase has not
+been drawn draws the earlier first, in the same save. A Phase 1 that cannot be drawn, for a round
+naming no circuit, a circuit that cannot be resolved or an impossible distribution, writes only its
+BLOCKED line [WTH-DRW-016], and the later phases try it again [WTH-DRW-017]. The save touches its
+division's queue, so that the comparing in it puts the forecast up. A discarded draw is made with a
+later phase, an amendment or the next start (`again_at_start`) [WTH-PST-030].
 
-The flush skips every forecast or notice, by its message, that the same change has already planned a
-deletion for (`ctx.steps`): a season's cancellation plans the deletions of the forecasts and notices
-of the divisions it tells with their cancellation notes, and one a league admin discards keeps its
-record, so the flush would otherwise plan it again, stop the queue a second time for one message and
-name it twice.
+### The four kinds of post
 
-A phase draws once: the change is not repeatable, its key is `weather.forecast:<round>:<phase>`, and
-its check drops a second ask as not due once the draw stands. The change's check and the steps'
-own guards (`draw_still_due`, `post_still_due`) each judge whether the work is still due through one
-function, `_not_due`, which adds the round's format and race time to `draw_guard.lapse`; the draw's
-`round_if_due` judges no race time. What is dropped then, and what a dropped post leaves, is the
-weather specification's [WTH-DRW-006, WTH-PST-029, WTH-PST-028]. Every moment is judged at the
-queue's clock.
+Each reads once for the queues in hand, through `weather_rounds`, and each is posted in the
+division's forecast channel. None wants anything up while weather is off, once the division is
+cancelled or the season is over, or from a day after the round [WTH-STD-005]. From the race's start,
+and for a round ended because none of its sessions was held, what is up stays and no forecast or
+mystery round's notice goes up [WTH-PST-029]. What a kind needs a new post for, and what an edit, is
+the design's whole rule for a change to a post.
 
-### The clean-up change
+- **The forecast** (`forecast_post`) is that of the latest phase whose draw stands, one at a time
+  [WTH-STD-001]. A new post is owed where the phase or the draw's record changes, and an edit where
+  the round's number or the division's role does. So a phase drawn puts its forecast up and the one
+  before comes down after it [WTH-STD-002], and a phase withdrawn leaves the latest one still drawn
+  to be posted again with the figures it had. While a later phase is due and not drawn yet, what is
+  up stays, so that of several phases due at once each is drawn and the latest alone posted. Nothing
+  is up for a round called off.
+- **A mystery round's notice** (`mystery_notice_post`) is due at the Phase 1 horizon [WTH-MYS-002].
+  Once given it is kept while the round stays a mystery round, so that one moved later is posted none
+  again [WTH-AMD-035, WTH-MYS-008, WTH-MYS-009]; it comes down once the round has another format
+  [WTH-MYS-012], and is owed again where the round is later a mystery round once more
+  [WTH-MYS-015]. Only the round's number needs an edit.
+- **The notice that the forecasts no longer stand** (`withdrawn_notice_post`) is owed where an
+  amendment withdraws a forecast [WTH-AMD-025], and is replaced by a later amendment that changes the
+  circuit, date or format while it stands [WTH-AMD-032, WTH-AMD-033]. Both are judged and counted in
+  the amendment's save (`withdraw_on`, into `forecast_withdrawals`), so that comparing sees a new
+  post. It stands until a forecast drawn since the amendment, or a mystery round's notice given since
+  it, has been up [WTH-STD-003], and is then answered for good. It goes up even after the race has
+  started, promising nothing; what a notice said as it was posted stays [WTH-AMD-028].
+- **The note of a round called off or not held** (`cancellation_note_post`) is owed at once where
+  the round has a forecast or notice up, and otherwise at the moment its first forecast was due; a
+  round not held gets it as it ends. With nothing of its round to replace it is never posted once
+  the race has started [WTH-CAN-006, WTH-CAN-009]. The deletions of what it replaces wait until it
+  is up or discarded [WTH-CAN-007].
 
-`weather.forecast.clean_up` plans a `delete_forecast` job for each of a round's phase 1 to 3
-forecasts that stands, and for a mystery round's notice and an invalidation notice, at
-`clean_up_moment`; the phases it reads are one set, `CLEAN_UP_PHASES` in `forecast_kinds`, which the
-amendment, the recovery and the test-mode steps read too, so that none can leave either notice out.
-Why a clean-up keeps the mystery round notice's flag is under "Weather's own columns on core's
-tables". Which rounds are owed it is the weather specification's [WTH-STD-005, WTH-STD-006,
-WTH-STD-007].
+**The order of posts due at one moment** is core's one list (`PostPlace`): the cancellation note
+first, the other three with the check-in calls, and among those the order weather registers them in,
+so that the notice that forecasts no longer stand goes up before a mystery round's notice. A
+forecast drawn since an amendment, and a mystery round's notice owed since one, are due no sooner
+than the amendment, so that the notice goes first.
+
+**A round whose stored moment cannot be read** is left as it is by every kind, and named once, by
+the forecast's alone [WTH-RST-007].
+
+### The notes of a cancelled division and season
+
+They are said once, in the cancellation's save, through core's `cancellation_notices` hook
+(`notices_on`), and stay; the division's deletions wait for them. A division with no channel set gets
+a log line naming the command that sets one [WTH-CAN-011], and nothing is said while weather is off.
+A note not up when weather is switched off is not sent. *Rejected:* a kind of post, which would need
+a guard against a season cancelled long ago.
+
+### `/test-mode advance`
+
+`test_mode_steps` answers what of each round is still to give or take down, from what is drawn and
+recorded, and asks the queue for a save (`weather.advance`) that marks the moment as reached. What
+follows is what the clock would have done: the draw's save, or the comparing that puts a post up or
+takes it down, so a step given early is not given again at its own moment [WTH-TST-002]. A taking
+down made early has a mark of its own (`TAKEN_DOWN_EARLY`), so that no other mark of the round reads
+as it. Which steps are offered is the module's docstring.
 
 ### The settings and the switch
 
@@ -295,128 +312,13 @@ forecast channel yields while weather is off; the switch-on's save clears it, if
 `architecture.md`, "Turning a module on and off", give the arrangement; core_specification.md
 [COR-CHN-011], the rules.
 
-### The withdrawal of the standing forecasts
-
-`weather.forecasts_withdrawn` (`forecasts_withdrawn.FORECASTS_WITHDRAWN`, weather's own constant, so
-the framework names no such kind) is asked as a follow-on by the switch-off's `WITHDRAW_FORECASTS`
-step. It is a bot change with one opening step and two kinds of job:
-
-1. **`plan_withdrawal`** opens its own connection and reads the live season, its divisions and each
-   division's round ids through core (`live_season_on`, `season_divisions_on`,
-   `division_rounds_on`), and weather's own `forecast_messages` by those round ids alone
-   (`forecast_deletes_on(round_ids=...)`), so that no query joins core's tables. It plans, for each
-   division with a forecast or notice standing, a note and then that division's `delete_forecast`
-   jobs, which are the cancellation's (`cancellation_steps`), so a deletion reads its record and its
-   channel as every other deletion does; each `delete_forecast` plans a `delete_forecast_part` for
-   every earlier part of a forecast posted in parts. The switch-off's save reads the same
-   `standing_forecasts_on` on its own connection, for the reply's line. What is taken is set by the
-   weather specification's [WTH-MOD-017].
-2. **`post_withdrawal_note`** sends the note to the division's forecast channel through the notice
-   handler (`send_notice`), with its mentions and its silence stated by the caller, and keeps no id.
-   It goes before any deletion of the division. A channel set and gone, or a refused send, raises
-   `StepFailedOnDiscord` and stops the lane; a channel never set is answered "unset", the note is
-   skipped and the division is named in the log, its forecasts and notices still being deleted.
-
-A deletion Discord refuses stops the lane, and a Discard names the forecast or notice for deletion
-by hand through `forecast_kept`, as a season's end does.
-
-**Its steps read no switch, and that is deliberate.** The note could have carried the weather-on
-guard (`still_due`) that the module's other posting jobs carry; it does not, because the change is
-the switch-off's last act and tells the league that what weather leaves standing is void. The
-deletions it takes from `cancellation_steps` never had that guard, so they run with weather off as
-they always do. The check guards it instead: it is not due where weather is on again or no season
-is live, neither of which can happen within a season, weather being unable to come on once
-placements are confirmed. The docstring of `forecasts_withdrawn` states it, and the first test of
-that file pins it (see "Constraints a later reader might tune away"). A change that gave these
-steps the guard would drop every one of them.
-
-The log line is written through the change's `finished_lines`, never through `post_log`, and only
-where a forecast or notice stood. It carries the withdrawal as the command's own outcome, as the
-weather specification has it [WTH-LOG-017], and its text is `WITHDRAWN` in `forecasts_withdrawn`.
-
-### The steps weather plans for an amendment
-
-`forecast_changes.amendment_steps` defines the steps an amendment plans through weather: the
-deletion of a withdrawn forecast (`delete_forecast`), the notice that the forecasts no longer stand
-(`notify_invalidation`), the draw of a phase now due (`rerun_phase`) and the clean-up a day after
-the round (`clean_up_forecast`).
-
-**A mystery round's notice is no forecast, in an amendment either** [WTH-CON-009, WTH-AMD-004]. The
-notice's taking down is a `delete_forecast` job of phase 0, which `forecast_amendment.round_armed`
-plans first. The deletion goes through the standing-post handler, and the record it closes is the
-notice's, `mystery_notice_given` being lowered with its row. When the notice comes down, and what is
-posted instead, is the specification's [WTH-MYS-012, WTH-MYS-013, WTH-MYS-014]. A notice owed is
-given by a `rerun_phase` job of phase 0, planned after any invalidation notice, so that its post
-takes that one down.
-
-**The invalidation notice is a standing post** [WTH-AMD-032, WTH-AMD-033]. `round_armed` plans it
-where a forecast was withdrawn, or where an earlier notice stands with no forecast beside it and
-this amendment changed something. A record of a phase no longer drawn, left by a discarded deletion,
-is no forecast beside it, and a mystery round that stays one and whose own notice is posted is
-planned none. What changed is core's `changed`, kept with the save in the values stored and read
-with an empty default, so an amendment stopped across an update raises nothing; weather words it
-(`invalidation_message`). The job reads the round as it stands when it runs, so the notice bears the
-number the round has after the amendment and promises a forecast only where one will still follow;
-the round's label is handed to the message builder, `utils` importing no service. It posts through
-`post_standing` and records every message and the channel with the job's mark, first removing a
-copy left by a try whose record failed. A notice already standing is read before the send, and its
-deletion planned after it, as one `delete_forecast_part` job for all its messages, so that a refused
-post leaves the old one up.
-
-### The cancellation notice
-
-A round, division or season called off posts weather's note through `cancellation_notice`, a job of
-its own on the queue, as the weather specification asks [WTH-CAN-001]. A channel never set is a line
-saying so, naming the command that sets it; a channel set and gone, or a send Discord refuses, stops
-the queue for Retry.
-
-**A round called off keeps one weather timer, Phase 1's, and it carries the note.** Core's
-cancellation removes the others (`RoundJobs.kept_kinds` is what weather marks as kept at its wiring:
-`weather_p1`, which a mystery round's notice shares). Where no forecast or notice stands the note
-waits for that timer: the forecast change asks `draw_guard.called_off` and, for a round it names,
-plans the note in place of drawing, while the note is still due by the weather specification's
-[WTH-CAN-006, WTH-CAN-009, WTH-CAN-010] (the round's `cancellation_note_given` records it given).
-A note Discord refuses can stand stopped on the queue until the race has started, so its job judges
-the start again on every try, in the job itself and not in its `still_due`, which the queue asks
-again before it saves the record of a note already posted. The job planned here carries `until_race`;
-one planned by the cancellation itself does not, a note that replaces a standing forecast being owed
-however late it is retried [WTH-CAN-008]. One `/test-mode advance` asks for is judged by the race too,
-unlike attendance's: weather's advance passes over a round already raced [WTH-TST-006, WTH-TST-007].
-A note too late is `dropped`, so that the queue's line in the log channel does not read as though it
-was posted, and is not marked given. Pinned by
-`test_a_called_off_round_s_stopped_note_is_tried_again_only_until_its_race`.
-The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so nothing is drawn for one.
-Where a forecast or notice stands, the cancellation plans the note and the deletion of each at once,
-the note first as attendance's is before the call's take-down, and the timer finds the note given.
-Phases 2 and 3 and the clean-up are removed with the round's other timers.
-
-**A division's or a season's cancellation deletes what stands for every round of each division
-told.** It posts one note per division at once, in its own words, whether or not anything stands,
-and plans after it a deletion for each forecast, mystery round's notice and invalidation notice
-standing for any of that division's rounds (core's `division_rounds_on`, then weather's own
-`forecast_deletes_on`), those raced or ended as not held included, their clean-up timer being
-removed with the division's other timed work. A season's cancellation tells the divisions still
-running, core calling `cancellation_notices` for those alone. A mystery round's notice deleted so
-stays recorded as given (`keep_notice_given`), as under a clean-up. The kept timers of rounds called
-off earlier are removed after the save (`unarm_called_off`).
-
-**The deletions go on `cancellation_steps`** (`forecast_changes.cancellation_steps`). A season's
-cancellation merges them after `season_end_steps`, so the deletion keeps season end's words
-(`forecast_kept`), lest the cancellation's bare step replace the one that names a discarded
-test-mode forecast. A deletion a cancellation's notices planned carries `call_target` ("forecast",
-"mystery round notice" for phase 0, or "invalidation notice") and the division's name, by which
-core's `not_notified` names one a league admin discards, since a discarded job may leave no result;
-each part of a forecast posted in parts carries them too. For such a deletion `forecast_kept` and a
-part's `not_done` give no line, so that it is named once.
-
 ### What must be all or nothing
 
-A draw with its calculation line; a draw's flag, its payload and its session columns ("The stored
-copies"); a posted forecast's row with the job's mark. Each is one save on the connection the step
-is handed. The draw's is pinned by
-`test_a_phase_s_draw_and_its_calculation_line_are_saved_together_before_its_forecast_is_posted`, the
-copies' by the tests in "The stored copies", and the record with its mark is the queue's
-[ARC-CHG-018].
+A draw, its flag, its session columns and its calculation line are one save ("The stored copies";
+`test_a_draw_that_cannot_be_saved_leaves_nothing_behind_and_is_made_after_a_restart`).
+An amendment's withdrawal of phases, the forgetting of their moments and the record of the notice
+owed are in the amendment's own save. A post's record is saved with the mark of its job by the
+framework [ARC-CHG-018].
 
 ---
 
@@ -424,72 +326,28 @@ copies' by the tests in "The stored copies", and the record with its mark is the
 
 Answers to `architecture.md`, "Timed work and restarts".
 
-### The kinds, and their arming
+**Weather sets no timer [ARC-TIM-031] and has no start-up step.** Its times are moments the change
+queue is woken for (`framework.md`, "Posts kept as they should be"): the draw step's, one for each
+phase of a round, and each kind of post's own, which are Phase 1's horizon of a mystery round, the
+moment the first forecast of a round called off was due, and a day after each round that has a post.
+Weather still hands core its leads (`round_leads_read`), each marked `without_timer`, for the date
+check at the confirmation of placements, the season's status and `/test-mode advance`.
 
-Weather has four kinds of timer: `weather_p1`, `weather_p2`, `weather_p3` and `cleanup`. A mystery
-round's `weather_p1` is its notice and its two others do nothing. Weather answers them to core as
-`RoundLead` records (`forecast_leads`, built from the league's own horizons), and core's round jobs
-(`RoundJobs.arm_leads`) arm them, the clean-up alone where a round is armed for its clean-ups only.
-Weather signs the kinds up with core's round jobs at build, each with the phase `/test-mode advance`
-numbers it by (1, 2, 3 and 8), from the map its test-mode steps hold (`ADVANCE_KINDS`), and refuses
-at build a set of kinds that is not the `WEATHER_JOB_KINDS` its switch-off cancels by, so that none
-of the three can drift. **None of the four has a lateness limit** [ARC-TIM-006], so a timer missed
-while the bot was down fires once it is back, as the core specification's [COR-RST-014] requires,
-and the work's own check decides whether it is still due. Pinned by
-`test_a_phase_timer_missed_while_down_and_asked_by_the_restart_draws_once` and
-`test_a_past_dated_forecast_clean_up_armed_again_takes_down_once`.
+**A restart needs nothing of weather's own.** What fell due while the bot was stopped is marked and
+done once the queue starts, and the comparison at the end of the start-up sweep puts up and takes
+down whatever differs [WTH-RST-001; core specification COR-RST-012, COR-RST-014]. A draw that was
+discarded is made again. Every moment is judged at the queue's clock [ARC-TIM-028].
 
-A timer, the start-up sweep and `/test-mode advance` reach the same asks (`ask_forecast`,
-`ask_forecast_clean_up`) and the same keys, so a phase asked by both is drawn once and a forecast
-asked by both is taken down once. The advance alone lends `ask_forecast` the command's reply, which
-the change adds its picture's notices to (`tell_image_notices`; `framework.md`, "How a change is
-carried out").
-
-### The two start-up steps
-
-Weather's turn of the start-up sweep is two steps, named in `wiring.start_up_steps`, each a function
-of `forecast_recovery` handed the database's path and the change queue, in the order they run:
-
-1. **missed phases** (`recover_missed_phases`): each phase whose horizon passed while the bot was
-   down, for a round whose race is still ahead, is asked; a mystery round's notice included
-   ([WTH-RST-001]; core
-   specification [COR-RST-012]);
-2. **missed forecast clean-ups** (`recover_missed_forecast_clean_ups`): each forecast, mystery round
-   notice or invalidation notice whose clean-up fell due is asked to come down.
-
-The phases come before the clean-ups. What a recovery asks of the queue [ARC-TIM-021] runs once the
-queue starts, and every moment it judges is read at the queue's clock [ARC-TIM-028]. Neither step
-reads the switch, as the sweep passes a disabled module over [ARC-TIM-020].
-
-The horizons are the league's own, placed by `forecast_moments` with the module's
-`WeatherWindows`, which places the same leads `forecast_leads` hands core, so recovery and the
-arming cannot drift apart, and read once for a recovery, not once for each
-round. *Rejected:* judging a restart by the packaged 5 / 2 / 2, which would have one league see one
-set of timings on an enable and another on a restart (`recover_missed_phases`' docstring). A round
-is read through core's reader of the active season's rounds, and the clean-ups from weather's own
-`forecast_messages` rows, each round asked of core through `round_facts_on`.
-
-**A round that fails** [ARC-TIM-022]. The failures are raised as one `RecoveryFailed`, which the
-start-up sweep reports to the log channel in one line, as the core specification's [COR-FLT-012]
-requires. Weather owns its `RecoveryFailed`, as each module does its own. The error carries
-`rounds_called`, each failed round named as core names it ("round 3 in **Pro**", or "a round no
-longer there" where its rows are gone; `RoundsFailed`, `framework/models/recovery.py`), for the
-sweep's line to name, and the host's log reads the same names in the message with the faults. A
-start time that cannot be read is that round's failure, found by each step in its own way: the
-missed phases from the ids `rounds_of_the_active_season` hands back apart from the live rounds, and
-the clean-ups from `round_facts_on` raising for it. Each step records it, as it records any fault in
-a round's ask. A database that cannot be read for the reads made before the rounds are gone through
-is raised as it is. Pinned by `test_one_round_failing_its_recovery_stops_none_of_the_others`,
-`test_a_round_whose_start_cannot_be_read_fails_its_missed_phases_alone` and
-`test_a_round_whose_start_cannot_be_read_fails_its_recovery_alone`.
+The horizons are the league's own, placed by `forecast_moments`, which also places the leads core is
+handed, so the date check, the draws and the posts cannot drift apart. *Rejected:* judging by the
+packaged 5 / 2 / 2, which would have one league see one set of timings on an enable and another on a
+restart.
 
 ### One shared delay for the clean-up
 
-The clean-up of a round falls when the weather specification says [WTH-STD-005], a delay
-`clean_up_moment` holds once (`POST_RACE_CLEANUP_DELAY`, core's), for the forecast's clean-up and
-attendance's check-in clean-up alike, and for the timer, the restart and the amendment's arming of
-each, since each module builds its clean-up lead from it. Pinned for the forecast's restart step by
-`test_the_forecast_clean_up_catch_up_reads_the_queue_s_clock`.
+A round's posts come down when the weather specification says [WTH-STD-005, WTH-STD-006,
+WTH-STD-007], a delay `clean_up_moment` holds once (`POST_RACE_CLEANUP_DELAY`, core's), for weather's
+posts and attendance's check-in clean-up alike.
 
 ---
 
@@ -497,48 +355,25 @@ each, since each module builds its clean-up lead from it. Pinned for the forecas
 
 Answers to `architecture.md`, "Posting to Discord".
 
-A forecast is a standing post: posted through the standing-post handler (`post_standing`),
-superseded by the next phase's, and deleted through the same handler (`delete_standing`) from the
-channel and message ids recorded when it was posted, whether it went as text or as a graphic. The
-mystery notice and the invalidation notice are standing posts of the same kind, the invalidation
-notice carrying the division's role mention and always text, as the weather specification has it
-[WTH-AMD-029, WTH-AMD-030]. Two posts are notices, sent through the notice handler (`send_notice`,
-the cancellation note through core's `post_cancellation_notice`), both silent and mentioning nobody.
-The first is the note that a round, division or season was called off (`cancellation_notice`), as
-[WTH-CAN-001] has it. The second is the switch-off's note that the division's forecasts are
-withdrawn (`forecasts_withdrawn.post_withdrawal_note`), as [WTH-MOD-018, WTH-MOD-019] has it. It
-goes through `send_notice` direct because it is not a cancellation notice, and
-`post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to Discord").
-Neither is edited or deleted later, so neither keeps its id. A phase's calculation and BLOCKED lines
-are log lines ("The forecast change and its steps").
+**Weather posts nothing itself [ARC-PST-023].** Its kinds of post say what should be up, and its two
+said messages (the notes of a cancelled division or season, and of a switch-off) what is to be said.
+The framework posts, edits, moves and deletes them, records their ids and channel, and words a
+Discard from the names each kind gives its posts (`called`, `called_of`). A forecast mentions the
+division's role and notifies as it first goes up, and an edit or a move notifies nobody. A mystery
+round's notice and the notes mention nobody [WTH-MYS-003, WTH-CAN-001]. The notice that forecasts no
+longer stand mentions the role and is always text [WTH-AMD-029, WTH-AMD-030]. A phase's calculation
+and BLOCKED lines are log lines ("The draw step").
 
-The handler divides a text forecast or invalidation notice too long for one message, gives back
-the id of every message, and, where one is refused, takes down those it had sent [ARC-PST-020 to
-022]; weather splits no text of its own.
-
-A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast or
-notice posted as several messages deletes every one, and one posted before the channel was recorded
-is looked for in the division's present channel.
-
-**The graphic falls back to text, and says why.** The image module draws the forecast's graphic, on
-the first try alone, from the words weather hands it (`ForecastValues`, declared by image) and
-reading none of weather's tables. Where `attach_forecast` returns no file, the forecast goes as
+**A forecast's graphic falls back to text, and says why.** The image module draws it, from the words
+weather hands it (`ForecastValues`, declared by image) and reading none of weather's tables; a
+mystery round's notice is drawn as phase 0. Where `attach_forecast` returns no file, the post goes as
 text. It hands back, with the file or without, the lines saying why a picture that was due was not
-drawn; which reasons those are, and when no picture is due, the specifications say [WTH-PST-021 to
-023, IMG-PST-014 to 018]. The two switches are asked first, so that nothing is read for a picture
-not due. The graphic has three catch-alls [ARC-ERR-014] allows it. Two are of the place for a
-graphic that rides on a post: one around its drawing, and one around reading its switch
-(`ImageDrawing._weather_gate`, whose reason becomes the line's). The third, around reading the round
-to name the line of a switch that could not be read, is the place for naming something in a line,
-and leaves the line naming the phase, or the notice, alone. A line names the round, and its phase or
-the notice, as the weather specification has it [WTH-PST-022], through `describe`. Weather hands the
-notice's picture as phase 0, so its line names the notice without the round being read. The post job
-puts the lines on its `StepResult`, so they reach the log channel in the save that records the post.
-The render is given no bot, so a render's notices come back as those lines alone and are posted
-once. A graphic Discord refuses stops the queue for Retry.
-A post that stops, refused, unanswered or not recorded, keeps what the picture said (`DrawnKept`,
-the framework's): its notices, why it was not drawn and what became of its text, for the try that
-posts and for a Discard.
+drawn, to which weather adds what puts it right (`forecast_picture`); which reasons those are, and
+when no picture is due, the specifications say [WTH-PST-021 to 023, IMG-PST-014 to 018]. The two
+switches are asked first, so that nothing is read for a picture not due. Two catch-alls of the
+drawing ride here [ARC-ERR-014]: one around the drawing, and one around reading the round to name the
+line of a switch that could not be read; the framework holds a third around whatever a kind's
+picture raises, and turns a picture Discord refuses into text in the same try.
 
 ---
 
@@ -552,65 +387,54 @@ Weather declares no hook of its own. It signs up through `wiring.py` [ARC-LAY-01
 
 | Hook | Weather's function | What weather does |
 |---|---|---|
-| `starting` | `wiring.start_up_steps` | its two start-up steps |
-| `round_leads_read` | `weather_config_service.round_leads` | hands its forecast leads, at the league's own horizons, or none where the module is off; the season's approval arms them and its date check judges them, and a clean-ups-only re-arm arms the clean-up among them |
+| `round_leads_read` | `weather_config_service.round_leads` | hands its forecast leads, at the league's own horizons, or none where the module is off; the season's date check judges them |
 | `amendment_judged` | `forecast_amendment.amendment_judged` | weather's part of judging a round's amendment: the two refusals for a forecast already drawn, its note, the phases it withdraws and its own horizons, all kept in the part |
-| `round_amended` | `phase_withdrawal.round_amended_on` | withdraws the phases, inside the amendment's save |
-| `round_armed` | `forecast_amendment.round_armed` | answers the forecast leads the round is armed with, less the phases drawn at once, and the steps owed |
-| `round_clean_ups_due` | `forecast_changes.amendment_clean_ups` | the clean-ups due |
-| `amendment_steps`, `amendment_step_failure` | `forecast_changes.amendment_steps`, `forecast_failure` | the steps an amendment asks of weather, and its words for one left undone; the entry point signs the second up, weather then attendance |
-| `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans the note and the deletion of each forecast and notice standing (for a round, where it is called off and one stands; for a division or a season, of every round of each division told, the note whether or not any stands), and the second hands the deletions' steps |
-| `season_end_steps` | `forecast_changes.season_end_steps` | the deletion of forecasts and notices left standing at the season's end, and `flush_forecasts`, each with its words |
-| `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job |
-| `rounds_deleted`, `bot_packed` | `forecast_cleanup_service` | see "The database" |
+| `round_amended` | `phase_withdrawal.round_amended_on` | in the amendment's save, withdraws the phases, forgets the draws' moments and records the notice owed |
+| `cancellation_notices` | `cancellation_note_post.notices_on` | says the note of a cancelled division or season |
+| `rounds_deleted`, `bot_packed` | `weather_records` | see "The database" |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `forecast_channel` | its channel, read for the reviews, the channel registry (answering nothing while weather is off) and the factory reset and the test-mode purge |
-| `held_messages_read` | `forecast_cleanup_service.held_messages` | the ids of the forecasts and notices it holds, in any season and whatever the switch, which the test-mode purge leaves |
 | `picture_channels_read` | `forecast_channel.picture_channels` | its forecast channels, for a forecast asked as a picture and counted as one (needing Attach Files), answering nothing while weather is off |
 | `review_sections_read` | `weather_config_service.review_section` | its section of a season review |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channels and horizons in the season's fingerprint, whatever its switch |
-| `pending_steps_read` | `test_mode_steps` | a round's forecasts for `/test-mode advance` |
-| `round_progress_read` | `round_progress.round_progress` | hands, for each round, the "Forecasts" heading and its steps (Phases 1 to 3 or a mystery round's notice, and the clean-up) each keyed by its job's kind, done, pending, passed over or in hand; core lays the status out |
+| `pending_steps_read` | `test_mode_steps.pending_steps` | a round's steps for `/test-mode advance` |
+| `round_progress_read` | `round_progress.round_progress` | for each round, the "Forecasts" heading and its steps (Phases 1 to 3 or a mystery round's notice, and the clean-up), done, pending, passed over or in hand; core lays the status out |
 
-Weather's switch is the keyed hook `ModuleService.register_switch` under `"weather"`.
+Weather's switch is the keyed hook `ModuleService.register_switch` under `"weather"`, and its
+advance steps are keyed on `bot.advance_steps` by the kind of lead (`test_mode_steps.advance_steps`).
+Its timed step and four kinds of post go on the queue's `PostRegister`, and its advance save and
+settings on the queue. The test-mode purge asks weather nothing of its messages: the framework
+answers for every message in `posts`.
 
-### An amendment's judgement and arming
+### An amendment's judgement and save
 
 Core asks each module for its part of an amendment's judgement through `amendment_judged`, and keeps
-what the parts keep for the save and the arming (`core.md`, "The hooks core declares"). Weather
-reads its own horizons, on the save's connection in a save and through its own reader outside one,
-and answers an `AmendmentPart`: the two refusals for a forecast already drawn, its note,
-`withdrawn`, and `weather_windows`. It reads its horizons back from what core keeps
-(`windows_kept`), reading them afresh where it finds none [ARC-CHG-007]. What the note names is the
-weather specification's [WTH-AMD-018].
-
-When the round is armed again, weather answers `round_armed` with its steps and its forecast leads,
-leaving out the phases the amendment draws at once, whose timer, having no lateness limit, would
-otherwise draw them again (`forecast_amendment.round_armed`). A mystery round inside its first
-horizon is answered its clean-up lead alone: a notice owed is posted by the amendment's own
-`rerun_phase`, so no timer has it left to post, but the clean-up must still take it down a day
-after the race (`round_armed`'s docstring). This holds for a re-arming too. Core arms the leads and
-holds no rule of weather's about which jobs a round owes.
+what the parts keep for the save (`core.md`, "The hooks core declares"). Weather reads its own
+horizons, on the save's connection in a save and through its own reader outside one, and answers an
+`AmendmentPart`: the two refusals for a forecast already drawn, its note, `withdrawn`, and its
+horizons. What the note names is the weather specification's [WTH-AMD-018]. In the save weather
+withdraws the phases and records the notice owed. It answers nothing when the round is armed again:
+what it draws, posts and takes down follows from the data the save left.
 
 ### What weather reads of others
 
-Core's readers [ARC-DAT-009]: a round's facts and its division (`round_facts_on`, `division_on`), a
-round's sessions in id order (`sessions_of_round_on`), a round as core names it, read on the save's
-connection (`round_called_on`), the rounds a start-up catch-up failed for, each as core names it
-(`rounds_called`), a track by name (`get_track_by_name`), the rounds of the active season
-(`rounds_of_the_active_season`), and, for the withdrawal, the live season (`live_season_on`), its
-divisions (`season_divisions_on`) and a division's round ids (`division_rounds_on`), each read on
-the connection it is handed. The composed read of a round as weather judges it is
-`draw_guard.weather_round_on`, core's half beside weather's own.
+Core's readers [ARC-DAT-009]: a round's facts and its division (`round_facts_on`, `division_on`),
+the facts of many rounds at once and the rounds of the active season (`round_facts_among_on`,
+`active_season_rounds_on`, `round_number_on`), a round's sessions in id order
+(`sessions_of_round_on`), a round as core names it, read on the save's connection
+(`round_called_on`), a track by name (`get_track_by_name`), and, for a switch-off, the live season
+and its divisions (`live_season_on`, `season_divisions_on`), each read on the connection it is
+handed. The composed read of a round as weather judges it is `draw_guard.weather_round_on`, core's
+half beside weather's own, and `weather_rounds_on` that of many.
 
 ### The dependency table and the image module
 
 Weather needs no other module (no entry in `NEEDS`). Of the image module it asks the forecast's
-graphic (`ImageDrawing.attach_forecast`, on the drawing the wiring hands the post job) and the
-discarding of a drawn attachment (`ImageDrawing.discard_attachment`, handed to `post_phase_message`
-beside the picture), and it builds the model image declares for the graphic
+graphic (`ImageDrawing.attach_forecast`, on the drawing the wiring hands the kinds of post) and the
+discarding of a drawn attachment (`ImageDrawing.discard_attachment`), and it builds the model image
+declares for the graphic
 (`image.models.forecast_values`). For the faults a confirmation names, it asks whether the forecast
 could attach a file (`ImageDrawing.aspect_attaches_files`). It uses no other module. Weather hands
-the image module the words, composed as the text composes them (`forecast_changes.forecast_values`),
+the image module the words, composed as the text composes them (`forecast_post.forecast_values`),
 in a model image declares (`ForecastValues`: the phase's description, the likelihood of rain as
 text, and each session's label, weather type, slots and the summary of its slots, in the order they
 are run), so that image holds no second copy of weather's wording. For `/images test`, image
@@ -633,17 +457,17 @@ weighted choice from them. A draw made is stored, not recomputed, which is why i
 stored copies").
 
 Nothing is cached in memory: weather keeps no state at module level between requests, and what a
-later step needs, a draw, a horizon, a posted message's ids, is read from the database again. The
-one text a league reads twice, a forecast's words, is composed from the stored draw each time it is
-sent ("Constraints a later reader might tune away").
+later step needs, a draw, a horizon, a post's record, is read from the database again. A forecast's
+words are composed each time they are sent, from the facts recorded with its post ("Constraints a
+later reader might tune away").
 
 ### The phase model
 
 Phase 0 is a mystery round's notice, which names no circuit and draws nothing. Phases 1 to 3 are, in
 order: the chance of rain for the round, the rain, mixed or sunny assignment to each session, and
 each session's slot-by-slot weather. A phase's input is the one before it, so a phase whose earlier
-phase is not drawn plans the earlier phase first. Each phase's horizon is the league's own and no
-fixed moment [WTH-CON-002].
+phase is not drawn draws the earlier one first. Each phase's horizon is the league's own and no fixed
+moment [WTH-CON-002].
 
 ---
 
@@ -654,21 +478,13 @@ Answers to `architecture.md`, "Errors and failures".
 | Starting point | Weather's part |
 |---|---|
 | A command | the cog refuses through `refuse`, with weather's `NOT_ENABLED` and core's words for no season and a division not found; `config view` answers through its reply alone; a failure the cog does not catch reaches the base classes' `report_failure` |
-| A change | the check refuses a manager's request and drops the bot's where the work is no longer due; a job Discord refuses raises `StepFailedOnDiscord`, which stops the lane with the stop notice, Retry and Discard; a fault of the bot's own is raised as it is |
-| A timed job | the timer's handler asks the change; a handler whose ask raises goes to the job runner [ARC-ERR-004] |
-| A start-up step | `RecoveryFailed`, above |
-| A graphic | the fallback above: the forecast goes as text, and the reason reaches the log channel |
+| A change | a setting's check refuses a manager's request; the advance's save is dropped as not due where its step is no longer owed; a fault of the bot's own is raised as it is |
+| A timed step or a post being worked out | the draw's guard draws nothing where none is due; a fault in working out one leaves it as it is, holds up nothing and is told once [ARC-ERR-016] |
+| A post Discord refuses, or with no channel | the framework's stuck job, which holds up its own division's later posts only, with Retry and Discard; a deletion holds up nothing |
+| A graphic | the fallback above: the post goes as text, and the reason reaches the log channel |
 
-**What a Discard leaves** of an amendment's weather jobs is worded by weather's `forecast_failure`,
-handed to core's `amendment_step_failure` so that core names none of them; a season's end words its
-deletions with `forecast_kept`, as does the withdrawal's, and a forecast part's with
-`standing_posts.not_deleted`. A forecast posted in parts whose own `delete_forecast` is discarded is
-named with every part, by the `undeleted` and `links` the refused job kept, the keys core's
-`not_notified` reads. The deletions a cancellation's notices plan carry `call_target`, by
-which core names them, and weather words none of those; one the test-mode flush plans is worded by
-`forecast_kept` ("The cancellation notice"). What each leaves is in `forecast_failure`'s docstring,
-and the notices' names are the weather specification's [WTH-STD-017]. A replaced invalidation notice
-left by a Discard is named whole, never as a part of one, by a link to each message left standing.
+What a Discard leaves is the framework's to word, naming the post as weather's kind names it, with a
+link to each message left standing [WTH-STD-017].
 
 ---
 
@@ -678,25 +494,16 @@ Each is stated where it lives and pinned by the test named.
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
-| A forecast's text is composed when it is sent, from the stored draw, not stored | `forecast_text`'s docstring | `test_the_forecast_text_is_built_from_the_recorded_draw` |
-| A forecast is deleted from the channel it was posted in, not the division's present one | `forecast_cleanup_service`' module docstring | `test_a_forecast_is_deleted_from_the_channel_it_was_posted_in_after_the_channel_moves` |
-| The deletion of a superseded forecast is a job of its own, after the post | `forecast_changes`' docstring | `test_a_phase_posts_before_the_superseded_forecast_is_deleted_by_a_job` |
-| The invalidation notice stays up until the updated forecast is posted | `forecast_changes`' module docstring | `test_an_updated_forecast_discord_refuses_leaves_the_invalidation_notice_up` |
-| A replaced invalidation notice is deleted only after the new one is posted | `notify_invalidation`'s docstring | `test_a_second_invalidation_notice_discord_refuses_leaves_the_first_standing` |
-| A mystery round's notice tags nobody | `mystery_notice_service`'s docstring | `test_the_mystery_notice_notifies_nobody` |
-| A mystery round's notice is recorded in a flag of its own, never in `phase1_done` | `round_phases`' module docstring | `test_the_notice_s_record_writes_only_on_the_connection_it_is_handed` |
-| A mystery round changed to another type has its notice taken down by the amendment, and one whose date is moved keeps it | `forecast_amendment.round_armed`'s docstring | `test_a_mystery_round_changed_to_another_type_after_its_notice_takes_the_notice_down`, `test_a_mystery_round_whose_date_is_moved_keeps_its_notice` |
+| A forecast's words are composed as they are sent, never stored | `forecast_text`'s docstring | `test_the_forecast_text_is_built_from_the_recorded_draw` |
+| The latest phase drawn alone is up, and of several due at once the latest alone is posted | `forecast_post`'s docstring | `test_of_several_phases_due_at_once_only_the_latest_is_posted` |
+| A draw and its calculation line are one save | `draw_step`'s docstring | `test_a_draw_that_cannot_be_saved_leaves_nothing_behind_and_is_made_after_a_restart` |
 | A phase has one standing draw | the schema's partial unique index | `test_a_second_standing_draw_for_one_phase_is_refused` |
-| A draw and its calculation line are one save | `forecast_changes`' module docstring | `test_a_phase_s_draw_and_its_calculation_line_are_saved_together_before_its_forecast_is_posted` |
-| The horizons are the league's own, and no fixed moment is named | `phase1_service`'s docstring | `test_the_league_s_own_horizons_are_used_not_the_packaged_ones` |
-| The four timers have no lateness limit; the work's own check judges lateness | [ARC-TIM-006], and `forecast_leads`' module docstring | `test_a_phase_timer_missed_while_down_and_asked_by_the_restart_draws_once` |
-| A recovery judges every moment at the queue's clock | `forecast_recovery`'s docstring | `test_the_missed_phases_catch_up_reads_the_queue_s_clock` |
-| A failed recovery stops none of the other rounds and is reported once | `forecast_recovery`'s docstring | `test_one_round_failing_its_recovery_stops_none_of_the_others` |
-| A clean-up takes a mystery round's notice down and keeps `mystery_notice_given` | `forget_forecast_on`'s docstring | `test_a_clean_up_deletes_a_mystery_round_s_notice_and_keeps_it_given` |
-| A mystery round moved inside its first horizon is armed its clean-up alone, and no phase's timer | `forecast_amendment.round_armed`'s docstring | `test_a_mystery_round_moved_inside_its_first_horizon_is_armed_its_results_and_clean_up` |
-| A mystery round's notice that an amendment or a re-arming finds owed is posted at once, and once | `forecast_amendment.round_armed`'s and `phases_due`'s docstrings | `test_a_mystery_notice_an_amendment_finds_owed_is_posted_at_once`, `test_a_re_arming_posts_a_mystery_round_s_owed_notice_once` |
-| A phase the amendment draws at once is skipped by its timer | `forecast_amendment.round_armed`'s docstring | `test_core_arms_what_a_module_s_arming_answer_hands_back` |
-| A mystery round's restart still posts its notice | `recover_missed_phases`' docstring | `test_a_missed_mystery_notice_is_asked_for_when_the_bot_starts` |
-| A job that fires after the switch-off's flag is saved, before its timer is removed, does nothing | `module_switch_settings`' docstring | `test_phase_runner_produces_nothing_while_weather_is_disabled` |
-| The withdrawal's note and deletions run with weather off, with no weather-on guard | `forecasts_withdrawn`' docstring | `test_the_withdrawal_s_steps_run_while_weather_is_off` |
-| The league's horizons are read once for a recovery, not once for each round | `recover_missed_phases`' docstring | `test_the_configuration_is_read_once` |
+| The horizons are the league's own, and no fixed moment is named | `forecast_leads`' docstring | `test_a_restart_gives_what_fell_due_by_the_league_s_own_deadlines` |
+| The notice that forecasts no longer stand stays until the next forecast is up | `withdrawn_notice_post`'s docstring | `test_the_notice_stays_up_where_the_next_forecast_is_not` |
+| A forecast posted again does not answer that notice | `withdrawn_notice_post`'s docstring | `test_the_notice_stays_beside_a_forecast_posted_again_until_the_next_is_given` |
+| That notice goes up before a mystery round's notice due with it | `wiring.register_change_types`' comment | `test_a_round_made_a_mystery_round_within_phase_1_s_deadline_is_told_before_its_mystery_notice` |
+| A mystery round moved and staying one keeps its notice | `mystery_notice_post`'s docstring | `test_a_mystery_round_moved_and_staying_one_keeps_its_notice` |
+| A mystery round's notice mentions and notifies nobody | `mystery_notice_post`'s docstring | `test_a_mystery_round_gets_its_notice_and_no_forecast` |
+| A note with nothing to replace is never posted once the race has started | `cancellation_note_post`'s docstring | `test_a_note_due_while_the_bot_was_off_goes_up_only_before_the_race` |
+| What a note replaces comes down only once the note is up or discarded | `cancellation_note_post`'s docstring | `test_a_discarded_note_lets_what_it_replaces_come_down` |
+| A draw asked while weather is off draws nothing | `draw_guard`'s docstring | `test_phase_runner_produces_nothing_while_weather_is_disabled` |
