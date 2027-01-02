@@ -6,9 +6,12 @@ The posts are the made-up bulletins of `tests/support/posts.py`, sent from Pro's
 from __future__ import annotations
 
 import asyncio
+import io
 
+import discord
 import pytest
 
+from leaguebot.framework.models.change import NoticeBlock
 from tests.support.change_queue import discard_job, restart_queue, run_queue, stopped_job
 from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     OTHER_CHANNEL,
@@ -489,3 +492,30 @@ async def test_a_move_that_never_connected_says_nothing_of_a_second_copy(posting
     assert [line for line in await _lines(posting_env)
             if "may stand" in line or "second copy" in line] == []
 
+
+async def test_a_move_names_the_line_of_its_pictures_notices_to_link_to(posting_env, other, monkeypatch):  # noqa: F811
+    """A bulletin is up with a picture that is drawn with a notice. Pro's channel is changed, and the
+    picture is drawn again there. The move's job names the log channel's line of that notice as the
+    one a reply may link to, as the put up did."""
+    kind = bulletin_kind(Bulletins())
+    notices = (NoticeBlock("Image render notices: the flag is missing"),)
+
+    async def _picture(facts):
+        return discord.File(io.BytesIO(facts["words"].encode()), filename="rain.png"), notices
+
+    monkeypatch.setattr(kind, "picture", _picture)
+    queue = post_queue(posting_env, kind)
+    linked: list[str] = []
+    monkeypatch.setattr(queue._replies, "keep_link", lambda _change, _job, line, links: linked.extend(
+        [] if line is None else [links[line]]))
+
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    put_up = len(linked)
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+
+    assert standing(other) and standing(posting_env.pro) == []
+    assert (put_up, len(linked)) == (1, 2)
+    sent = posting_env.bot.log_channel.sent
+    assert all("the flag is missing" in sent[int(link.rpartition("/")[2]) - 1] for link in linked)

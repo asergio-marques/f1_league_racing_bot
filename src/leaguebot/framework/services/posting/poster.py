@@ -656,13 +656,10 @@ class Poster:
                 return _saying_it_may_stand(ctx, sent)
         else:
             sent = await self._post(ctx, kind, channel_id, dict(moved.facts), (), "moved")
-        return StepResult(
-            result={
-                **sent.result, "moved": moved.id,
-                "first_up_at": (moved.first_up_at or ctx.now).isoformat(),
-            },
-            lines=sent.lines,
-        )
+        return replace(sent, result={
+            **sent.result, "moved": moved.id,
+            "first_up_at": (moved.first_up_at or ctx.now).isoformat(),
+        })
 
     async def _post_what_is_left(
         self, ctx: StepContext, kind: PostKind, old: discord.TextChannel, channel_id: int | None,
