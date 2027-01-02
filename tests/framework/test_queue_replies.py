@@ -327,8 +327,8 @@ async def test_a_save_s_reply_speaks_of_no_posting_where_nothing_is_posted(
 
 async def test_a_command_s_own_reply_stays_above_the_line_about_its_posts(posting_env):  # noqa: F811
     """One of today's commands, with words of its own for its reply, adds a bulletin while the bot
-    may not post in the channel. Its reply keeps those words, and beneath them and an empty line says that the bulletin
-    isn't up and, once it goes up, that it is posted, the line before it gone."""
+    may not post in the channel. Its reply keeps those words, and beneath them and an empty line says
+    that the bulletin isn't up and, once it goes up, that it is posted, the line before it gone."""
     post_queue(posting_env, bulletin_kind(Bulletins()), types=[_old_command("a save", None)])
     posting_env.pro.fails = missing_access()
     interaction = member_interaction(posting_env.bot)
@@ -428,3 +428,77 @@ async def test_a_command_that_saves_again_while_its_post_is_sent_names_the_post_
     sending.release.set()
     await until(lambda: _reads(interaction) == "✅ Saved, and the bulletin of round:3 is posted.")
     assert len(standing(posting_env.pro)) == 1
+
+
+async def test_a_long_reply_is_not_sent_again_as_its_post_changes(posting_env):  # noqa: F811
+    """One of today's commands has a reply of its own too long for one message, and adds a bulletin
+    while the bot may not post in the channel. Each part of the reply goes out once, and beneath them
+    a message about the bulletin: that it is being posted, then that it isn't up and, once it goes
+    up, that it is. That one message is edited each time, and nothing is sent again."""
+    from dataclasses import replace
+
+    words = "\n".join(f"line {number} of the command's own words" for number in range(120))
+    post_queue(posting_env, bulletin_kind(Bulletins()),
+               types=[replace(_old_command("a save", None), outcome=lambda _ctx: words)])
+    posting_env.pro.fails = missing_access()
+    interaction = member_interaction(posting_env.bot)
+
+    await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
+    await run_queue(posting_env.bot)
+    later = [call.args[0] for call in interaction.followup.send.await_args_list]
+    [first] = interaction.edit_original_response.await_args_list
+    assert "\n".join([first.kwargs["content"], *later[:-1]]) == words
+    assert later[-1] == "Saved. Posting the bulletin of round:3…"
+
+    posting_env.pro.fails = None
+    posting_env.clock.advance(minutes=5)
+    await run_queue(posting_env.bot)
+    assert interaction.followup.send.await_count == len(later)
+    assert interaction.edit_original_response.await_count == 1
+    stuck, posted = [call.kwargs["content"] for call in
+                     interaction.followup.send.return_value.edit.await_args_list]
+    assert "the bulletin of round:3 isn't up" in stuck
+    assert posted == "✅ Saved, and the bulletin of round:3 is posted."
+
+
+async def test_a_reply_speaks_of_a_post_as_its_latest_job_has_it(posting_env):  # noqa: F811
+    """A member adds a bulletin, and while Discord takes it changes its words in the same command;
+    Discord then refuses the new one. The reply says once that the bulletin isn't up, not that it is
+    posted, as the job before it was."""
+    from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict
+    from leaguebot.framework.services.queue.change_types import ChangeType, Step
+    from tests.support.posts import row
+
+    sending = posting_env.pro.hold()
+
+    async def _go(_ctx):
+        return Verdict.go()
+
+    async def _add(db, *_ctx):
+        await db.execute(*row("round:3"))
+        return StepResult()
+
+    async def _wait(_ctx):
+        await sending.entered.wait()
+        posting_env.pro.fails = lambda this: missing_access() if "sun" in this.content else None
+        return StepResult()
+
+    async def _change(db, *_ctx):
+        await db.execute(*row("round:3", words="sun"))
+        return StepResult()
+
+    steps = {"add": Step("add", StepKind.SAVE, _add), "wait": Step("wait", StepKind.ACT, _wait),
+             "change": Step("change", StepKind.SAVE, _change)}
+    post_queue(posting_env, bulletin_kind(Bulletins()), types=[ChangeType(
+        kind="old", opening=tuple(PlannedStep(name) for name in steps), steps=steps, check=_go,
+        key=lambda _payload: "old", doing=lambda _payload: "Doing the old thing",
+        outcome=lambda _ctx: "✅ Done.")])
+    await restart_queue(posting_env.bot)
+    interaction = member_interaction(posting_env.bot)
+
+    await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
+    await until(lambda: interaction.edit_original_response.await_args_list
+                and _whole(interaction)[0] == "✅ Done.")
+    sending.release.set()
+    await until(lambda: "the bulletin of round:3 isn't up" in _reads(interaction))
+    assert len(_whole(interaction)) == 3

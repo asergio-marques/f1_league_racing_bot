@@ -166,6 +166,9 @@ class Held:
     lines about its posts stand beneath; None until then, and for a save, whose lines are all its
     reply says.
 
+    *beneath* is the message of its own that the lines about its posts stand in where they and its
+    own words do not fit one, and *said_beneath* what it reads (`follow`); None until then.
+
     *following* is set while a post the reply speaks of is still to go up, which holds it past its
     change (`follow`).
 
@@ -183,6 +186,8 @@ class Held:
     log_links: dict[int, str] = field(default_factory=dict)
     gone: bool = False
     own: str | None = None
+    beneath: discord.WebhookMessage | None = None
+    said_beneath: str | None = None
     following: bool = False
     sending: asyncio.Event | None = None
 
@@ -469,7 +474,12 @@ class Replies:
         still be updated and does not say so already. It is held until none of them is still to go
         up, and let go then where the save is over. A command made of steps is told only once done,
         beneath its own words and an empty line, which parts it from a list they may end with
-        (`keep_own_words`): until then its reply is its own."""
+        (`keep_own_words`): until then its reply is its own.
+
+        **Lines that do not fit one message with the command's own words stand in a message of their
+        own**, edited as the posts change: an update sends every part after the first as a new
+        message, so a long reply rewritten for each change would repeat its tail. Pinned by
+        `test_a_long_reply_is_not_sent_again_as_its_post_changes`."""
         held = self.updatable(save)
         if held is None or (save["work"] == WorkKind.STEPS.value and held.own is None):
             return
@@ -477,11 +487,34 @@ class Replies:
             post.stands in (PostStands.PENDING, PostStands.STUCK, PostStands.WAITING)
             for post in posts
         )
-        text = "\n\n".join(part for part in (held.own, followed_text(posts)) if part)
-        if held.told != "\n".join([text, *held.notes]):
+        about = followed_text(posts)
+        text = "\n\n".join(part for part in (held.own, about) if part)
+        told = "\n".join([text, *held.notes])
+        if held.beneath is not None or (held.own and not fits_one_chunk(told)):
+            await self._say_beneath(save, held, about)
+        elif held.told != told:
             await self.update(save, text)
         if not held.following and save["state"] == ChangeState.DONE.value:
             self.release(save["id"])
+
+    async def _say_beneath(self, save: aiosqlite.Row, held: Held, about: str) -> None:
+        """Have the message beneath the reply *held* of *save* say *about*, the lines about its
+        posts, the reply's own words going out first where they have not. A failure is logged, as
+        an update's is."""
+        if held.beneath is None:
+            assert held.own is not None  # a save's lines are all its reply says
+            await self.update(save, held.own)
+        if held.gone or held.said_beneath == about:
+            return
+        try:
+            if held.beneath is None:
+                held.beneath = await held.interaction.followup.send(about, ephemeral=True, wait=True)
+            else:
+                await held.beneath.edit(content=about)
+            held.said_beneath = about
+        except Exception:  # noqa: BLE001 — the change is done whatever the reply's fate
+            log.error("could not say how the posts of %s stand (change %s)",
+                      save["what"], save["id"], exc_info=True)
 
     async def tell_origin(
         self, change: aiosqlite.Row, word_note: Callable[[], str | None] | None
