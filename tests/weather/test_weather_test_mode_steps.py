@@ -107,3 +107,24 @@ async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
     assert sorted((s.round_id, s.phase_number, s.kind) for s in steps.passed_over) == [
         (1, *step) for step in passed_over
     ]
+
+
+@pytest.mark.parametrize("became", ["DISCARDED", "DONE"])
+async def test_advance_goes_on_past_a_draw_discarded_or_blocked(tmp_path, became) -> None:
+    """Phase 1's moment was reached and its draw discarded, or was blocked, so that nothing of it is
+    drawn. Weather offers Phases 2 and 3, never Phase 1 again."""
+    from leaguebot.framework.db.database import get_connection
+    from leaguebot.weather.services.test_mode_steps import pending_steps
+    from tests.support.weather_posts import DRAW, phase_subject
+
+    db_path = str(tmp_path / "weather_steps.db")
+    await one_round(db_path, AHEAD)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO timed_steps (kind, subject, due_at, state) VALUES (?, ?, ?, ?)",
+            (DRAW, phase_subject(1, 1), (AHEAD - timedelta(days=5)).isoformat(), became))
+        await db.commit()
+
+    steps = await pending_steps(db_path, [round_handed(AHEAD)], now=NOW)
+
+    assert sorted(step.phase_number for step in steps.pending) == [2, 3]

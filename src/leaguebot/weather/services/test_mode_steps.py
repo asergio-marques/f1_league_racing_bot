@@ -9,8 +9,8 @@ back. Weather reads a round's format itself, from the round it is handed, to tel
 notice from Phase 1.
 
 Weather's steps of a round are a mystery round's notice (0), or each of Phases 1 to 3 (1, 2, 3), and
-the taking down of its posts a day after it (8). A phase drawn or already called is not offered, nor
-a notice given, whatever became of it, nor one whose division has no forecast channel, as giving it
+the taking down of its posts a day after it (8). A phase drawn is not offered, nor one whose draw's
+moment has been reached, be it waiting, discarded or blocked, nor a notice given, whatever became of it, nor one whose division has no forecast channel, as giving it
 would do nothing. The taking down is offered while a forecast, a notice or a cancelled round's note
 is up. A step of a round whose race has been run is passed over, and advance names it; the taking
 down is never passed over. A round called off has its first forecast's step (0 or 1), standing for
@@ -51,7 +51,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import ChangeOrigin, StepResult, Verdict
 from leaguebot.framework.models.posts import PostState
 from leaguebot.framework.services.posting.poster import issued
-from leaguebot.framework.services.posting.wake_up import WakeUp, awaited, mark_done, marked_times
+from leaguebot.framework.services.posting.wake_up import WakeUp, mark_done, marked_times
 from leaguebot.framework.services.queue.change_queue import ChangeQueue, LentReply
 from leaguebot.framework.services.queue.change_types import CheckContext, StepContext
 from leaguebot.framework.services.queue.job_kinds import SaveJob
@@ -144,7 +144,9 @@ async def pending_steps(
             return ModuleSteps(pending=[], passed_over=[])
         ids = [rnd.round_id for rnd in rounds]
         done = await phases_drawn_on(db, ids)
-        called = await awaited(db, DRAW_STEP)
+        # Reached, whatever became of it: one discarded or blocked would not be drawn again by
+        # an advance, which would then offer it for good.
+        called = await marked_times(db, DRAW_STEP)
         posts = await round_posts_on(db, ids)
         reached = await marked_times(db, MYSTERY_NOTICE_POST)
         early = await taken_down_early_of(db, {r.round_id: r.scheduled_at for r in rounds})
