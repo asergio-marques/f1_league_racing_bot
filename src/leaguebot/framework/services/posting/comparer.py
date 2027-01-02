@@ -175,7 +175,7 @@ class Comparer:
                 channels: dict[str, int | None] = {}
             except Exception:  # noqa: BLE001 — that kind is left as it is
                 log.exception("could not work out the posts of the kind %s", kind.kind)
-                self._bug(kind.kind, None, f"the {kind.kind} posts", unworked)
+                self._bug(kind.kind, None, kind.all_called, unworked)
                 continue
             self._told.discard((kind.kind, None))
             for subject, issued in records.items():
@@ -183,7 +183,7 @@ class Comparer:
             for subject, queue in subjects.items():
                 if queues is not None and queue not in queues:
                     continue
-                called = f"the {kind.kind} post of {subject}"
+                called = kind.all_called
                 # One post's bug holds up no save and no other post [ARC-ERR-016].
                 try:
                     issued = records.get(subject, [])

@@ -103,6 +103,7 @@ class CancellationNotePost(PostKind):
     """The note of a round called off or not held; see the module."""
 
     kind = CANCELLATION_NOTE_POST
+    all_called = "the cancellation notes"
     place = PostPlace.CANCELLATION_NOTE
     channel = FORECAST_CHANNEL
     #: The note of a cancelled division or season, which `notices_on` says: not sent where

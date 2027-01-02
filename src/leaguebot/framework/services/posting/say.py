@@ -72,12 +72,17 @@ class SaidPost(PostKind):
 
     place = 0
 
+    @property
+    def all_called(self) -> str:
+        return self._all_called
+
     def __init__(
         self, channel: ChannelOf, *, kind: str | None = None,
         sent_while: Callable[[aiosqlite.Connection], Awaitable[bool]] | None = None,
     ) -> None:
         self.channel = channel
         self.kind = kind or said_kind(channel)
+        self._all_called = f"the messages for the {channel.called}"
         self._sent_while = sent_while
 
     async def read(

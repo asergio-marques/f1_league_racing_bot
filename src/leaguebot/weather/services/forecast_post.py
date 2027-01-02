@@ -122,6 +122,7 @@ class ForecastPost(PostKind):
     """A round's forecast; see the module."""
 
     kind = FORECAST_POST
+    all_called = "the forecasts"
     place = PostPlace.FORECAST_AND_CHECK_IN
     channel = FORECAST_CHANNEL
 

@@ -38,7 +38,8 @@ class ChannelOf:
 class PostKind(ABC):
     """A kind of post. *kind* is the name its records carry, *place* where it falls among posts due
     at one moment, *channel* where it goes, and *waits_for_kinds* the kinds of post it may wait
-    for; *says* is what the kind also says once, each a kind of its own (`say.SaidPost`). *facts*,
+    for; *all_called* is what the lines call all its posts together, in words a league reads
+    [COR-FLT-012], and *says* is what the kind also says once, each a kind of its own (`say.SaidPost`). *facts*,
     where a method takes them, are the three dicts of a `Wanted` in one, so that a post is drawn
     again from its record alone."""
 
@@ -47,6 +48,12 @@ class PostKind(ABC):
     channel: ChannelOf
     waits_for_kinds: tuple[str, ...] = ()
     says: Sequence[PostKind] = ()
+
+    @property
+    def all_called(self) -> str:
+        """What the lines call all the posts of the kind, where a fault stops one of them being
+        named. Every kind of the bot's overrides it with plain words."""
+        return f"the {self.kind} posts"
 
     @abstractmethod
     async def read(
@@ -101,6 +108,11 @@ class TimedStep(ABC):
 
     kind: str
     again_at_start: bool = False
+
+    @property
+    def all_called(self) -> str:
+        """As `PostKind.all_called`, for the steps of the kind."""
+        return f"the {self.kind} steps"
 
     @abstractmethod
     async def read(

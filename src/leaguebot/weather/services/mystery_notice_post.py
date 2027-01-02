@@ -70,6 +70,7 @@ class MysteryNoticePost(PostKind):
     """A mystery round's notice; see the module."""
 
     kind = MYSTERY_NOTICE_POST
+    all_called = "the mystery round notices"
     place = PostPlace.FORECAST_AND_CHECK_IN
     channel = FORECAST_CHANNEL
 

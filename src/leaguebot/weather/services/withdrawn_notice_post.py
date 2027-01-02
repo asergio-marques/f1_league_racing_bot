@@ -135,6 +135,7 @@ class WithdrawnNoticePost(PostKind):
     """The notice that a round's forecasts no longer stand; see the module."""
 
     kind = WITHDRAWN_NOTICE_POST
+    all_called = "the notices that forecasts no longer stand"
     place = PostPlace.FORECAST_AND_CHECK_IN
     channel = FORECAST_CHANNEL
 

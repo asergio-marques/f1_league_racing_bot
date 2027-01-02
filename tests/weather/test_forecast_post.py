@@ -533,3 +533,22 @@ async def test_a_round_whose_date_cannot_be_read_is_named_once_and_stops_no_othe
     assert await drawn(env, AM_ROUND) == showing(env.am) == []
     [line] = [each for each in await said(env) if "stopped it working out" in each]
     assert "the forecast of round 3 in **Am**" in line
+
+
+async def test_a_fault_in_reading_every_forecast_names_them_as_a_league_reads_them(
+    tmp_path, monkeypatch,
+):
+    """Reading the forecasts fails on a fault of the bot's own as Pro's Phase 1 falls due. The log
+    channel's line calls them "the forecasts", and shows no name of the bot's own for them."""
+    from leaguebot.weather.services.forecast_post import ForecastPost
+
+    env = await weather_league(tmp_path)
+
+    async def broken(*_args):
+        raise RuntimeError("a fault in reading them")
+
+    monkeypatch.setattr(ForecastPost, "read", broken)
+    await fall_due(env, 1)
+
+    [line] = [each for each in await said(env) if "stopped it working out" in each]
+    assert "stopped it working out the forecasts, so" in line

@@ -43,6 +43,7 @@ class DrawStep(TimedStep):
     """The draw of a phase, as a timed step; see the module."""
 
     kind = DRAW_STEP
+    all_called = "the forecast draws"
     again_at_start = True
 
     async def read(
