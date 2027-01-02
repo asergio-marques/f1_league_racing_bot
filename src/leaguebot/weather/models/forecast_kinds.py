@@ -15,15 +15,9 @@ POST_KINDS = (FORECAST_POST, MYSTERY_NOTICE_POST, WITHDRAWN_NOTICE_POST, CANCELL
 #: The kind of the save `/test-mode advance` asks for one of weather's steps.
 ADVANCE = "weather.advance"
 
-#: The kind under which `forecast_messages` records the notice that a round's forecasts no longer
+#: The number by which a clean-up's name tells the notice that a round's forecasts no longer
 #: stand, posted when an amendment withdraws them. It is no forecast and no phase.
 INVALIDATION_NOTICE = 4
-
-#: The kinds of post a clean-up deletes: whichever of them still stands a day after the race. A
-#: mystery round's notice (phase 0) and the invalidation notice (`INVALIDATION_NOTICE`) are no
-#: forecasts and are taken down like one.
-CLEAN_UP_PHASES = (0, 1, 2, 3, INVALIDATION_NOTICE)
-
 
 def forecasts_named(phases: Iterable[int]) -> str:
     """What a clean-up deletes, named by its phases as every text of the clean-up names them:

@@ -259,9 +259,6 @@ _PARTS = {
                _signup_messages),
 }
 
-_NO_RECORD_OF_POSTS = pytest.mark.xfail(
-    strict=True, reason="#1206: there is no record of posts on the shared part to hand the purge yet")
-
 _HELD_CASES = [
     pytest.param("core", id="core"),
     pytest.param("posts", id="posts on the shared part"),
@@ -340,7 +337,6 @@ _MESSAGE_COLUMNS = {
 }
 
 
-@_NO_RECORD_OF_POSTS
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

@@ -175,9 +175,10 @@ async def pending_steps(
             to.append(PendingStep(rid, phase, _STEP_KINDS[phase]))
 
         if off:
-            drawn = done[rid]
+            # The round's first forecast: its notice where it is a mystery round, Phase 1 else.
+            first = MYSTERY_NOTICE_POST in of_round.given if mystery else done[rid][1]
             if (
-                not raced and has_channel and not drawn.first_done(mystery=mystery)
+                not raced and has_channel and not first
                 and CANCELLATION_NOTE_POST not in of_round.given and (rid, _NOTE) not in asked
             ):
                 add(0 if mystery else 1)

@@ -747,8 +747,7 @@ READS_OF_OWN_COLUMNS: dict[tuple[str, str], tuple[str, str]] = {
     ),
     ("weather/services/round_phases.py", "phases_drawn_on"): (
         "rounds",
-        "reads `rounds.phase1_done` to `phase3_done` and `cancellation_note_given`, the weather "
-        "module's own columns",
+        "reads `rounds.phase1_done` to `phase3_done`, the weather module's own columns",
     ),
     ("weather/services/forecast_channel.py", "forecast_channels_on"): (
         "divisions",

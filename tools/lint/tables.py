@@ -50,7 +50,7 @@ TABLE_OWNER: dict[str, str] = {
     "season_signup_config": "signup", "signup_wizard_records": "signup",
     "signup_availability_slots": "signup", "signup_windows": "signup", "signup_records": "signup",
     # weather
-    "weather_pipeline_config": "weather", "phase_results": "weather", "forecast_messages": "weather",
+    "weather_pipeline_config": "weather", "phase_results": "weather",
     "forecast_withdrawals": "weather",
     # image
     "image_config": "image", "image_aspect_toggles": "image", "image_tier_colour": "image",
@@ -63,10 +63,7 @@ TABLE_OWNER: dict[str, str] = {
 #: `own-columns-in-the-schema` (`database.py`) holds each to the schema the migrations build.
 OWN_COLUMNS: dict[str, dict[str, frozenset[str]]] = {
     "weather": {
-        "rounds": frozenset(
-            {"phase1_done", "phase2_done", "phase3_done", "mystery_notice_given",
-             "cancellation_note_given"}
-        ),
+        "rounds": frozenset({"phase1_done", "phase2_done", "phase3_done"}),
         "sessions": frozenset({"phase2_slot_type"}),
         "divisions": frozenset({"forecast_channel_id"}),
         "server_configs": frozenset({"weather_module_enabled"}),

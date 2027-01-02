@@ -63,20 +63,6 @@ CREATE TABLE forecast_withdrawals (
     amended_at TEXT    NOT NULL
 );
 
--- forecast_messages
-CREATE TABLE "forecast_messages" (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    round_id     INTEGER NOT NULL REFERENCES rounds(id),
-    division_id  INTEGER NOT NULL REFERENCES divisions(id),
-    phase_number INTEGER NOT NULL CHECK (phase_number IN (0, 1, 2, 3, 4)),
-    message_id   INTEGER NOT NULL,
-    posted_at    TEXT    NOT NULL,
-    channel_id   INTEGER,
-    message_ids  TEXT
-);
-CREATE UNIQUE INDEX uq_forecast_messages_round_div_phase
-    ON forecast_messages(round_id, division_id, phase_number);
-
 -- driver_season_assignments
 CREATE TABLE driver_season_assignments (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -639,10 +625,6 @@ CREATE TABLE "rounds" (
     phase1_done     INTEGER NOT NULL DEFAULT 0,  -- weather's: 1 while a Phase 1 forecast's draw stands
     phase2_done     INTEGER NOT NULL DEFAULT 0,
     phase3_done     INTEGER NOT NULL DEFAULT 0,
-    mystery_notice_given INTEGER NOT NULL DEFAULT 0,  -- weather's: 1 once a mystery round's notice is
-                                                      -- recorded; it is no forecast, so no phase flag
-    cancellation_note_given INTEGER NOT NULL DEFAULT 0,  -- weather's: 1 once the note of a round called
-                                                         -- off is posted, or its forecasts are deleted
     checkin_cleared INTEGER NOT NULL DEFAULT 0,  -- 1 once no call is owed: the check-in cleanup has run,
                                                  -- or a restart gave up a call whose deadline had passed
     not_held        INTEGER NOT NULL DEFAULT 0,  -- 1 where the round ended CANCELLED because every session

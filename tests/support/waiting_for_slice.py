@@ -43,6 +43,7 @@ WAITING_FOR_SLICE: dict[int, dict[str, tuple[str, ...]]] = {
             "test_a_discarded_forecast_post_of_an_amendment_is_named_in_its_reply",
             "test_a_discarded_phase_run_says_it_is_drawn_when_the_bot_next_starts",
             "test_a_late_clean_up_deletes_whichever_phase_is_still_standing[a mystery round's notice]",
+            "test_a_late_clean_up_deletes_whichever_phase_is_still_standing[phase 3 never posted]",
             "test_a_late_clean_up_is_named_by_the_phase_still_standing",
             "test_a_late_clean_up_s_forecast_deletion_is_named_as_the_clean_up_names_it[a mystery round's notice]",
             "test_a_late_clean_up_s_forecast_deletion_is_named_as_the_clean_up_names_it[phase 3]",

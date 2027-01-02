@@ -332,10 +332,6 @@ async def test_a_tier_holds_one_colour_per_slot(db_path):
 
 # ── The change queue (#439) ───────────────────────────────────────────────────
 
-_NO_POSTS_TABLE = pytest.mark.xfail(
-    strict=True, reason="#1206: the tables of posts and timed steps are not there yet")
-
-
 def _check_list(db_path: str, table: str, column: str) -> set[str]:
     """The values a closed `CHECK (<column> IN (...))` on *table* allows, words and whole numbers
     alike, each as text, read from the schema."""
@@ -700,7 +696,6 @@ POSTED_IN_EXEMPT = {
 _MESSAGE_ID_COLUMN = re.compile(r"(message|msg)_ids?$")
 
 
-@_NO_POSTS_TABLE
 async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_path):
     """Every column of the built schema keeping a posted message's id is named in `POSTED_IN`
     with a channel column the schema has, or in `POSTED_IN_EXEMPT` with its reason; an entry of

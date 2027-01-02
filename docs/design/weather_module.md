@@ -24,7 +24,7 @@ Weather owns three tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declare
 | Table | One row is | Held to it by |
 |---|---|---|
 | `phase_results` | one draw of one phase (1 to 3) of one round: the inputs and the outputs as a JSON `payload`, its `status` and when it was made | `CHECK` on the phase number and on the status; a partial unique index on `(round_id, phase_number)` where the status is `ACTIVE` |
-| `forecast_messages` | one standing post of one kind (a forecast of phase 1 to 3, a mystery round's notice as 0, the invalidation notice as 4) of one round of one division: the id of its last message, the id of every message it was posted in (`message_ids`), and the channel it was posted in (`channel_id`) | a unique index on `(round_id, division_id, phase_number)` (`uq_forecast_messages_round_div_phase`), `CHECK` on `phase_number`, which a test ties to `CLEAN_UP_PHASES` |
+| `forecast_withdrawals` | what the latest amendment of one round changed, for the notice that its forecasts no longer stand: the count of notices owed, the changes, the round's newest draw and the time of the amendment | the round as its key |
 | `weather_pipeline_config` | the league's three horizons (`phase_1_days`, `phase_2_days`, `phase_3_hours`) | `CHECK (id = 1)`; every value `NOT NULL` with the packaged default as its column default |
 
 A withdrawn draw is not deleted: its row is kept as `INVALIDATED` beside the standing one, which is
@@ -33,11 +33,9 @@ phase 2, and phase 2 further out than phase 3) is a rule between settings, so it
 setting's check (`weather_settings`, through `deadline_refusal`), at the ask and again as the change
 starts, and not by the write or the schema [ARC-DAT-016].
 
-**The invalidation notice is recorded with the forecasts.** It is a row of `forecast_messages` of
-its own kind (`INVALIDATION_NOTICE`, in `forecast_kinds`), beside the mystery round's notice, so
-that every path taking a round's forecasts down covers it: the clean-up, its recovery and advance,
-a cancellation, the switch-off, the test-mode flush and the season's end. *Rejected:* a table of
-its own, which would need each of those paths written a second time.
+**Weather keeps no table of its posts.** Each forecast, notice and note is a record of the
+framework's `posts`, and each moment reached one of its `timed_steps`, so that one shared part posts,
+moves and deletes them for every module.
 
 **A phase's status is an enum, and the schema repeats it.** `PhaseResultStatus`
 (`weather/models/forecast.py`) holds `ACTIVE` and `INVALIDATED`, and the schema carries it as a
@@ -47,14 +45,12 @@ standing draw of a phase being one is the schema's too, as a key, not the servic
 
 ### Weather's own columns on core's tables
 
-Four of core's tables carry eight columns that are weather's alone (`OWN_COLUMNS`), and core reads
+Four of core's tables carry six columns that are weather's alone (`OWN_COLUMNS`), and core reads
 none of them: what each means for a round is weather's rule.
 
 | Column | Meaning |
 |---|---|
 | `rounds.phase1_done`, `phase2_done`, `phase3_done` | a draw of the phase stands: it has been drawn and not withdrawn since |
-| `rounds.mystery_notice_given` | a mystery round's notice has been recorded; the notice is no forecast, so it raises no phase flag |
-| `rounds.cancellation_note_given` | the note that no forecast is coming has been recorded for a round called off, which is what drops the kept Phase 1 timer when it fires |
 | `sessions.phase2_slot_type` | the phase 2 draw for the session: `rain`, `mixed` or `sunny` |
 | `divisions.forecast_channel_id` | the channel the division's forecasts are posted in |
 | `server_configs.weather_module_enabled` | the module's switch |
@@ -117,18 +113,14 @@ code to it.
 | Table | Written by | What it writes |
 |---|---|---|
 | `phase_results` | `weather_draw_store` | a phase's draw, with its flag, in the draw's save; a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save; a deleted round's rows |
-| `forecast_messages` | `forecast_store` | a row as a post is recorded, dropped as its message is deleted, the withdrawal's deletions (`forecasts_withdrawn`) included; a deleted round's rows; every row when the bot is packed |
 | `forecast_withdrawals` | `withdrawal_store` | what an amendment changed, in the amendment's save; a deleted round's row; every row when the bot is packed |
 | `weather_pipeline_config` | `weather_settings_store` | one horizon, in a setting's save |
 | `rounds.phase1_done`, `rounds.phase2_done`, `rounds.phase3_done` | `weather_draw_store` | raised with the phase's draw, lowered with its withdrawal |
-| `rounds.mystery_notice_given` | `forecast_store` | raised in the save that goes before the notice's post; lowered as the notice's record is dropped, except under a clean-up and a division's or a season's cancellation (`forget_forecast_on` decides); the withdrawal's deletions lower it too, no notice being owed again with weather off for the season |
-| `rounds.cancellation_note_given` | `forecast_store` | raised as the note is recorded, at once or at the kept timer's moment |
 | `sessions.phase2_slot_type` | `weather_draw_store` | written with Phase 2's draw; cleared with its withdrawal |
 | `divisions.forecast_channel_id` | `weather_settings_store` | the channel, in the setting's save; cleared at a switch-on, where another setting took the channel meanwhile |
 | `server_configs.weather_module_enabled` | `weather_settings_store` | the flag, naming only it |
 
-The connection a store is handed [ARC-DAT-005] is the queue's save for a draw, or for the record of a
-post made or deleted, the amendment's for an amendment's withdrawal, the setting's for a setting's
+The connection a store is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for an amendment's withdrawal, the setting's for a setting's
 write, and core's own for a deleted round or a pack.
 
 ### The stored copies
@@ -160,8 +152,7 @@ for.
 | Hook | Function | What it does |
 |---|---|---|
 | `rounds_deleted` | `weather_records.rounds_deleted_on` | deletes the rounds' draws, what an amendment withdrew, and their posts, timed steps and unfinished jobs; the flags and the session columns go with the rounds and sessions core deletes |
-| `bot_packed` | `weather_records.bot_packed_on` | forgets what each amendment withdrew and every forecast record; the posts are the pack's own to forget |
-| `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job, which plans the deletion of every forecast or notice test mode posted, save those the same change has already planned to delete (see "The forecast change and its steps") |
+| `bot_packed` | `weather_records.bot_packed_on` | forgets what each amendment withdrew; the posts are the pack's own to forget |
 
 The forecast channel is a column of `divisions`, so it goes with its division. Each hook works on
 the delete's own connection [ARC-DAT-019].
@@ -208,8 +199,7 @@ The draws use `random` directly, so their tests patch it.
 
 `weather/stores/` holds every write to weather's tables and to its columns on core's:
 `weather_settings_store` the switch, the deadlines and the forecast channels, `weather_draw_store` what
-each phase drew and whether it is done, and `forecast_store` where each forecast and notice stands, with
-whether a round's one-off notices were given.
+each phase drew and whether it is done, and `withdrawal_store` what an amendment withdrew.
 
 ### The cog
 
@@ -653,8 +643,7 @@ Phase 0 is a mystery round's notice, which names no circuit and draws nothing. P
 order: the chance of rain for the round, the rain, mixed or sunny assignment to each session, and
 each session's slot-by-slot weather. A phase's input is the one before it, so a phase whose earlier
 phase is not drawn plans the earlier phase first. Each phase's horizon is the league's own and no
-fixed moment [WTH-CON-002]. `forecast_messages` numbers the invalidation notice 4, which is no
-phase: nothing is drawn for it and no message names it as one.
+fixed moment [WTH-CON-002].
 
 ---
 
