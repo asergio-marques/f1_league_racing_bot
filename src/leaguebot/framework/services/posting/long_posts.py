@@ -24,6 +24,9 @@ from leaguebot.utils.messages import messages_of
 
 log = logging.getLogger(__name__)
 
+#: Where `edit_whole` notes on its failure how many of the messages it had to add were sent.
+_SENT_BEFORE = "_messages_sent_before"
+
 #: The parts of a post that go on its last message alone; every other part goes on each.
 _ON_THE_LAST = frozenset({"embed", "embeds", "file", "files", "view"})
 
@@ -92,9 +95,16 @@ async def edit_whole(
                 changes["view"] = view if not extra and number == len(kept) else None
             await edit(channel.get_partial_message(message_id), changes)
     except Exception as failure:
+        setattr(failure, _SENT_BEFORE, len(sent))
         await _take_down(channel, sent, failure, delete)
         raise
     return [*kept, *(each.id for each in sent)], surplus
+
+
+def sent_before(error: BaseException) -> int | None:
+    """How many of the messages an edit had to add were sent before it failed with *error*, each
+    of them then taken down; None where *error* is not `edit_whole`'s."""
+    return getattr(error, _SENT_BEFORE, None)
 
 
 async def _take_down(

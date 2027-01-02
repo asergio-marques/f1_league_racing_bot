@@ -83,6 +83,7 @@ from leaguebot.framework.services.posting.comparer import (
     to_move,
     work_for,
 )
+from leaguebot.framework.services.posting.long_posts import sent_before
 from leaguebot.framework.services.posting.post_kinds import PostKind
 from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.posting.standing_post_handler import (
@@ -663,8 +664,10 @@ class Poster:
             left, failures = await delete_several(
                 channel, surplus, now=ctx.now, one=delete_standing, together=delete_standings)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
-            # What the edit sent beyond the messages that stood has been taken down again.
-            for place in places:
+            # What the edit sent beyond the messages that stood has been taken down again: all
+            # it tried, save one whose own send failed, whose tag is kept.
+            answered = sent_before(error)
+            for place in places if answered is None else places[:answered]:
                 kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
             raise self._failed(
                 error, channel, f"{called} could not be edited", kept,
@@ -714,6 +717,7 @@ class Poster:
                 if refused is None:
                     raise
                 missed.append(refused)
+                places.clear()
             else:
                 return ids, message_ids[1:], [picture_notices_line(called, said)] if said else []
             finally:
