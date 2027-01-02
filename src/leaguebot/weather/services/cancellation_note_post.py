@@ -34,10 +34,11 @@ from leaguebot.framework.models.posts import LEAVE, NOTHING, Moment, NoPost, Pos
 from leaguebot.framework.services.posting.comparer import stands
 from leaguebot.framework.services.posting.post_kinds import PostKind
 from leaguebot.framework.services.posting.poster import held, issued
-from leaguebot.framework.services.posting.say import say
+from leaguebot.framework.services.posting.say import SaidPost, say
 from leaguebot.framework.services.posting.wake_up import marked_times
 from leaguebot.weather.models.forecast_kinds import (
     CANCELLATION_NOTE_POST,
+    CANCELLED_SCOPE_NOTE,
     FORECAST_POST,
     MYSTERY_NOTICE_POST,
     WITHDRAWN_NOTICE_POST,
@@ -104,6 +105,9 @@ class CancellationNotePost(PostKind):
     kind = CANCELLATION_NOTE_POST
     place = PostPlace.CANCELLATION_NOTE
     channel = FORECAST_CHANNEL
+    #: The note of a cancelled division or season, which `notices_on` says: not sent where
+    #: weather has been switched off before it went up [COR-MOD-021].
+    says = (SaidPost(FORECAST_CHANNEL, kind=CANCELLED_SCOPE_NOTE, sent_while=weather_enabled_on),)
 
     async def read(
         self, db: aiosqlite.Connection, queues: Collection[str] | None, now: datetime
@@ -212,7 +216,7 @@ async def notices_on(
             f"with `{FORECAST_CHANNEL.command}`.")
         return CancellationNotices()
     await say(
-        db, channel=FORECAST_CHANNEL, queue=division_queue(division_id),
+        db, kind=CANCELLED_SCOPE_NOTE, channel=FORECAST_CHANNEL, queue=division_queue(division_id),
         words=weather_note(scope, name),
         called=f"the {scope} cancellation note of **{name}**", read_first=True,
     )

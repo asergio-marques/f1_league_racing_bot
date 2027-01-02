@@ -166,7 +166,6 @@ WAITING_FOR_SLICE: dict[int, dict[str, tuple[str, ...]]] = {
             "test_a_discarded_deletion_of_a_forecast_is_named_once[the last part of a forecast in two-the last save discarded too]",
             "test_a_discarded_deletion_of_a_forecast_is_named_once[the last part of a forecast in two-the season ended]",
             "test_a_discarded_job_is_named_with_what_to_do_by_hand_beneath_the_success_line[flush_forecasts]",
-            "test_a_module_turned_off_before_its_notice_drops_the_notice",
             "test_a_notice_discord_refuses_stops_the_queue_and_once_discarded_is_named_not_notified",
             "test_a_season_cancelled_reposts_each_running_division_in_order_before_end",
             "test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_in_the_reply_and_the_log",

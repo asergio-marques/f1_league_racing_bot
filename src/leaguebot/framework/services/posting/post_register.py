@@ -41,7 +41,8 @@ class PostRegister:
         self.posts[kind.kind] = kind
 
     def every_post(self) -> dict[str, PostKind]:
-        """Every kind of post by its name: those the modules added (`posts`), and what is said in
-        each channel one of them goes to (`say`)."""
-        said = (SaidPost(kind.channel) for kind in self.posts.values())
-        return {**self.posts, **{each.kind: each for each in said}}
+        """Every kind of post by its name: those the modules added (`posts`), what is said in
+        each channel one of them goes to (`say`), and what a kind says of its own (`says`)."""
+        said = [SaidPost(kind.channel) for kind in self.posts.values()]
+        own = [each for kind in self.posts.values() for each in kind.says]
+        return {**self.posts, **{each.kind: each for each in [*said, *own]}}

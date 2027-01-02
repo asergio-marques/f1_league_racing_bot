@@ -12,6 +12,9 @@ WITHDRAWN_NOTICE_POST = "weather.withdrawn_notice"
 CANCELLATION_NOTE_POST = "weather.cancellation_note"
 POST_KINDS = (FORECAST_POST, MYSTERY_NOTICE_POST, WITHDRAWN_NOTICE_POST, CANCELLATION_NOTE_POST)
 
+#: The records of the note of a cancelled division or season, which is said once.
+CANCELLED_SCOPE_NOTE = "weather.cancelled_scope_note"
+
 #: The kind of the save `/test-mode advance` asks for one of weather's steps.
 ADVANCE = "weather.advance"
 
