@@ -1207,7 +1207,7 @@ the command it came from: the payload's `command` picks the stages it judges and
 **The status is core's layout over each module's progress.** What a league reads is the core
 specification's [COR-ONG-004]. A module hands back, for each round, a `RoundProgress` through
 `round_progress_read`: its own heading, its own word for where the round stands and its steps, each
-keyed by the kind of job it is armed under. Core writes every step's and session's mark, each
+keyed by the kind of job it goes by. Core writes every step's and session's mark, each
 module's heading and word carrying its own emoji, and names no kind of timer. Core judges a step
 with no timer from the `(round, kind)` pairs the scheduler holds; a module marks only what the
 scheduler cannot know, a step asked of the change queue and not yet run (in hand), which counts as
