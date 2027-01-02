@@ -854,8 +854,9 @@ nobody had written it for the event.
   deleted again, so that a try made in the few minutes Discord knows the tag is the same message to
   it, while a part the bot took down again, whose old tag Discord refuses, gets a new one. What
   Discord gives back under a tag is recorded with the facts first sent under it. The tag guards no
-  later try, so the job keeps each message it does not know Discord took, after a lost answer or a
-  stop, with its tag, channel, time and facts; a refusal, and a connection never made, leave nothing
+  later try, so the job keeps each message it does not know Discord took after a lost answer, with
+  its tag, channel, time and facts. After a stop a put up or a move keeps one such note, standing
+  for the whole post, and an edit keeps none. A refusal, and a connection never made, leave nothing
   in doubt. The log channel is told of one the job ends without getting back, and of a second copy
   that may stand [COR-QUE-102, COR-QUE-104] (`poster.py`).
 - **A picture that fails becomes text in the same try**, where it cannot be drawn or Discord refuses
