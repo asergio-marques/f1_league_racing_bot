@@ -271,7 +271,7 @@ the design's whole rule for a change to a post.
   the round has a forecast or notice up, and otherwise at the moment its first forecast was due; a
   round not held gets it as it ends. With nothing of its round to replace it is never posted once
   the race has started [WTH-CAN-006, WTH-CAN-009]. The deletions of what it replaces wait until it
-  is up or discarded [WTH-CAN-007].
+  is up or discarded [WTH-CAN-008].
 
 **The order of posts due at one moment** is core's one list (`PostPlace`): the cancellation note
 first, the other three with the check-in calls, and among those the order weather registers them in,

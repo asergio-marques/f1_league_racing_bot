@@ -2,7 +2,7 @@
 of post, and those of a cancelled division and season, said once.
 
 **A round's note** is owed in place of what the round has up, and comes before it comes down: the
-deletions wait until the note is up or discarded [WTH-CAN-007]. With a forecast or notice up it is
+deletions wait until the note is up or discarded [WTH-CAN-008]. With a forecast or notice up it is
 owed at once; with nothing up, at the moment the first forecast was due, and at once where that has
 passed. With nothing of its round to replace it is never posted once the race has started
 [WTH-CAN-006, WTH-CAN-009]. A round not held keeps its forecast, and its note goes up beside it as
@@ -205,7 +205,7 @@ async def notices_on(
 ) -> CancellationNotices:
     """Weather's part of `cancellation_notices`: the note of a cancelled division or season, said
     once in the forecast channel of the division *target* names, on the save's *db*, with the
-    deletions of that save waiting for it [WTH-CAN-008]. Where the division has no channel set no
+    deletions of that save waiting for it [WTH-CAN-015]. Where the division has no channel set no
     note is said, and *log_line* writes the command that sets one [WTH-CAN-011]. Nothing is said
     while weather is off. A round's note is a kind of post and is not said here. Plans no step."""
     if scope == SCOPE_ROUND or not await weather_enabled_on(db):
