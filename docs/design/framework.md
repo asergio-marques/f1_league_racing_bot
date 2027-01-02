@@ -321,6 +321,9 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   the note: an update sends every part after the first as a new message, so a long reply noted
   twice would repeat its tail
   (`test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own`).
+- **The lines about a command's posts stand in a message of their own where the reply has no room
+  for them** (`Held.beneath`), a private follow-up edited as the posts change, for the same reason
+  (`test_a_long_reply_is_not_sent_again_as_its_post_changes`).
 - **A picture's lines are opened by the job that drew it** [ARC-ERR-012], and image marks a post
   aspect's notice block. A drawing knows no member and no change, so image hands its notices back
   grouped by kind, and its line saying why a picture was not drawn, never opened. A post aspect's
