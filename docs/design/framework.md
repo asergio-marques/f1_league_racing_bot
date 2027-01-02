@@ -503,12 +503,12 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a save's turn; a post put back to wait, and the saves it tells; a waiting change dropped; a waiting deletion made to wait for one more job; a failed edit ended by a pack; every change deleted from a restored database |
+| `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a save's turn; a post put back to wait, and the saves it tells; a waiting change dropped; the unfinished post jobs on a deleted round dropped, stopped and running ones included; a waiting deletion made to wait for one more job; a failed edit ended by a pack; every change deleted from a restored database |
 | `queued_change_steps` | `queue_store` | a change's jobs, their results and their tries; every job deleted from a restored database |
 | `stop_notices` | `stop_notice_store` | a notice recorded where it landed, with what it says; a job's deleted as its tries start afresh, a lane's or a channel's once no job of theirs is stopped or as a new problem starts there, and every one from a restored database or a packed one |
 | `ending_marks` | `ending_mark_store` | a name marked as being ended, and its mark lifted; every mark deleted from a restored database or a packed one |
-| `posts` | `post_store` | a post issued as waiting, and reworded; recorded up, and what it shows after an edit or a move; recorded discarded, gone (whole or in part), coming down, left or closed; put last; forgotten; every post deleted, from a packed database |
-| `timed_steps` | `step_store` | a moment marked as reached; a step recorded done or discarded; a mark forgotten, as its moment moves or a save withdraws what its step did; a discarded mark forgotten, as it is brought back or the bot starts; every moment reached deleted, from a packed database |
+| `posts` | `post_store` | a post issued as waiting, and reworded; recorded up, and what it shows after an edit or a move; recorded discarded, gone (whole or in part), coming down, left or closed; put last; forgotten; every post of a deleted round deleted; every post deleted, from a packed database |
+| `timed_steps` | `step_store` | a moment marked as reached; a step recorded done or discarded; a mark forgotten, as its moment moves or a save withdraws what its step did; a discarded mark forgotten, as it is brought back or the bot starts; every moment of a deleted round deleted; every moment reached deleted, from a packed database |
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `log_line_store` | a line queued in the save it belongs to, or kept because it could not be posted; its tries; a line delivered, cleared, or carried into a restored database |
 | `open_confirmations` | `open_confirmation_store` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
