@@ -787,9 +787,9 @@ they serve are [ARC-TIM-008] to [ARC-TIM-011]; what follows is core's own code.
   approval's date check quotes, and `without_timer` for one no timer is set for, its module's work
   falling due without the scheduler, as weather's phases do). It names no module.
 - **`arm_leads`** gives each lead that has a timer the id, name and key a round's timer has always
-  had and arms it, nothing more. Running a lead at once (`run_lead_now`), or under test mode taking down the job
-  just armed for a moment already past, stays in the amendment's arming step, chosen by a lead's
-  marks, never by its kind.
+  had and arms it, nothing more. Running a lead at once (`run_lead_now`), or under test mode taking
+  down the job just armed for a moment already past, stays in the amendment's arming step, chosen by a
+  lead's marks, never by its kind.
 - **The approval** reads every module's leads through `read_round_leads` and arms them for every
   round. **The amendment and re-arming** take them from each module's `round_armed`, a
   `RoundArming`, and a round already raced, or ended not held, is armed its clean-up leads alone,
@@ -1213,12 +1213,12 @@ with no timer from the `(round, kind)` pairs the scheduler holds; a module marks
 scheduler cannot know, a step asked of the change queue and not yet run (in hand), which counts as
 holding its timer. Two judgements core makes by a lead's mark from `round_leads_read`, and never by
 a kind: a step left to the advance (`left_to_advance`, with the module switches), and a step whose
-lead sets no timer (`without_timer`), which reads as due at its moment and never as having none. In a cancelled
-division core reads every step not done as passed over, whatever the module handed back: the
+lead sets no timer (`without_timer`), which reads as due at its moment and never as having none. In a
+cancelled division core reads every step not done as passed over, whatever the module handed back: the
 cancellation removed those timers on purpose, so the step is no loss, and a remedy that re-armed it
-would undo part of the cancellation (`_module_line`'s docstring). The text is built as blocks apart
-by blank lines and split by `chunk_message(records=True)`, so that no round is parted from its
-steps. The cog reads the flag and the rounds through the service [ARC-LAY-023].
+would undo part of the cancellation (`_module_line`'s docstring). The text is built as blocks apart by
+blank lines and split by `chunk_message(records=True)`, so that no round is parted from its steps. The
+cog reads the flag and the rounds through the service [ARC-LAY-023].
 
 ---
 

@@ -1835,8 +1835,8 @@ up by each module in its turn, and the order a rule gives holds within the modul
 [STW-RST-001]'s does for stewarding. *Rejected:* a pass over that work which interleaves the modules'
 missed events, which would need core to read each module's due moments, though no rule orders one
 module's recovery against another's (the core specification's [COR-RST-007]), and would put a
-module's rule in core. *Rejected:* declaring for each kind of job whether a missed one runs late or is skipped,
-for the sweep to apply, which puts a module's rule in core.
+module's rule in core. *Rejected:* declaring for each kind of job whether a missed one runs late or is
+skipped, for the sweep to apply, which puts a module's rule in core.
 
 The handler judges lateness since the scheduler does not, and a job caught up by the sweep and the
 same job fired late take that one judgement. A skip that needs no record is the change, or its step,
@@ -1901,21 +1901,20 @@ re-arming asked by command judges its scope from the round when it runs, and tak
 standing jobs down before it arms. The arming step the amendment and the re-arming share runs at
 once the lead marked so of a round still to be run whose moment has passed, save under test mode.
 Every path arms through these calls. Each module that arms timers signs its kinds up with `RoundJobs`
-at build, each with the phase `/test-mode advance` numbers it by, and `RoundJobs` knows a job is a round's, and
-which phase it is, by that register alone. Results signs its kind up with no advance phase, since
-the advance reads its phase from the round's state. A restart arms nothing, the job store keeping
-the jobs and the start-up sweep catching up those missed, and neither does test mode, whose advance
-brings forward work already armed or found due in the database. A round's next-day clean-up of its
-check-in is a lead of attendance, armed with the rest; what weather takes down that day is a moment
-of its posts, its lead arming nothing. In
-the amendment and the re-arming of a round still to be run, whether a module's work is armed, and
-with what, is that module's answer through `round_armed`: each module that arms timers hands back its
-steps and the leads it owes, and the arming step arms what each hands back, so
-that core holds no module's rule about which jobs a moved round still to be run owes. What a module
-keeps from its part of the amendment's judgement, its own windows included, core stores as it is
-given and hands the merged record back to every module, each reading only its own, reading it for
-none itself. The re-arming of a round raced, or ended cancelled because every session was entered as
-not held, arms the clean-up leads alone: core asks the modules for their leads and arms those marked
+at build, each with the phase `/test-mode advance` numbers it by, and `RoundJobs` knows a job is a
+round's, and which phase it is, by that register alone. Results signs its kind up with no advance
+phase, since the advance reads its phase from the round's state. A restart arms nothing, the job store
+keeping the jobs and the start-up sweep catching up those missed, and neither does test mode, whose
+advance brings forward work already armed or found due in the database. A round's next-day clean-up of
+its check-in is a lead of attendance, armed with the rest; what weather takes down that day is a moment
+of its posts, its lead arming nothing. In the amendment and the re-arming of a round still to be run,
+whether a module's work is armed, and with what, is that module's answer through `round_armed`: each
+module that arms timers hands back its steps and the leads it owes, and the arming step arms what each
+hands back, so that core holds no module's rule about which jobs a moved round still to be run owes.
+What a module keeps from its part of the amendment's judgement, its own windows included, core stores
+as it is given and hands the merged record back to every module, each reading only its own, reading it
+for none itself. The re-arming of a round raced, or ended cancelled because every session was entered
+as not held, arms the clean-up leads alone: core asks the modules for their leads and arms those marked
 as clean-ups, and a module that is off answers no clean-up, so core reads no module's switch and no
 module's window.
 
@@ -2026,11 +2025,11 @@ which runs once per process. Start-up:
 3. applies the migrations, before connecting to Discord;
 4. runs the builder: the services, the cogs, the hooks and the kinds of timed job;
 5. runs the start-up sweep once, when Discord first connects, its last act being to ask the
-   comparison of every post (`ChangeQueue.compare_all`) as a save of the bot's own. The queue has been held since before
-   the connection (`ChangeQueue.hold`), so every other change, whether a member or a Discord event
-   asks for it, waits, a member's interaction deferred meanwhile, until the sweep has asked its own
-   (`ChangeQueue.sweeping`, whose exit, or `release`, lifts the hold, harmlessly if already lifted),
-   so none overtakes a recovery asked for a missed event;
+   comparison of every post (`ChangeQueue.compare_all`) as a save of the bot's own. The queue has been
+   held since before the connection (`ChangeQueue.hold`), so every other change, whether a member or a
+   Discord event asks for it, waits, a member's interaction deferred meanwhile, until the sweep has
+   asked its own (`ChangeQueue.sweeping`, whose exit, or `release`, lifts the hold, harmlessly if
+   already lifted), so none overtakes a recovery asked for a missed event;
 6. starts the queue, which carries on with any change a stop cut off, tries at once each job that
    was stopped on a failure, and posts again any stop notice that never landed;
 7. only then lets scheduled jobs run.
@@ -2348,15 +2347,15 @@ Every post keeps three things, whichever handler sends it:
 - **Its message ids.** For a post on the shared part the framework records them in `posts` and
   takes down what they replace. Otherwise the owning module saves every id the handler hands back in
   the posting step, and asks the handler to delete the messages it replaces in the step after. Either
-  way each table keeps one writer. A message nobody recorded can never be found again, to be edited or deleted. Its channel
-  is kept with it, since the channel a post belongs to can move before the post is next edited,
-  replaced or deleted, and a message looked for in another channel is not found there. The schema is
-  held to it: a column keeping a posted message's id has the column keeping its channel beside it,
-  and the one column that does not, the hub's message id, is named with its reason, that it is
-  cleared when the hub channel moves, so it is never looked for anywhere but the present channel
+  way each table keeps one writer. A message nobody recorded can never be found again, to be edited or
+  deleted. Its channel is kept with it, since the channel a post belongs to can move before the post is
+  next edited, replaced or deleted, and a message looked for in another channel is not found there. The
+  schema is held to it: a column keeping a posted message's id has the column keeping its channel
+  beside it, and the one column that does not, the hub's message id, is named with its reason, that it
+  is cleared when the hub channel moves, so it is never looked for anywhere but the present channel
   (`test_every_posted_message_id_keeps_the_channel_it_was_posted_in`). A row whose identity is the
-  posting or the thing posted keeps the ids through a recalculation, where a reordering or a rebuild
-  of another row would carry them off or drop them.
+  posting or the thing posted keeps the ids through a recalculation, where a reordering or a rebuild of
+  another row would carry them off or drop them.
 - **Who it may mention.** A log line's mentions are wrapped so that they name without notifying. The
   stop notice's mention of the league admins' role goes through `OutputRouter.post_notice`. Who it
   mentions is the core specification's rule, and when the queue asks it is said under "Clearing a
@@ -2407,8 +2406,9 @@ The cog learns the log channel from the router before the wipe, and hands it to 
   *Held by:* none.
 
 A post that fails is a job that fails [ARC-CHG-023]. The queue runs the post again, and the text is
-written at the moment it is finally sent, and whoever keeps the post's ids saves the new one. A file kept for a later try would have to outlive its
-job, and could be stale by the time it went out. The old retry queue is kept for log lines only.
+written at the moment it is finally sent, and whoever keeps the post's ids saves the new one. A file
+kept for a later try would have to outlive its job, and could be stale by the time it went out. The old
+retry queue is kept for log lines only.
 
 The stop notice is the one log line that must keep its buttons, so it is not put on that queue,
 which would send it again without them. It is posted through the router after the stop is saved, the

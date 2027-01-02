@@ -113,8 +113,9 @@ code to it.
 | `divisions.forecast_channel_id` | `weather_settings_store` | the channel, in the setting's save; cleared at a switch-on, where another setting took the channel meanwhile |
 | `server_configs.weather_module_enabled` | `weather_settings_store` | the flag, naming only it |
 
-The connection a store is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for an amendment's withdrawal, the setting's for a setting's
-write, and core's own for a deleted round or a pack.
+The connection a store is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for an
+amendment's withdrawal, the setting's for a setting's write, and core's own for a deleted round or a
+pack.
 
 ### The stored copies
 

@@ -481,8 +481,8 @@ applied and when one is refused.
 
 The framework owns nine tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
 only through the framework's services (`queue_records`, `audit_service`, `retry_service`,
-`open_confirmations`, `poster`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
-`schema_migrations` is the migrations' own record, written by `run_migrations` alone.
+`open_confirmations`, `poster`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's
+tables"). `schema_migrations` is the migrations' own record, written by `run_migrations` alone.
 
 | Table | One row is | Held to it by |
 |---|---|---|
