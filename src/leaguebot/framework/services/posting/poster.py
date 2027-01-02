@@ -60,6 +60,9 @@ channel is gone from the server there is nothing to move, and the post is record
 waiting issue of a move names the channel it is bound for, so that one discarded is not asked for
 again.
 
+**The notices of a picture that did not go up are kept with the stop** (`_keeping_notices`), and
+told by the try that posts, or as the job ends discarded or sending nothing, once either way.
+
 **A post that mentions nobody is sent silently**, and one that has been up before with the same
 facts mentions nobody: it is the same news brought back.
 """
@@ -83,6 +86,7 @@ from leaguebot.framework.models.change import (
     StepFailedOnDiscord,
     StepResult,
     Verdict,
+    drawn_kept,
     left_standing,
     note_left_standing,
 )
@@ -402,23 +406,23 @@ class Poster:
                 _taken_down(ctx, kept, places[:-1], channel.id)
                 if places and not _took_nothing(error):
                     _note_doubt(ctx, kept, places[-1], channel.id, facts)
-            raise self._failed(
+            raise _keeping_notices(ctx, self._failed(
                 error, channel, f"{ctx.payload['called']} could not be {done}", kept,
                 notice=_both_failed(missed, undrawn),
-            )
+            ), drawn)
         shown = _shown(ctx, kept, places, facts, channel.id)
         after = _to_take_down(ctx, kept, sent, places, channel.id)
         lines.extend(
             _stray_lines(ctx.payload["called"], after["doubts"], channel.id, places))
-        pictures = notice_pictures(drawn, default=ctx.payload["called"])
+        pictured = _pictured(ctx, drawn, lines)
         return StepResult(
             result={
                 **after,
                 "posted": sent, "channel_id": channel.id, "facts": shown,
-                **PictureLines((), pictures).result(),
+                **pictured.result(),
             },
-            lines=tuple(lines),
-            linked=0 if pictures else None,
+            lines=pictured.lines,
+            linked=pictured.linked,
         )
 
     async def _clear_misplaced(
@@ -779,7 +783,7 @@ class Poster:
                 if left_standing(error):
                     raise
                 return _saying_it_may_stand(ctx, _found_gone(
-                    called, up.id, await _still_there(channel, up.message_ids)))
+                    called, up.id, await _still_there(channel, up.message_ids)), drawn)
             left, failures = await delete_several(
                 channel, surplus, now=ctx.now, one=delete_standing, together=delete_standings)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
@@ -793,30 +797,31 @@ class Poster:
                     ctx, kept, places if answered is None else places[:answered], channel.id)
                 if answered is not None and answered < len(places) and not _took_nothing(error):
                     _note_doubt(ctx, kept, places[answered], channel.id, facts)
-            raise self._failed(
+            raise _keeping_notices(ctx, self._failed(
                 error, channel, f"{called} could not be edited", kept,
                 notice=(
                     "its picture and its text both failed, and the next try may be a picture again"
                     if missed else None
                 ),
-            )
+            ), drawn)
         shown = _shown(ctx, kept, places, facts, channel.id)
         _answered(ctx, kept, places, channel.id)
         if left:
             standing = [*ids, *left]
-            raise self._failed(
+            raise _keeping_notices(ctx, self._failed(
                 failures[0], channel, f"a message of {called} could not be deleted", kept,
                 lambda db: post_store.shows(db, up.id, facts=up.facts, message_ids=standing),
-            )
-        pictures = notice_pictures(drawn, default=called)
+            ), drawn)
+        pictured = _pictured(
+            ctx, drawn, [*lines, *_stray_lines(called, kept["doubts"], channel.id, places)])
         return StepResult(
             result={
                 "edited": up.id, "message_ids": ids, "facts": shown,
                 "doubts": kept["doubts"], "tags": kept["tags"],
-                **PictureLines((), pictures).result(),
+                **pictured.result(),
             },
-            lines=(*lines, *_stray_lines(called, kept["doubts"], channel.id, places)),
-            linked=0 if pictures else None,
+            lines=pictured.lines,
+            linked=pictured.linked,
         )
 
     async def _change(
@@ -1019,13 +1024,51 @@ def _found_gone(called: str, post_id: int, standing: list[int]) -> StepResult:
         lines=(deleted_by_hand_line(called, rest_up=bool(standing)),))
 
 
-def _saying_it_may_stand(ctx: StepContext, result: StepResult) -> StepResult:
+def _saying_it_may_stand(
+    ctx: StepContext, result: StepResult, drawn: Sequence[str] = ()
+) -> StepResult:
     """*result*, the end of a job that sends nothing, with a line for the log channel for each
-    channel a message of an earlier try may stand in with no record of it (`doubted_channels`)."""
-    lines = tuple(
-        unknown_post_line(ctx.payload["called"], f"<#{channel_id}>")
+    channel a message of an earlier try may stand in with no record of it (`doubted_channels`),
+    and with the notices of a picture drawn for it: *drawn*, this try's, or those an earlier try
+    kept (`_pictured`)."""
+    called = ctx.payload["called"]
+    own = (picture_notices_line(called, drawn),) if drawn else ()
+    unknown = tuple(
+        unknown_post_line(called, f"<#{channel_id}>")
         for channel_id in doubted_channels(ctx.kept or {}))
-    return replace(result, lines=(*result.lines, *lines))
+    pictured = _pictured(ctx, drawn, (*own, *result.lines, *unknown))
+    return replace(
+        result, result={**result.result, **pictured.result()}, lines=pictured.lines,
+        linked=pictured.linked)
+
+
+def _pictured(ctx: StepContext, drawn: Sequence[str], lines: Sequence[str]) -> PictureLines:
+    """The *lines* of a try, with the pictures its reply is to list: those of its own drawing,
+    *drawn*, whose line is the first of *lines*; and where it drew none with notices, those an
+    earlier try kept (`_keeping_notices`), their line added. So the notices of a picture that
+    never went up are told, and no picture is listed twice [IMG-PST-021, IMG-PST-027]."""
+    if drawn:
+        return PictureLines(
+            tuple(lines), notice_pictures(drawn, default=ctx.payload["called"]), 0)
+    earlier = drawn_kept(ctx.kept)
+    if not earlier.pictures:
+        return PictureLines(tuple(lines))
+    return PictureLines(
+        (*lines, *earlier.lines), earlier.pictures, len(lines) + (earlier.linked or 0))
+
+
+def _keeping_notices(
+    ctx: StepContext, failure: StepFailedOnDiscord, drawn: Sequence[str]
+) -> StepFailedOnDiscord:
+    """*failure*, keeping the notices of the picture this try drew, *drawn*, for the try that
+    posts it, or for the Discard or the drop that ends the job to write [IMG-PST-021]. A try that
+    drew none with notices leaves what an earlier one kept."""
+    if not drawn:
+        return failure
+    called = ctx.payload["called"]
+    return PictureLines(
+        (picture_notices_line(called, drawn),), notice_pictures(drawn, default=called), 0
+    ).carried_by(failure)
 
 
 def _stopped_long_ago(ctx: StepContext) -> bool:

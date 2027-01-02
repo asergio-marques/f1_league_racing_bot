@@ -626,3 +626,64 @@ async def test_a_try_that_never_connected_leaves_nothing_in_doubt(posting_env, f
     assert [line for line in await _lines(posting_env) if "may stand" in line] == []
     [record] = await post_rows(posting_env)
     assert (record["state"], record["facts"]["words"]) == ("UP", "sun")
+
+
+@pytest.mark.parametrize("ending", [
+    "discarded", "no longer needed", "posted later", "posted later as text",
+    "an edit no longer needed",
+])
+async def test_the_notices_of_a_picture_that_did_not_go_up_are_told_once(posting_env, ending):  # noqa: F811
+    """A bulletin's picture is drawn with a notice, and Discord refuses both it and its text, for a
+    new post or for an edit of one that is up. It is then discarded, or no longer needed, or goes
+    up at a later try, as a picture or as text. The notice is told once in the log channel, and
+    once in the reply of the command that asked for the post."""
+    from leaguebot.framework.models.change import NoticeBlock
+    from tests.support.change_queue import member_interaction
+    from tests.support.drawn_notices import TRACK_NOTICE, logged_block
+
+    notice = NoticeBlock(logged_block("bulletin of round 3", TRACK_NOTICE))
+    world = Bulletins(picture="drawn")
+    kind = bulletin_kind(world)
+    drawn = kind.picture
+
+    async def _with_a_notice(facts):
+        file, _ = await drawn(facts)
+        return file, (notice,)
+
+    kind.picture = _with_a_notice
+    post_queue(posting_env, kind)
+    interaction = member_interaction(posting_env.bot)
+    edit = ending == "an edit no longer needed"
+    if edit:
+        await save_bulletin(posting_env)
+        await run_queue(posting_env.bot)
+        posting_env.pro.fails_edit = posting_env.pro.fails = missing_access()
+        await save_bulletin(posting_env, number=2, interaction=interaction)
+    else:
+        posting_env.pro.fails = missing_access()
+        await save_bulletin(posting_env, interaction=interaction)
+    await run_queue(posting_env.bot)
+    assert await stopped_job(posting_env.db_path, PRO) is not None
+    before = len(await _lines(posting_env))
+
+    posting_env.pro.fails = posting_env.pro.fails_edit = None
+    if ending == "discarded":
+        await discard_job(posting_env.bot, lane=PRO)
+    else:
+        if ending.endswith("no longer needed"):
+            await save_bulletin(posting_env, state="nothing")
+        elif ending == "posted later as text":
+            kind.picture = drawn
+            world.picture = RuntimeError("no such template")
+        await run_queue(posting_env.bot)
+        posting_env.clock.advance(minutes=10)
+        await run_queue(posting_env.bot)
+
+    assert await stopped_job(posting_env.db_path, PRO) is None
+    told = "\n".join((await _lines(posting_env))[before:])
+    assert told.count(TRACK_NOTICE[1]) == 1
+    replied = [str(call.kwargs.get("content", call.args[0] if call.args else ""))
+               for sent in (interaction.edit_original_response, interaction.followup.send)
+               for call in sent.await_args_list]
+    assert any(TRACK_NOTICE[1] in each for each in replied)
+    assert all(each.count(TRACK_NOTICE[1]) <= 1 for each in replied)

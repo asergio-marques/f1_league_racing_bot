@@ -3160,6 +3160,11 @@ class ChangeQueue:
         await self._replies.update(
             change, change_type.outcome(self._outcome_context(change, steps))
         )
+        tell = change_type.tell_origin
+        await self._replies.tell_origin(
+            change,
+            None if tell is None else lambda: tell(self._outcome_context(change, steps)),
+        )
         self._release(change)
 
     async def _tell_saves(self, post_id: int, *, behind: str | None = None) -> None:
