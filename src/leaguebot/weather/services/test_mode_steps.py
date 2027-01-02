@@ -14,8 +14,8 @@ moment has been reached, be it waiting, discarded or blocked, nor a notice given
 would do nothing. The taking down is offered while a forecast, a notice or a cancelled round's note
 is up. A step of a round whose race has been run is passed over, and advance names it; the taking
 down is never passed over. A round called off has its first forecast's step (0 or 1), standing for
-the note of its cancellation, while its race is ahead and no note has been given, and the taking
-down once the note is up. Nothing is offered while weather is off.
+the note of its cancellation, while its race is ahead and no note has been given, whatever was
+drawn before, and the taking down once the note is up. Nothing is offered while weather is off.
 
 **An advance marks the moment as reached** (`advance_job`), and what follows is what the clock
 would have done: the draw's own save, or the comparing that puts a post up or takes it down. So a
@@ -170,10 +170,10 @@ async def pending_steps(
             ))
 
         if off:
-            # The round's first forecast: its notice where it is a mystery round, Phase 1 else.
-            first = MYSTERY_NOTICE_POST in of_round.given if mystery else done[rid][1]
+            # Owed whatever was drawn or posted before: with nothing up, at the moment the first
+            # forecast was due.
             if (
-                not raced and has_channel and not first
+                not raced and has_channel
                 and CANCELLATION_NOTE_POST not in of_round.given and (rid, _NOTE) not in asked
             ):
                 add(0 if mystery else 1)

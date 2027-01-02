@@ -128,3 +128,16 @@ async def test_advance_goes_on_past_a_draw_discarded_or_blocked(tmp_path, became
     steps = await pending_steps(db_path, [round_handed(AHEAD)], now=NOW)
 
     assert sorted(step.phase_number for step in steps.pending) == [2, 3]
+
+
+async def test_advance_offers_the_note_of_a_called_off_round_whose_phase_1_was_drawn(tmp_path) -> None:
+    """Phase 1 was drawn early and its forecast discarded, and the round is then called off, nothing of
+    it up. Weather offers the step in whose place its note goes."""
+    from leaguebot.weather.services.test_mode_steps import pending_steps
+
+    db_path = str(tmp_path / "weather_steps.db")
+    await one_round(db_path, AHEAD, done=(1,), posts={FORECAST: "DISCARDED"}, called_off=True)
+
+    steps = await pending_steps(db_path, [round_handed(AHEAD, called_off=True)], now=NOW)
+
+    assert [(step.phase_number, step.kind) for step in steps.pending] == [PHASE_1]
