@@ -75,6 +75,66 @@ def the_scheduler_names_no_round_module_or_kind_of_job() -> list[str]:
     return names_among(SCHEDULER_SERVICE, module_names() | SCHEDULER_NAMES_NONE_OF)
 
 
+# ── A module sets no timer ──────────────────────────────────────────────────────────────────────
+
+
+#: The scheduler service's methods that set a timer, or sign up what one fires.
+_TIMER_SETTING = frozenset({"arm_once", "arm_at", "arm_daily", "arm_every", "run_now", "register_timer"})
+
+
+def _timers_set_among(nodes) -> Counter[tuple[str, str]]:
+    """The timers set among *nodes*, outside the framework, counted by file and function: a method of the
+    scheduler's read off it, whether called or handed on, and a call of one handed down under its name."""
+    found: Counter[tuple[str, str]] = Counter()
+    for path, function, node in nodes:
+        if path.startswith("framework/"):
+            continue
+        if (isinstance(node, ast.Attribute) and node.attr in _TIMER_SETTING) or (
+            isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _TIMER_SETTING
+        ):
+            found[(path, function)] += 1
+    return found
+
+
+KNOWN_MODULE_TIMERS: dict[tuple[str, str], tuple[int, str]] = {
+    ("__main__.py", "register_change_types"): (1, "#1206"),
+    ("attendance/wiring.py", "register_scheduler_callbacks"): (4, "#1206"),
+    ("core/services/rounds/round_jobs.py", "RoundJobs.arm_leads"): (1, "#1206"),
+    ("core/services/rounds/round_jobs.py", "RoundJobs.run_lead_now"): (1, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_post_change.arm_expiry"): (1, "#1206"),
+    ("image/services/config/image_settings.py", "_daily_portraits"): (1, "#1206"),
+    ("image/services/config/image_settings.py", "_portraits"): (1, "#1206"),
+    ("image/services/config/module_switch_settings.py", "module_on_images"): (1, "#1206"),
+    ("image/services/portraits/driver_portrait_service.py", "schedule_portrait_refresh"): (1, "#1206"),
+    ("image/wiring.py", "register_scheduler_callbacks"): (1, "#1206"),
+    ("results/services/review/review_lock_change.py", "lock_change.arm_clear"): (1, "#1206"),
+    ("results/services/round_amendment/amend_changes.py", "prompt_steps.arm_lapse"): (1, "#1206"),
+    ("results/services/round_amendment/amendment_writes.py", "schedule_amendment_sweep"): (1, "#1206"),
+    ("results/wiring.py", "register_change_types"): (7, "#1206"),
+    ("results/wiring.py", "register_scheduler_callbacks"): (2, "#1206"),
+    ("signup/services/close_time_settings.py", "_arm.run"): (1, "#1206"),
+    ("signup/services/closing_steps.py", "closing_steps._hold"): (1, "#1206"),
+    ("signup/services/closing_steps.py", "closing_steps.arm_deletion"): (1, "#1206"),
+    ("signup/services/held_channel_moves.py", "held_channel_steps.move"): (1, "#1206"),
+    ("signup/services/review_changes.py", "choices_change.arm_lapse"): (1, "#1206"),
+    ("signup/services/review_changes.py", "choose_change.arm_inactivity"): (1, "#1206"),
+    ("signup/services/window_changes.py", "window_open_change.arm_close"): (1, "#1206"),
+    ("signup/services/window_close.py", "close_timer_arm_change.arm"): (1, "#1206"),
+    ("signup/services/wizard_answers.py", "answer_change.arm_inactivity"): (1, "#1206"),
+    ("signup/services/wizard_changes.py", "start_change.arm_inactivity"): (1, "#1206"),
+    ("signup/wiring.py", "register_change_types"): (13, "#1206"),
+    ("signup/wiring.py", "register_scheduler_callbacks"): (1, "#1206"),
+    ("signup/wiring.py", "sign_up_to_season_end_steps"): (1, "#1206"),
+}
+
+
+@check("no-module-timers", "ARC-TIM-031")
+def a_module_sets_no_timer() -> list[str]:
+    """Core, a module and the entry point set no timer: they say what falls due, and the framework wakes
+    for it [ARC-TIM-031]."""
+    return compare(_timers_set_among(all_nodes()), KNOWN_MODULE_TIMERS)
+
+
 # ── No job is armed with a lateness limit ───────────────────────────────────────────────────────
 
 

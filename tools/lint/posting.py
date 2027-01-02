@@ -139,6 +139,134 @@ def posts_go_through_the_output_handlers() -> list[str]:
     return compare(_direct_posts_among(all_nodes()), KNOWN_DIRECT_POSTS)
 
 
+# ── A module posts only through the shared part ─────────────────────────────────────────────────
+
+
+#: The handlers' functions that post, edit or delete, and the helpers over them that do. Core, a module
+#: and the entry point use none of them: they say what should be up, and the framework posts it.
+_HANDLER_POSTING = frozenset({
+    "send_notice", "edit_notice", "delete_notice", "delete_notices",
+    "post_standing", "edit_standing", "delete_standing", "delete_standings",
+    "post_in_owned_channel", "edit_in_owned_channel", "set_owned_buttons",
+    "delete_in_owned_channel", "delete_several_in_owned_channel", "delete_owned_channel",
+    "post_whole", "edit_whole", "remove_kept", "delete_replaced_step",
+})
+
+
+def _posts_past_the_shared_part_among(nodes) -> Counter[tuple[str, str]]:
+    """The uses of a handler's posting functions among *nodes*, outside the framework, counted by file
+    and function. A function handed on, as a deletion is to `remove_kept`, counts as a call of it does."""
+    found: Counter[tuple[str, str]] = Counter()
+    for path, function, node in nodes:
+        if path.startswith("framework/") or not isinstance(node, (ast.Name, ast.Attribute)):
+            continue
+        name = node.id if isinstance(node, ast.Name) else node.attr
+        if name in _HANDLER_POSTING and isinstance(node.ctx, ast.Load):
+            found[(path, function)] += 1
+    return found
+
+
+KNOWN_POSTS_PAST_THE_SHARED_PART: dict[tuple[str, str], tuple[int, str]] = {
+    ("attendance/services/check_in/check_in_answer_changes.py", "check_in_answer_steps.redraw"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_call.py", "check_in_steps"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_call.py", "check_in_steps.post"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_clean_up.py", "check_in_clean_up_steps"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_clean_up.py", "check_in_deletes.deletes"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_deadline.py", "check_in_deadline_steps.announce"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_deadline.py", "check_in_deadline_steps.lock"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_last_notice.py", "check_in_last_notice_steps.post"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_restyled.py", "check_in_restyled_steps.swap"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_withdrawn.py", "check_in_withdrawn_change.post_note"): (1, "#1206"),
+    ("attendance/services/sanctions/attendance_sync_change.py", "posting_steps"): (1, "#1206"),
+    ("attendance/services/sheet/attendance_sheet.py", "post_attendance_sheet"): (2, "#1206"),
+    ("attendance/services/sheet/sheet_posting.py", "final_steps.run"): (1, "#1206"),
+    ("attendance/services/sheet/sheet_posting.py", "post_opening"): (1, "#1206"),
+    ("attendance/services/sheet/sheet_posting.py", "sheet_step.run"): (1, "#1206"),
+    ("core/services/cancellations/cancellation_notice_service.py", "post_cancellation_message"): (1, "#1206"),
+    ("core/services/drivers/driver_changes.py", "steps_after_save"): (1, "#1206"),
+    ("core/services/drivers/lineup_posting.py", "LineupPoster._refresh_lineup_post"): (2, "#1206"),
+    ("core/services/drivers/lineup_posting.py", "lineup_step.run"): (1, "#1206"),
+    ("core/services/modules/hub_service.py", "hub_refresh_change"): (1, "#1206"),
+    ("core/services/modules/hub_service.py", "refresh_panel"): (3, "#1206"),
+    ("core/services/rounds/calendar_post_service.py", "calendar_steps"): (1, "#1206"),
+    ("core/services/rounds/calendar_post_service.py", "calendar_steps.post_calendar"): (1, "#1206"),
+    ("core/services/rounds/calendar_post_service.py", "replace_calendar_message"): (2, "#1206"),
+    ("core/services/seasons/mid_season_confirm_change.py", "mid_season_confirm_change"): (1, "#1206"),
+    ("core/services/seasons/season_approval_change.py", "season_approval_change.delete_batch_notice"): (1, "#1206"),
+    ("core/services/seasons/season_approval_change.py", "season_approval_change.post_batch_notice"): (1, "#1206"),
+    ("core/services/seasons/season_approval_change.py", "tell_channel"): (2, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "_delete_review_messages"): (2, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_post_change"): (1, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_post_change.draw_and_post"): (3, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_post_change.post_drawing_notice"): (2, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_post_change.post_question"): (2, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_post_change.post_report"): (2, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_take_down_change.post_expiry"): (1, "#1206"),
+    ("core/services/test_mode/test_mode_purge_change.py", "test_mode_purge_change"): (1, "#1206"),
+    ("results/services/publishing/results_post_service.py", "<module>"): (6, "#1206"),
+    ("results/services/publishing/results_post_service.py", "_produce_standings_sections"): (1, "#1206"),
+    ("results/services/publishing/results_post_service.py", "delete_round_channel"): (1, "#1206"),
+    ("results/services/publishing/results_post_service.py", "produce_cancelled_session_line"): (1, "#1206"),
+    ("results/services/publishing/results_post_service.py", "produce_session_results"): (2, "#1206"),
+    ("results/services/publishing/results_post_service.py", "produce_standings"): (3, "#1206"),
+    ("results/services/review/appeals_review_views.py", "_refresh_appeals_prompt"): (1, "#1206"),
+    ("results/services/review/penalty_review_views.py", "_post_approval_question"): (1, "#1206"),
+    ("results/services/review/penalty_review_views.py", "_refresh_prompt"): (1, "#1206"),
+    ("results/services/review/penalty_wizard.py", "_delete_review_message"): (1, "#1206"),
+    ("results/services/review/review_confirm_change.py", "_post_approval"): (1, "#1206"),
+    ("results/services/review/review_open_change.py", "_post_review_prompt"): (1, "#1206"),
+    ("results/services/review/review_posting.py", "_delete_batch_notice"): (1, "#1206"),
+    ("results/services/review/review_posting.py", "_post_batch_notice"): (1, "#1206"),
+    ("results/services/review/review_prompts.py", "send_appeals_prompt"): (1, "#1206"),
+    ("results/services/review/review_prompts.py", "send_review_prompt"): (1, "#1206"),
+    ("results/services/review/review_stage_change.py", "_redraw"): (1, "#1206"),
+    ("results/services/review/review_verdicts.py", "_announce_heading"): (3, "#1206"),
+    ("results/services/review/review_verdicts.py", "_announce_sanction"): (1, "#1206"),
+    ("results/services/review/review_verdicts.py", "_announce_verdict"): (1, "#1206"),
+    ("results/services/review/review_verdicts.py", "_attendance_sheet"): (1, "#1206"),
+    ("results/services/review/review_verdicts.py", "_post_appeals_prompt"): (1, "#1206"),
+    ("results/services/review/review_verdicts.py", "_refresh_lineup"): (1, "#1206"),
+    ("results/services/review/review_wait.py", "_post_waiting_step.run"): (1, "#1206"),
+    ("results/services/review/verdict_announcement_service.py", "_send_verdict"): (2, "#1206"),
+    ("results/services/round_amendment/amendment_stage_changes.py", "amendment_stage_changes.post_appeals_prompt"): (1, "#1206"),
+    ("results/services/round_amendment/amendment_stage_changes.py", "amendment_stage_changes.post_reports_prompt"): (1, "#1206"),
+    ("results/services/round_amendment/amendment_writes.py", "run_amendment_review_stages"): (1, "#1206"),
+    ("results/services/submission/result_submission_service.py", "send_resubmission_end_line"): (1, "#1206"),
+    ("results/services/submission/result_submission_service.py", "take_down_cancel_message"): (1, "#1206"),
+    ("results/services/submission/submission_steps.py", "_close_choice"): (1, "#1206"),
+    ("results/services/submission/submission_steps.py", "_send"): (1, "#1206"),
+    ("results/services/submission/submission_steps.py", "post_step.post"): (1, "#1206"),
+    ("signup/services/channel_setting.py", "_delete_carried_closed"): (1, "#1206"),
+    ("signup/services/channel_setting.py", "_post_information.run"): (1, "#1206"),
+    ("signup/services/closing_steps.py", "closing_steps"): (1, "#1206"),
+    ("signup/services/closing_steps.py", "closing_steps.signup_notice"): (1, "#1206"),
+    ("signup/services/closing_steps.py", "reason_delete_change"): (1, "#1206"),
+    ("signup/services/closing_steps.py", "window_close_steps.post_closed"): (1, "#1206"),
+    ("signup/services/review_changes.py", "choices_change"): (1, "#1206"),
+    ("signup/services/review_changes.py", "choices_change.post_choices"): (1, "#1206"),
+    ("signup/services/review_changes.py", "recollect_change.post_recollect"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "delete_channel"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "delete_standing_parts"): (2, "#1206"),
+    ("signup/services/signup_posting.py", "post"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "post_standing_message"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "replace_view"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "take_buttons_down"): (1, "#1206"),
+    ("signup/services/window_changes.py", "window_open_change"): (1, "#1206"),
+    ("signup/services/window_changes.py", "window_open_change.delete_closed"): (1, "#1206"),
+    ("signup/services/window_changes.py", "window_open_change.post_info"): (1, "#1206"),
+    ("signup/services/wizard_answers.py", "answer_change.show_next"): (1, "#1206"),
+    ("signup/services/wizard_answers.py", "panel_change.post_panel"): (2, "#1206"),
+    ("signup/services/wizard_changes.py", "start_change.post_welcome"): (1, "#1206"),
+}
+
+
+@check("posts-through-the-shared-part", "ARC-PST-023")
+def a_module_posts_only_through_the_shared_part() -> list[str]:
+    """Core, a module and the entry point post, edit and delete in a channel only through the shared
+    part: a kind of post or a message said once, never a handler of their own [ARC-PST-023]."""
+    return compare(_posts_past_the_shared_part_among(all_nodes()), KNOWN_POSTS_PAST_THE_SHARED_PART)
+
+
 # ── Every post is made in a job ─────────────────────────────────────────────────────────────────
 
 

@@ -378,3 +378,150 @@ def every_catch_all_allowed_for_good_still_exists() -> list[str]:
         if isinstance(node, ast.ExceptHandler) and _is_broad(node.type)
     }
     return outlived("CATCH_ALLS_ALLOWED", CATCH_ALLS_ALLOWED, held)
+
+
+# ── A module handles no failure from Discord ────────────────────────────────────────────────────
+
+
+#: What Discord, or the library that reaches it, raises.
+_DISCORD_FAILURES = frozenset({
+    "DiscordException", "ClientException", "HTTPException", "Forbidden", "NotFound", "DiscordServerError",
+    "RateLimited", "InvalidData", "InteractionResponded", "ConnectionClosed", "GatewayNotFound",
+})
+
+
+def _is_a_discord_failure(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute) and node.attr in _DISCORD_FAILURES
+        and ast.unparse(node.value) in ("discord", "discord.errors")
+    )
+
+
+def _names_of_discord_failures(nodes) -> frozenset[str]:
+    """The names the package gives a tuple holding one of Discord's failures, as `UPLOAD_FAULTS` is."""
+    return frozenset(
+        target.id
+        for _path, function, node in nodes
+        if function == "<module>" and isinstance(node, ast.Assign) and isinstance(node.value, ast.Tuple)
+        and any(_is_a_discord_failure(each) for each in node.value.elts)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    )
+
+
+def _handles(node: ast.AST, named: frozenset[str]) -> bool:
+    """Whether *node* catches, suppresses or asks after a failure of Discord's."""
+    if isinstance(node, ast.ExceptHandler):
+        asked = [node.type] if node.type is not None else []
+    elif isinstance(node, ast.Call) and call_name(node) == "isinstance":
+        asked = node.args[1:]
+    elif isinstance(node, ast.Call) and call_name(node) == "suppress":
+        asked = node.args
+    else:
+        return False
+    return any(
+        _is_a_discord_failure(part)
+        or (isinstance(part, ast.Name) and part.id in named)
+        or (isinstance(part, ast.Attribute) and part.attr in named)
+        for each in asked
+        for part in ast.walk(each)
+    )
+
+
+def _discord_failures_handled_among(nodes) -> Counter[tuple[str, str]]:
+    """The handlings of a Discord failure among *nodes*, outside the framework, counted by file and
+    function."""
+    nodes = list(nodes)
+    named = _names_of_discord_failures(nodes)
+    return Counter(
+        (path, function)
+        for path, function, node in nodes
+        if not path.startswith("framework/") and _handles(node, named)
+    )
+
+
+KNOWN_DISCORD_FAILURES_HANDLED: dict[tuple[str, str], tuple[int, str]] = {
+    ("__main__.py", "_when_ready"): (1, "#1206"),
+    ("__main__.py", "build.guild_sync"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_answer_changes.py", "check_in_answer_steps.redraw"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_call.py", "check_in_steps.post"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_clean_up.py", "check_in_deletes.deletes"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_deadline.py", "check_in_deadline_steps.announce"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_deadline.py", "check_in_deadline_steps.lock"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_last_notice.py", "check_in_last_notice_steps.post"): (1, "#1206"),
+    ("attendance/services/check_in/check_in_restyled.py", "check_in_restyled_steps.swap"): (2, "#1206"),
+    ("attendance/services/check_in/check_in_withdrawn.py", "check_in_withdrawn_change.post_note"): (1, "#1206"),
+    ("attendance/services/check_in/rsvp_service.py", "_call_vanished"): (2, "#1206"),
+    ("attendance/services/sheet/attendance_sheet.py", "post_attendance_sheet"): (1, "#1206"),
+    ("attendance/services/sheet/sheet_posting.py", "_stop_keeping_pictures"): (1, "#1206"),
+    ("core/cogs/bot_cog.py", "BotCog._factory_reset.report"): (1, "#1206"),
+    ("core/cogs/bot_cog.py", "_close_progress"): (4, "#1206"),
+    ("core/cogs/bot_cog.py", "_open_progress"): (1, "#1206"),
+    ("core/cogs/driver_test_cog.py", "DriverTestCog._the_member_to_make_current"): (1, "#1206"),
+    ("core/cogs/team_cog.py", "_PublicAcknowledgement.take_down"): (2, "#1206"),
+    ("core/services/cancellations/cancellation_notice_service.py", "post_cancellation_message"): (1, "#1206"),
+    ("core/services/drivers/driver_names.py", "read_driver_names"): (1, "#1206"),
+    ("core/services/drivers/lineup_posting.py", "LineupPoster._refresh_lineup_post"): (4, "#1206"),
+    ("core/services/drivers/server_membership.py", "has_left_server"): (2, "#1206"),
+    ("core/services/drivers/team_role_service.py", "TeamRoleService.grant_to_every_driver"): (1, "#1206"),
+    ("core/services/modules/hub_service.py", "apply_hub_permissions"): (1, "#1206"),
+    ("core/services/modules/hub_service.py", "refresh_panel"): (3, "#1206"),
+    ("core/services/rounds/calendar_post_service.py", "post_division_calendar"): (1, "#1206"),
+    ("core/services/seasons/approval_checks.py", "channel_presence"): (2, "#1206"),
+    ("core/services/seasons/season_approval_change.py", "season_approval_change.delete_batch_notice"): (2, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "_review_channel"): (2, "#1206"),
+    ("core/services/seasons/season_review_changes.py", "season_review_post_change.draw_and_post"): (3, "#1206"),
+    ("core/services/settings/bot_settings.py", "_restyle_hub.run"): (1, "#1206"),
+    ("core/services/upkeep/factory_reset_service.py", "_delete_own_messages"): (1, "#1206"),
+    ("core/services/upkeep/factory_reset_service.py", "clean_discord"): (2, "#1206"),
+    ("image/services/portraits/driver_portrait_service.py", "refresh_portraits.fetch"): (1, "#1206"),
+    ("results/services/module/results_purge_service.py", "take_down"): (2, "#1206"),
+    ("results/services/publishing/results_post_service.py", "UploadFault.of"): (1, "#1206"),
+    ("results/services/publishing/results_post_service.py", "produce_session_results"): (1, "#1206"),
+    ("results/services/publishing/results_post_service.py", "produce_standings"): (2, "#1206"),
+    ("results/services/review/appeals_review_views.py", "_refresh_appeals_prompt"): (2, "#1206"),
+    ("results/services/review/penalty_review_views.py", "_refresh_prompt"): (2, "#1206"),
+    ("results/services/review/penalty_wizard.py", "_delete_review_message"): (1, "#1206"),
+    ("results/services/review/review_posting.py", "_delete_batch_notice"): (2, "#1206"),
+    ("results/services/review/review_posting.py", "_delete_channel"): (2, "#1206"),
+    ("results/services/review/review_posting.py", "_post_session_results"): (2, "#1206"),
+    ("results/services/review/review_posting.py", "_post_standings"): (2, "#1206"),
+    ("results/services/review/review_verdicts.py", "_announce_heading"): (1, "#1206"),
+    ("results/services/review/review_verdicts.py", "_attendance_sheet"): (1, "#1206"),
+    ("results/services/review/verdict_announcement_service.py", "_send_verdict"): (2, "#1206"),
+    ("results/services/review/verdict_announcement_service.py", "announce_sanction"): (1, "#1206"),
+    ("results/services/review/verdict_announcement_service.py", "announce_verdict"): (1, "#1206"),
+    ("results/services/standings/season_standings_posts.py", "_raise_keeping_refused_pictures"): (2, "#1206"),
+    ("results/services/standings/season_standings_posts.py", "final_steps.run"): (1, "#1206"),
+    ("results/services/standings/season_standings_posts.py", "post_opening"): (1, "#1206"),
+    ("results/services/standings/season_standings_posts.py", "produce_stranding"): (1, "#1206"),
+    ("results/services/submission/result_submission_service.py", "take_down_cancel_message"): (2, "#1206"),
+    ("results/services/submission/submission_steps.py", "_close_choice"): (2, "#1206"),
+    ("results/services/submission/submission_steps.py", "_send"): (1, "#1206"),
+    ("results/services/submission/submission_steps.py", "create_channel_step.run"): (3, "#1206"),
+    ("signup/services/channel_setting.py", "_delete_carried_closed.run"): (1, "#1206"),
+    ("signup/services/channel_setting.py", "_set_permissions.run"): (2, "#1206"),
+    ("signup/services/closing_steps.py", "closing_steps.close_signup"): (1, "#1206"),
+    ("signup/services/closing_steps.py", "recover_gone_channels"): (2, "#1206"),
+    ("signup/services/held_channel_moves.py", "held_channel_steps.move"): (1, "#1206"),
+    ("signup/services/review_changes.py", "approve_change._grant"): (1, "#1206"),
+    ("signup/services/signup_module_service.py", "SignupModuleService.move_base_role_overwrite"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "post"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "post_standing_message"): (1, "#1206"),
+    ("signup/services/signup_posting.py", "replace_view"): (2, "#1206"),
+    ("signup/services/signup_posting.py", "take_buttons_down"): (3, "#1206"),
+    ("signup/services/signup_views.py", "_lapse_pending_reason"): (1, "#1206"),
+    ("signup/services/wizard_answers.py", "_picked_member"): (2, "#1206"),
+    ("signup/services/wizard_answers.py", "_set_typing"): (1, "#1206"),
+    ("signup/services/wizard_answers.py", "_signup_channel_or_gone"): (2, "#1206"),
+    ("signup/services/wizard_changes.py", "delete_signup_channel"): (2, "#1206"),
+    ("signup/services/wizard_changes.py", "start_change.create_channel"): (3, "#1206"),
+    ("signup/services/wizard_changes.py", "start_change.post_welcome"): (1, "#1206"),
+}
+
+
+@check("discord-failures-left-to-the-framework", "ARC-PST-024")
+def a_module_handles_no_failure_from_discord() -> list[str]:
+    """Core, a module and the entry point catch, suppress and ask after no failure of Discord's: the
+    framework posts, and sorts what goes wrong [ARC-PST-024]."""
+    return compare(_discord_failures_handled_among(all_nodes()), KNOWN_DISCORD_FAILURES_HANDLED)

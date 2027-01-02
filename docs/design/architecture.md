@@ -2057,6 +2057,9 @@ that would have to agree.
   a form, ahead of the queue's acknowledgement and not of what the form reads before it asks,
   `test_round_import_cog.py::test_the_modal_defers_before_doing_the_work` and
   `test_driver_assign_bulk.py::test_a_submission_defers_before_it_replies`.
+- [ARC-TIM-031] Core, a module and the entry point shall set no timer: each says what falls due, and
+  the framework wakes for it.
+  *Held by:* the linter's `no-module-timers`, which lists the breaches left.
 
 Python only keeps a weak hold on a task nobody stores (asyncio's documentation says so), so such a
 task can vanish part-way, and its failure goes unseen.
@@ -2117,6 +2120,12 @@ remember the conversion. How tests treat `now` is CLAUDE.md's.
   *Held by:*
   `test_long_posts.py::test_a_later_message_refused_takes_down_those_already_sent_and_raises_what_discord_raised`,
   `test_long_posts.py::test_an_edit_that_fails_after_its_extra_messages_takes_them_down`.
+- [ARC-PST-023] Core, a module and the entry point shall post, edit and delete in a channel only
+  through the shared part: a kind of post, or a message said once.
+  *Held by:* the linter's `posts-through-the-shared-part`, which lists the breaches left.
+- [ARC-PST-024] Core, a module and the entry point shall handle no failure from Discord: the
+  framework posts, and sorts what goes wrong.
+  *Held by:* the linter's `discord-failures-left-to-the-framework`, which lists the breaches left.
 
 The posts the bot makes fall into four kinds, and each kind has its own ways of failing and of being
 changed later:
