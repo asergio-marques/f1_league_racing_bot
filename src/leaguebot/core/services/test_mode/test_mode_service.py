@@ -65,11 +65,15 @@ class PhaseEntry(TypedDict):
 class PendingStep:
     """A step a module hands back as pending or passed over: its round, its phase number (see
     `PhaseEntry`) and the kind of round job it is armed under, which names the step the module
-    signed up for it (`AdvanceSteps.register_step`)."""
+    signed up for it (`AdvanceSteps.register_step`).
+
+    *owed_when_called_off* marks the notice a round called off still owes where its module keeps no
+    timer for it; one that keeps a timer is known by its kind (`RoundJobs.kept_kinds`)."""
 
     round_id: int
     phase_number: int
     kind: str
+    owed_when_called_off: bool = False
 
 
 @dataclass(frozen=True)
@@ -362,9 +366,10 @@ async def get_next_pending_phase(
     A module that is off hands nothing back. A round that has ended (FINAL, its appeals being
     judged, or cancelled because every session was entered as not held) keeps only its clean-ups.
     **A round called off** (cancelled, and not ended as not held) keeps, beside them, the steps of
-    the kinds of job it keeps armed (`RoundJobs.kept_kinds`): each module hands one back only while
-    its notice is still owed, and advance offers it in its turn. Core names no kind: it asks
-    *round_jobs* which are kept. Nothing is returned where there is no active season, or nothing
+    the kinds of job it keeps armed (`RoundJobs.kept_kinds`) and those a module marks as owed
+    (`PendingStep.owed_when_called_off`): each module hands one back only while its notice is still
+    owed, and advance offers it in its turn. Core names no kind: it asks *round_jobs* which are
+    kept. Nothing is returned where there is no active season, or nothing
     is pending.
 
     The scheduler orders what it holds by fire time, and a job is matched to the step its module
@@ -393,11 +398,11 @@ async def get_next_pending_phase(
 
     def offered(rnd: ActiveRound, step: PendingStep) -> bool:
         """Whether advance still offers *step* of *rnd*: any step of a round not ended, the
-        clean-ups of one that has, and the kept kinds' steps of one called off."""
+        clean-ups of one that has, and the notices still owed of one called off."""
         if rnd.status not in _ENDED_STATUSES or step.phase_number in CLEAN_UP_PHASES:
             return True
         called_off = rnd.status == "CANCELLED" and not rnd.not_held
-        return called_off and step.kind in round_jobs.kept_kinds
+        return called_off and (step.kind in round_jobs.kept_kinds or step.owed_when_called_off)
 
     for rnd in rounds:
         steps[rnd.round_id] = sorted(

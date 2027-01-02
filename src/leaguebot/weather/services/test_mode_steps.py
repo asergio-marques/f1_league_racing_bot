@@ -172,7 +172,11 @@ async def pending_steps(
         off = rnd.status == "CANCELLED" and not rnd.not_held
 
         def add(phase: int, to: list[PendingStep] = pending) -> None:
-            to.append(PendingStep(rid, phase, _STEP_KINDS[phase]))
+            # Of a round called off, the step that stands for a forecast is its note.
+            to.append(PendingStep(
+                rid, phase, _STEP_KINDS[phase],
+                owed_when_called_off=off and phase != CLEAN_UP_PHASE,
+            ))
 
         if off:
             # The round's first forecast: its notice where it is a mystery round, Phase 1 else.

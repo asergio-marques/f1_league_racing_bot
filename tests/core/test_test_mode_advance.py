@@ -1583,8 +1583,6 @@ def _kept_round_jobs() -> MagicMock:
     return round_jobs
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1206: a called-off round is offered only the steps that keep a timer")
 async def test_advance_offers_a_called_off_round_s_notices_in_their_turn(tmp_path):
     """Test mode, weather, attendance and results on, and Division 1's forecast channel set. Its
     round 3 (1 June) was called off with nothing posted for it, and the scheduler holds its check-in
