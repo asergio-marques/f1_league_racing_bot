@@ -338,6 +338,31 @@ async def test_what_is_left_of_a_post_deleted_in_part_moves_with_its_channel(pos
     assert await asked(posting_env) == []
 
 
+@pytest.mark.parametrize("deleted", [(0,), (0, 1, 2)], ids=["one message of three", "all of it"])
+async def test_a_move_does_not_bring_back_what_was_deleted_while_the_bot_was_off(
+    posting_env, other, deleted,  # noqa: F811
+):
+    """A bulletin stands in three messages. Somebody deletes one, or all, and the bot does not hear
+    of it. Pro's channel is then changed. The deleted messages are not brought back: what is left
+    moves, and where nothing is left nothing is posted and the post is recorded as gone. The log
+    channel says once that somebody deleted it."""
+    from tests.support.change_queue import queued_log_lines
+
+    await _up(posting_env, words=LONG, role=900)
+    ids = [each.id for each in posting_env.pro.posted]
+    await delete_by_hand(posting_env, posting_env.pro, *[ids[index] for index in deleted])
+    left = standing(posting_env.pro)
+
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+
+    assert (standing(posting_env.pro), standing(other)) == ([], left)
+    assert await states(posting_env) == (["GONE"] if not left else ["CLOSED", "GONE"])
+    lines = [*posting_env.bot.log_channel.sent, *await queued_log_lines(posting_env.db_path)]
+    assert len([line for line in lines if "Somebody deleted" in line]) == 1
+    assert await asked(posting_env) == []
+
+
 async def _move_discarded(env, other) -> None:
     """Change Pro's channel to *other*, which refuses the bulletin that stands, and have a league
     admin discard the move. The channel then takes what it is sent."""

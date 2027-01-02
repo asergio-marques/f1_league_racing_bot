@@ -516,21 +516,36 @@ class Poster:
             await self._waiting(db, ctx, kind, records, moved.facts, moved.due_at, channel_id)
 
     async def _move(self, ctx: StepContext) -> StepResult:
-        """Post in the new channel what stands in the old one."""
+        """Post in the new channel what stands in the old one. The old channel is asked for the
+        messages first, as somebody may have deleted them while the bot was not there to hear of
+        it: a post gone whole is recorded so and not posted, and one gone in part is recorded so,
+        what is left of it then moving. Where the bot may not read the old channel, the post
+        moves as recorded."""
         async with get_connection(ctx.db_path) as db:
             kind, _records, moved, channel_id = await self._moving(db, ctx)
         if moved is None:
             return StepResult(result={"dropped": True})
+        standing: list[int] | None = None
         try:
             old = (
                 None if moved.channel_id is None
                 else await _channel(ctx.bot, moved.channel_id)
             )
+            # One gone in part already is read as what is left of it is copied.
+            if old is not None and moved.state is PostState.UP:
+                try:
+                    standing = await _still_there(old, moved.message_ids)
+                except discord.Forbidden:
+                    standing = None
         except Exception as error:  # noqa: BLE001 — sorted by what raised it
             raise self._failed(
                 error, None, f"{ctx.payload['called']} could not be moved", dict(ctx.kept or {}))
         if old is None:
             return StepResult(result={"gone": moved.id, "standing": []})
+        if standing is not None and len(standing) < len(moved.message_ids):
+            # What an earlier try sent and could not take down is removed, as nothing is sent now.
+            await self._remove_kept(ctx, dict(ctx.kept or {}))
+            return _found_gone(ctx.payload["called"], moved.id, standing)
         if moved.state is PostState.GONE:
             sent = await self._post_what_is_left(ctx, kind, old, channel_id, moved)
             if "gone" in sent.result:
@@ -603,7 +618,7 @@ class Poster:
         replaces stays the newest, so that a post discarded is not brought back by the move."""
         made = result.result
         if "gone" in made:
-            await post_store.gone(db, made["gone"], left=())
+            await post_store.gone(db, made["gone"], left=made["standing"])
         await self._record_put_up(db, ctx, result)
         if "moved" not in made:
             return
@@ -859,7 +874,7 @@ async def _still_there(channel: discord.TextChannel, message_ids: Sequence[int])
 
 
 def _found_gone(called: str, post_id: int, standing: list[int]) -> StepResult:
-    """The end of an edit that found a message of the issue *post_id* deleted, those in
+    """The end of an edit or a move that found a message of the issue *post_id* deleted, those in
     *standing* still there."""
     return StepResult(
         result={"gone": post_id, "standing": standing},
