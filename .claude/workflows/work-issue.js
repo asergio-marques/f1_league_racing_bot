@@ -599,7 +599,7 @@ const adjusted = [...(previous && previous.adjusted ? previous.adjusted : []), .
 // about a third of the material findings from a stage's second round on. A tests stage run again
 // after the build is given the build's list, as `pinned`, and counts each as made to pass.
 const pinned = [...(previous && previous.pinned ? previous.pinned : []), ...(ARGS.pinned || [])]
-  .filter((a, i, all) => all.findIndex(b => b.target === a.target) === i)
+  .filter((a, i, all) => all.findIndex(b => b.nodeid === a.nodeid) === i)
 let lastFailures = previous ? [...previous.lastFailures] : []
 // The reversible calls taken on a checker's recommendation rather than asked (stopsTheStage): they
 // bind the builder until the owner overrules them at the gate, and no checker asks them again.
