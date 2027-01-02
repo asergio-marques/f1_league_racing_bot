@@ -3188,10 +3188,13 @@ class ChangeQueue:
             posts = await queue_store.posts_told_to(db, save_id)
             if save is None or not posts:
                 return False
-            followed = [
-                self._followed(post, await self._stuck_ahead(db, post)) for post in posts
-            ]
-        await self._replies.follow(save, followed)
+            # A save made while a post is being sent asks for that post again, in case the job at
+            # work read older facts. The reply speaks of the post once, as the latest job has it.
+            followed: dict[str, FollowedPost] = {}
+            for post in posts:
+                stands = self._followed(post, await self._stuck_ahead(db, post))
+                followed[stands.called] = stands
+        await self._replies.follow(save, list(followed.values()))
         return True
 
     async def _stuck_ahead(self, db: aiosqlite.Connection, post: aiosqlite.Row) -> int | None:

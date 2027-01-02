@@ -468,7 +468,8 @@ class Replies:
         """Have the reply of the save *save* say how the *posts* that follow it stand, where it can
         still be updated and does not say so already. It is held until none of them is still to go
         up, and let go then where the save is over. A command made of steps is told only once done,
-        beneath its own words (`keep_own_words`): until then its reply is its own."""
+        beneath its own words and an empty line, which parts it from a list they may end with
+        (`keep_own_words`): until then its reply is its own."""
         held = self.updatable(save)
         if held is None or (save["work"] == WorkKind.STEPS.value and held.own is None):
             return
@@ -476,7 +477,7 @@ class Replies:
             post.stands in (PostStands.PENDING, PostStands.STUCK, PostStands.WAITING)
             for post in posts
         )
-        text = "\n".join(part for part in (held.own, followed_text(posts)) if part)
+        text = "\n\n".join(part for part in (held.own, followed_text(posts)) if part)
         if held.told != "\n".join([text, *held.notes]):
             await self.update(save, text)
         if not held.following and save["state"] == ChangeState.DONE.value:

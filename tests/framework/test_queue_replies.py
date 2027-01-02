@@ -327,7 +327,7 @@ async def test_a_save_s_reply_speaks_of_no_posting_where_nothing_is_posted(
 
 async def test_a_command_s_own_reply_stays_above_the_line_about_its_posts(posting_env):  # noqa: F811
     """One of today's commands, with words of its own for its reply, adds a bulletin while the bot
-    may not post in the channel. Its reply keeps those words, and beneath them says that the bulletin
+    may not post in the channel. Its reply keeps those words, and beneath them and an empty line says that the bulletin
     isn't up and, once it goes up, that it is posted, the line before it gone."""
     post_queue(posting_env, bulletin_kind(Bulletins()), types=[_old_command("a save", None)])
     posting_env.pro.fails = missing_access()
@@ -335,15 +335,15 @@ async def test_a_command_s_own_reply_stays_above_the_line_about_its_posts(postin
 
     await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
     await run_queue(posting_env.bot)
-    own, beneath = _whole(interaction)
-    assert own == "✅ Done."
+    own, between, beneath = _whole(interaction)
+    assert (own, between) == ("✅ Done.", "")
     assert "the bulletin of round:3 isn't up" in beneath
 
     posting_env.pro.fails = None
     posting_env.clock.advance(minutes=5)
     await run_queue(posting_env.bot)
-    own, beneath = _whole(interaction)
-    assert own == "✅ Done."
+    own, between, beneath = _whole(interaction)
+    assert (own, between) == ("✅ Done.", "")
     assert "bulletin of round:3 is posted" in beneath
 
 
@@ -386,3 +386,45 @@ async def test_a_save_made_while_a_post_is_being_sent_is_told_that_it_is_posted(
     sending.release.set()
     await until(lambda: _reads(interaction) == "✅ Saved, and the bulletin of round:3 is posted.")
     assert len(standing(channel)) == 1
+
+
+async def test_a_command_that_saves_again_while_its_post_is_sent_names_the_post_once(posting_env):  # noqa: F811
+    """One of today's commands adds a bulletin, and saves again while Discord is still taking it. Its
+    reply names the bulletin once, as posted, and the bulletin stands once."""
+    from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict
+    from leaguebot.framework.services.queue.change_types import ChangeType, Step
+    from tests.support.posts import row, standing
+
+    sending = posting_env.pro.hold()
+
+    async def _go(_ctx):
+        return Verdict.go()
+
+    async def _add(db, *_ctx):
+        await db.execute(*row("round:3"))
+        return StepResult()
+
+    async def _wait(_ctx):
+        await sending.entered.wait()
+        return StepResult()
+
+    async def _again(_db, *_ctx):
+        return StepResult()
+
+    steps = {"add": Step("add", StepKind.SAVE, _add), "wait": Step("wait", StepKind.ACT, _wait),
+             "again": Step("again", StepKind.SAVE, _again)}
+    post_queue(posting_env, bulletin_kind(Bulletins()), types=[ChangeType(
+        kind="old", opening=tuple(PlannedStep(name) for name in steps), steps=steps, check=_go,
+        key=lambda _payload: "old", doing=lambda _payload: "Doing the old thing",
+        outcome=lambda _ctx: "✅ Done.")])
+    await restart_queue(posting_env.bot)
+    interaction = member_interaction(posting_env.bot)
+
+    await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
+    await until(lambda: interaction.edit_original_response.await_args_list
+                and _whole(interaction)[0] == "✅ Done.")
+    assert _whole(interaction) == ["✅ Done.", "", "Saved. Posting the bulletin of round:3…"]
+
+    sending.release.set()
+    await until(lambda: _reads(interaction) == "✅ Saved, and the bulletin of round:3 is posted.")
+    assert len(standing(posting_env.pro)) == 1
