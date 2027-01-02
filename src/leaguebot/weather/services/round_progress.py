@@ -7,10 +7,11 @@ step stands. Weather hands back, for each round, the heading "Forecasts" with no
 for the round, and its steps in order: Phases 1 to 3 and the clean-up, or a mystery round's
 notice and the clean-up, keyed by the kind of job each is armed under.
 
-A phase is done once drawn, and a notice once given, whatever became of it. The clean-up is done
-once no forecast, notice or note is up and Phase 3 is drawn or the race run; a mystery round's, once
-its notice is not up and was given or the race has run. A step called or asked of the change queue
-and not yet run is in hand, as is a clean-up whose posts are coming down. Any other step not done is
+A phase is done once drawn. A notice is done once it is up or has been given up, and one taken down
+for a change to the round is still to come (`RoundPosts.given`). The clean-up is done once no
+forecast, notice or note is up and Phase 3 is drawn or the race run; a mystery round's, once its
+notice is not up and was given or the race has run. A step called, waiting to be posted or asked of
+the change queue and not yet run is in hand, as is a clean-up whose posts are coming down. Any other step not done is
 passed over where the round's race has been run (advance passes it over too), and pending
 otherwise. While weather is off nothing is handed back.
 """
@@ -92,10 +93,11 @@ async def round_progress(
 
         steps: tuple[StepProgress, ...]
         if mystery:
-            given = MYSTERY_NOTICE_POST in of_round.given
+            given = of_round.given(MYSTERY_NOTICE_POST, over=raced or rid in early)
             steps = (
                 step("Mystery notice", "weather_p1", given,
-                     round_subject(rid) in reached or (rid, "notice") in asked),
+                     MYSTERY_NOTICE_POST in of_round.waiting
+                     or round_subject(rid) in reached or (rid, "notice") in asked),
                 clean_up(given or raced),
             )
         else:

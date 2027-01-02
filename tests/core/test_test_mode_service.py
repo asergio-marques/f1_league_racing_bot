@@ -212,14 +212,21 @@ async def test_mystery_round_notice_pending_returns_entry(tmp_path) -> None:
 
 
 async def test_mystery_round_notice_done_excluded(tmp_path) -> None:
-    """Mystery round whose notice went up and has come down since (Phase 1 not drawn) must not
-    appear in queue."""
+    """Mystery round whose notice went up and was taken down early by the advance command
+    (Phase 1 not drawn) must not appear in queue."""
     db_path = str(tmp_path / "bot.db")
     await run_migrations(db_path)
     await _seed_with_weather(db_path, [
         {"format": "MYSTERY"},
     ])
     await _post(db_path, MYSTERY_NOTICE, "CLOSED")
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO timed_steps (kind, subject, due_at, state) "
+            "VALUES ('weather.taken_down_early', ?, ?, 'DONE')",
+            (round_subject(1), (NOW + timedelta(days=8)).isoformat()),
+        )
+        await db.commit()
     result = await get_next_pending_phase(
         db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
     )

@@ -10,8 +10,9 @@ notice from Phase 1.
 
 Weather's steps of a round are a mystery round's notice (0), or each of Phases 1 to 3 (1, 2, 3), and
 the taking down of its posts a day after it (8). A phase drawn is not offered, nor one whose draw's
-moment has been reached, be it waiting, discarded or blocked, nor a notice given, whatever became of it, nor one whose division has no forecast channel, as giving it
-would do nothing. The taking down is offered while a forecast, a notice or a cancelled round's note
+moment has been reached, be it waiting, discarded or blocked, nor a notice that is up, waiting or
+given up (`RoundPosts.given`), nor one whose division has no forecast channel, as giving it would do
+nothing. A notice taken down for a change to the round is offered, as it is owed again. The taking down is offered while a forecast, a notice or a cancelled round's note
 is up. A step of a round whose race has been run is passed over, and advance names it; the taking
 down is never passed over. A round called off has its first forecast's step (0 or 1), standing for
 the note of its cancellation, while its race is ahead and no note has been given, whatever was
@@ -50,7 +51,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import ChangeOrigin, StepResult, Verdict
 from leaguebot.framework.models.posts import PostState
-from leaguebot.framework.services.posting.poster import issued
+from leaguebot.framework.services.posting.poster import held, issued
 from leaguebot.framework.services.posting.wake_up import WakeUp, mark_done, marked_times
 from leaguebot.framework.services.queue.change_queue import ChangeQueue, LentReply
 from leaguebot.framework.services.queue.change_types import CheckContext, StepContext
@@ -94,12 +95,21 @@ def _phase_step(phase: int) -> str:
 
 @dataclass(frozen=True)
 class RoundPosts:
-    """What is recorded of a round's posts: the kinds given at all, those up, and those coming
-    down."""
+    """What is recorded of a round's posts, each field the kinds of which it holds: ever up or
+    given up; still so (`poster.held`); waiting to go up; up; and coming down."""
 
-    given: frozenset[str] = frozenset()
+    issued: frozenset[str] = frozenset()
+    held: frozenset[str] = frozenset()
+    waiting: frozenset[str] = frozenset()
     up: frozenset[str] = frozenset()
     coming_down: frozenset[str] = frozenset()
+
+    def given(self, kind: str, *, over: bool) -> bool:
+        """Whether the post of *kind* was given and is not owed again: it is up, or was discarded,
+        deleted or left; or it was ever so and *over* (the race is run, or the advance command
+        took the round's posts down). One taken down for a change to the round is owed again
+        [WTH-MYS-015]."""
+        return kind in self.held or (over and kind in self.issued)
 
 
 async def round_posts_on(
@@ -107,6 +117,7 @@ async def round_posts_on(
 ) -> dict[int, RoundPosts]:
     """The posts recorded of each of *round_ids*, read on *db*."""
     records = {kind: await issued(db, kind) for kind in POST_KINDS}
+    standing = {kind: await held(db, kind) for kind in POST_KINDS}
     found: dict[int, RoundPosts] = {}
     for round_id in round_ids:
         of_round = {
@@ -114,7 +125,14 @@ async def round_posts_on(
             for kind, by_subject in records.items()
         }
         found[round_id] = RoundPosts(
-            frozenset(kind for kind, each in of_round.items() if each),
+            frozenset(
+                kind for kind, each in of_round.items()
+                if any(record.state is not PostState.WAITING for record in each)),
+            frozenset(
+                kind for kind in POST_KINDS if round_subject(round_id) in standing[kind]),
+            frozenset(
+                kind for kind, each in of_round.items()
+                if any(record.state is PostState.WAITING for record in each)),
             frozenset(
                 kind for kind, each in of_round.items()
                 if any(record.state is PostState.UP for record in each)),
@@ -174,12 +192,14 @@ async def pending_steps(
             # forecast was due.
             if (
                 not raced and has_channel
-                and CANCELLATION_NOTE_POST not in of_round.given and (rid, _NOTE) not in asked
+                and CANCELLATION_NOTE_POST not in of_round.issued | of_round.waiting
+                and (rid, _NOTE) not in asked
             ):
                 add(0 if mystery else 1)
         elif mystery:
             given = (
-                MYSTERY_NOTICE_POST in of_round.given or round_subject(rid) in reached
+                of_round.given(MYSTERY_NOTICE_POST, over=raced or rid in early)
+                or MYSTERY_NOTICE_POST in of_round.waiting or round_subject(rid) in reached
                 or (rid, _NOTICE) in asked
             )
             if not given and has_channel:

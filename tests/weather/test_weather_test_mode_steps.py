@@ -45,9 +45,7 @@ PHASE_1, PHASE_2, PHASE_3 = (1, "weather_p1"), (2, "weather_p2"), (3, "weather_p
                          "taken_down_early": True}, [], [],
                  id="a mystery round's notice posted and taken down"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "CLOSED"}}, [NOTICE], [],
-                 id="a mystery round again after another format",
-                 marks=pytest.mark.xfail(strict=True, reason="#1206: a notice owed again is taken "
-                                         "as given, and the advance does not offer it")),
+                 id="a mystery round again after another format"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "DISCARDED"}}, [], [],
                  id="a mystery round's notice discarded"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "WAITING"}}, [], [],
