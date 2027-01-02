@@ -1562,6 +1562,10 @@ class ChangeQueue:
                 # What was just done may itself have made something due.
                 if await self._ask_what_fell_due():
                     continue
+                # The dispatcher beside this drain may have asked for the mark since the queue was
+                # read: it is work that can run now, unless it waits for a try.
+                if await self._next_lane() is not None:
+                    continue
                 break
             async with self._locks.working(head):
                 progress = await self._advance(head)
