@@ -168,6 +168,8 @@ class Comparer:
             try:
                 read = await kind.read(db, queues, now)
                 subjects = dict(kind.subjects(read))
+                #: Those the kind names, before those only a record names are added.
+                in_the_reading = frozenset(subjects)
                 records: dict[str, list[PostRecord]] = {}
                 for record in await post_store.of_kind(db, kind.kind):
                     records.setdefault(record.subject, []).append(record)
@@ -188,7 +190,7 @@ class Comparer:
                 try:
                     issued = records.get(subject, [])
                     called = (
-                        kind.called(read, subject) if subject in kind.subjects(read)
+                        kind.called(read, subject) if subject in in_the_reading
                         else kind.called_of(read, issued[-1])
                     )
                     answer = kind.wanted(read, subject)
