@@ -3341,7 +3341,7 @@ def make_change_queue(
         tries=tries, post_register=post_register, comparer=Comparer(post_register),
         wake_up=wake_up, clock=clock,
     )
-    for job in Poster(post_register, locks, sorter).jobs():
+    for job in Poster(post_register, sorter).jobs():
         queue.register(job)
     for own in wake_up.jobs():
         queue.register(own)

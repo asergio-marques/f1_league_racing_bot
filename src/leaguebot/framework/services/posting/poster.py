@@ -77,6 +77,7 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
+    LEAGUE_LANE,
     NoticeBlock,
     StepFailedOnDiscord,
     StepResult,
@@ -117,7 +118,6 @@ from leaguebot.framework.services.queue.job_kinds import (
     SaveJob,
     doubted_channels,
 )
-from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.stores import post_store, queue_store, step_store
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
@@ -231,9 +231,8 @@ def _nothing_to_send(*, stands: bool) -> StepResult:
 class Poster:
     """Carries out the jobs that put a post right; see the module."""
 
-    def __init__(self, register: PostRegister, locks: QueueLocks, sorter: FaultSorter) -> None:
+    def __init__(self, register: PostRegister, sorter: FaultSorter) -> None:
         self._register = register
-        self._locks = locks
         self._sorter = sorter
 
     def jobs(self) -> tuple[PostJob | SaveJob, ...]:
@@ -274,12 +273,12 @@ class Poster:
             SaveJob(
                 kind=COMPARE, check=self._check_save, run=self._compare,
                 doing=lambda _payload: "Comparing the posts",
-                queue=lambda _payload: "league", repeatable=True, name=lambda _payload: COMPARE,
+                queue=lambda _payload: LEAGUE_LANE, repeatable=True, name=lambda _payload: COMPARE,
             ),
             SaveJob(
                 kind=DELETED, check=self._check_save, run=self._record_deleted,
                 doing=lambda _payload: "Recording a deleted post",
-                queue=lambda _payload: "league", repeatable=True, waits_for=_waits_for,
+                queue=lambda _payload: LEAGUE_LANE, repeatable=True, waits_for=_waits_for,
                 name=lambda payload: (
                     f"{DELETED}:{payload['channel_id']}:{payload['message_ids']}"),
             ),

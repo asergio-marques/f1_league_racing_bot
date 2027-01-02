@@ -30,7 +30,7 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.framework.models.change import StepResult, Verdict
+from leaguebot.framework.models.change import LEAGUE_LANE, StepResult, Verdict
 from leaguebot.framework.models.posts import Moment, StepState, Unworked
 from leaguebot.framework.services.posting.post_kinds import PostKind, TimedStep
 from leaguebot.framework.services.posting.post_register import PostRegister
@@ -159,7 +159,7 @@ class WakeUp:
             SaveJob(
                 kind=MARK, check=self._check_mark, run=self._run_mark,
                 doing=lambda _payload: "Marking what has fallen due",
-                queue=lambda _payload: "league", repeatable=True, name=lambda _payload: MARK,
+                queue=lambda _payload: LEAGUE_LANE, repeatable=True, name=lambda _payload: MARK,
             ),
             SaveJob(
                 kind=STEP, check=self._check_step, run=self._run_step,
