@@ -11,8 +11,9 @@ notice from Phase 1.
 Weather's steps of a round are a mystery round's notice (0), or each of Phases 1 to 3 (1, 2, 3), and
 the taking down of its posts a day after it (8). A phase drawn is not offered, nor one whose draw's
 moment has been reached, be it waiting, discarded or blocked, nor a notice that is up, waiting or
-given up (`RoundPosts.given`), nor one whose division has no forecast channel, as giving it would do
-nothing. A notice taken down for a change to the round is offered, as it is owed again. The taking down is offered while a forecast, a notice or a cancelled round's note
+given up (`RoundPosts.given`), nor one whose moment has been marked as reached, as a note given and
+waiting behind a stuck post has no record yet [WTH-TST-005], nor one whose division has no forecast
+channel, as giving it would do nothing. A notice taken down for a change to the round is offered, as it is owed again. The taking down is offered while a forecast, a notice or a cancelled round's note
 is up. A step of a round whose race has been run is passed over, and advance names it; the taking
 down is never passed over. A round called off has its first forecast's step (0 or 1), standing for
 the note of its cancellation, while its race is ahead and no note has been given, whatever was
@@ -167,6 +168,7 @@ async def pending_steps(
         called = await marked_times(db, DRAW_STEP)
         posts = await round_posts_on(db, ids)
         reached = await marked_times(db, MYSTERY_NOTICE_POST)
+        noted = await marked_times(db, CANCELLATION_NOTE_POST)
         early = await taken_down_early_of(db, {r.round_id: r.scheduled_at for r in rounds})
         channels = await forecast_channels_on(db, sorted({rnd.division_id for rnd in rounds}))
 
@@ -193,7 +195,7 @@ async def pending_steps(
             if (
                 not raced and has_channel
                 and CANCELLATION_NOTE_POST not in of_round.issued | of_round.waiting
-                and (rid, _NOTE) not in asked
+                and round_subject(rid) not in noted and (rid, _NOTE) not in asked
             ):
                 add(0 if mystery else 1)
         elif mystery:

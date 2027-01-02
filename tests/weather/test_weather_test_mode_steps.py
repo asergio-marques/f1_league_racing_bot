@@ -147,3 +147,25 @@ async def test_advance_offers_the_note_of_a_called_off_round_whose_phase_1_was_d
     steps = await pending_steps(db_path, [round_handed(AHEAD, called_off=True)], now=NOW)
 
     assert [(step.phase_number, step.kind) for step in steps.pending] == [PHASE_1]
+
+
+async def test_advance_does_not_offer_a_note_again_while_it_waits_to_go_up(tmp_path) -> None:
+    """A round is called off with nothing of it posted, and the advance gives its note, which waits
+    behind a stuck forecast of its division: its moment is marked as reached and it has no record
+    yet. Weather offers nothing of the round."""
+    from leaguebot.framework.db.database import get_connection
+    from leaguebot.weather.services.test_mode_steps import pending_steps
+    from tests.support.weather_posts import round_subject
+
+    db_path = str(tmp_path / "weather_steps.db")
+    await one_round(db_path, AHEAD, called_off=True)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO timed_steps (kind, subject, due_at, state) VALUES (?, ?, ?, 'DONE')",
+            (CANCELLATION_NOTE, round_subject(1), (AHEAD - timedelta(days=5)).isoformat()))
+        await db.commit()
+
+    steps = await pending_steps(db_path, [round_handed(AHEAD, called_off=True)], now=NOW)
+
+    assert steps.pending == []
+    assert steps.passed_over == []
