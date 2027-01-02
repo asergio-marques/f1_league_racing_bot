@@ -701,16 +701,16 @@ recur:
   `judged_with_the_modules` derives the changes through `as_saved` once, and the save derives them
   again, so every module's part and the write see the same changes: a round made a mystery round
   carries `track_name: None`. It asks
-  `amendment_judged` of each module, handing no module's windows: each reads and keeps its own in
-  its `AmendmentPart`. The `judge` job's record is `{judged, kept}`, the parts' `kept` merged and
-  stored as given, named by no module, and handed back by the save and the arming to every module,
-  each reading only its own; a module finding none of its own in a record made before an update
-  reads afresh. The save's own record holds, beside what the parts kept, `changed`, each field asked
-  whose value differs, as `[field, old, new]` in the values stored: core words none of it for a
-  module, and a module that tells its own channel what changed words it itself. Where the save was
-  made, the arming hands each module both records, the save's over the judgement's. The steps a
-  module plans for an amendment are worded by the module (`amendment_step_failure`), so core's
-  outcome names none of them.
+  `amendment_judged` of each module, handing no module's windows: each reads its own, and keeps in
+  its `AmendmentPart` what its later steps need (attendance its lead times). The `judge` job's
+  record is `{judged, kept}`, the parts' `kept` merged and stored as given, named by no module, and
+  handed back by the save and the arming to every module, each reading only its own; a module
+  finding none of its own in a record made before an update reads afresh. The save's own record
+  holds, beside what the parts kept, `changed`, each field asked whose value differs, as `[field,
+  old, new]` in the values stored: core words none of it for a module, and a module that tells its
+  own channel what changed words it itself. Where the save was made, the arming hands each module
+  both records, the save's over the judgement's. The steps a module plans for an amendment are
+  worded by the module (`amendment_step_failure`), so core's outcome names none of them.
 - **A test-mode flush is whatever the modules hand back.** A change that switches test mode off or
   ends a season plans the jobs `test_mode_flushed` returns, on the save's connection. The abort,
   which plans them before the save that switches test mode off, asks (`fill`) with a flag that the

@@ -390,7 +390,7 @@ Weather declares no hook of its own. It signs up through `wiring.py` [ARC-LAY-01
 | Hook | Weather's function | What weather does |
 |---|---|---|
 | `round_leads_read` | `weather_config_service.round_leads` | hands its forecast leads, at the league's own horizons, or none where the module is off; the season's date check judges them |
-| `amendment_judged` | `forecast_amendment.amendment_judged` | weather's part of judging a round's amendment: the two refusals for a forecast already drawn, its note, the phases it withdraws and its own horizons, all kept in the part |
+| `amendment_judged` | `forecast_amendment.amendment_judged` | weather's part of judging a round's amendment: answers the two refusals for a forecast already drawn and its note, and keeps in the part the phases it withdraws, judged by its own horizons |
 | `round_amended` | `phase_withdrawal.round_amended_on` | in the amendment's save, withdraws the phases, forgets the draws' moments and records the notice owed |
 | `cancellation_notices` | `cancellation_note_post.notices_on` | says the note of a cancelled division or season |
 | `rounds_deleted`, `bot_packed` | `weather_records` | see "The database" |
@@ -412,9 +412,9 @@ answers for every message in `posts`.
 Core asks each module for its part of an amendment's judgement through `amendment_judged`, and keeps
 what the parts keep for the save (`core.md`, "The hooks core declares"). Weather reads its own
 horizons, on the save's connection in a save and through its own reader outside one, and answers an
-`AmendmentPart`: the two refusals for a forecast already drawn, its note, `withdrawn`, and its
-horizons. What the note names is the weather specification's [WTH-AMD-018]. In the save weather
-withdraws the phases and records the notice owed. It answers nothing when the round is armed again:
+`AmendmentPart`: the two refusals for a forecast already drawn, its note, and `withdrawn`. What the
+note names is the weather specification's [WTH-AMD-018]. In the save weather withdraws the phases
+and records the notice owed. It answers nothing when the round is armed again:
 what it draws, posts and takes down follows from the data the save left.
 
 ### What weather reads of others
