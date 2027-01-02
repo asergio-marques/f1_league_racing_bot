@@ -6,12 +6,9 @@ The posts are the made-up bulletins of `tests/support/posts.py`, sent from Pro's
 from __future__ import annotations
 
 import asyncio
-import io
 
-import discord
 import pytest
 
-from leaguebot.framework.models.change import NoticeBlock
 from tests.support.change_queue import discard_job, restart_queue, run_queue, stopped_job
 from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     OTHER_CHANNEL,
@@ -497,6 +494,12 @@ async def test_a_move_names_the_line_of_its_pictures_notices_to_link_to(posting_
     """A bulletin is up with a picture that is drawn with a notice. Pro's channel is changed, and the
     picture is drawn again there. The move's job names the log channel's line of that notice as the
     one a reply may link to, as the put up did."""
+    import io
+
+    import discord
+
+    from leaguebot.framework.models.change import NoticeBlock
+
     kind = bulletin_kind(Bulletins())
     notices = (NoticeBlock("Image render notices: the flag is missing"),)
 
