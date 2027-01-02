@@ -487,7 +487,8 @@ specification [COR-CAN-026]).
     - **Panel:** as step 20, naming round 1 of **Division 1**.
     - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Reply:** `✅ Round **1** in **Division 1** cancelled.`, and any notices section for the
-      sheet, the two standings tables and the calendar; last, after a blank line:
+      sheet, the two standings tables and the calendar; last, after a blank line, or in a message of
+      its own where the reply is too long for one:
       `✅ Saved, and the cancellation note of round 1 in **Division 1** is posted.`
     - **Posts:**
       - `#d1-rsvp`: the notice, silently, mentioning nobody, the call standing:
@@ -574,7 +575,8 @@ stays ongoing.
       with the buttons `🗑️ Cancel the division` and `Keep it`; it lapses after two minutes.
     - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Reply:** `✅ Division **Division 2** cancelled.`, and any notices section for the sheet,
-      the two standings tables and the calendar; last, after a blank line:
+      the two standings tables and the calendar; last, after a blank line, or in a message of its own
+      where the reply is too long for one:
       `✅ Saved, and the division cancellation note of **Division 2** is posted.`
     - **Posts:**
       - `#d2-rsvp`: the notice, mentioning the division role:

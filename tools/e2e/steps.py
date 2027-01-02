@@ -57,6 +57,8 @@ LOG_RULE = re.compile(r"(?:^|\n)―+(?:\n|$)")
 #: What a reply's image notices are headed with. It may come after the reply, and stands apart from it: by a blank
 #: line where the reply has room left for it, and otherwise in a message of its own.
 NOTICES = "⚠️ **Image notices**"
+#: How the line opens that says a command's posts are up, which a long reply has in a message of its own.
+POSTS_UP = "✅ Saved, and "
 
 
 #: The permissions a spec speaks of.
@@ -387,7 +389,7 @@ class Step:
                     raise ValueError(f"{where} goes on, and another is expected after it")
                 rest, came = came[number:], came[:number]
                 text = "".join([text, *(
-                    ("\n\n" if each.content.startswith(NOTICES) else "\n") + each.content for each in rest
+                    ("\n\n" if each.content.startswith((NOTICES, POSTS_UP)) else "\n") + each.content for each in rest
                 )])
                 for each in rest:
                     if each.attachments or each.components or each.embeds or each.to_notify or state.deleted(each):
