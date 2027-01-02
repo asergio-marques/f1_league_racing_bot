@@ -7,13 +7,11 @@ moves in `test_post_moves.py`, and posts deleted by hand in `test_posts_deleted_
 from __future__ import annotations
 
 import asyncio
-import sqlite3
 
 import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.stores import post_store
 from tests.framework.test_change_queue import _lines
 from tests.framework.test_change_queue_controls import _buttons
 from tests.support.change_queue import (
@@ -373,6 +371,10 @@ async def test_a_post_whose_record_fails_is_not_left_untracked(
     """Discord takes a bulletin and the save recording it fails. Ten minutes on, when Discord no
     longer knows the tag, the next try takes that message down and posts again, so one stands and
     is recorded. Discarded instead, the line in the log channel names the message left standing."""
+    import sqlite3
+
+    from leaguebot.framework.stores import post_store
+
     post_queue(posting_env, bulletin_kind(Bulletins()))
     record = post_store.put_up
 
