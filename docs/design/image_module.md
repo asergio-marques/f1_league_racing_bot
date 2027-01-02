@@ -434,8 +434,9 @@ was drawn [IMG-ART-013].
 
 As the new picture is posted before the old is deleted [ARC-CHG-020], a refused post leaves the
 league the old one. A retry posts the text [ARC-PST-013, ARC-PST-014], save where the picture is
-drawn again on every try, as a season review's is and a standing check-in call's after a restyle of
-the dates.
+drawn again on every try: as a post on the shared part is, a weather forecast among them, which also
+goes up as text in the same try where the picture cannot be drawn or Discord refuses it for its own
+sake; as a season review's is; and as a standing check-in call's is after a restyle of the dates.
 
 Whether a graphic is static, drawn once and never again as the data changes, is declared by its
 author, and nothing can check the declaration. There are two grounds for it [IMG-PST-004]: the
@@ -724,6 +725,13 @@ call in `ImageRenderService.render`). A lookup of the converter's location is re
 minute (`_CACHE_TTL_SECONDS`, whose comment gives the reason: it is probed too often for a
 filesystem walk each time, and briefly enough that installing it is noticed without a restart), save
 where a caller asks afresh: the switch-on's reply and the previews.
+
+**At most two pictures are drawn at once** (`PICTURES_AT_ONCE`), whoever asks, previews included,
+and a further one waits for its turn. Each is a run of the rasteriser, and several divisions' posts
+going up together would otherwise start one apiece on a small host. The limit is the render
+service's own, of which the bot has one, and holds the drawing alone: filling a template waits for
+nothing (`ImageRenderService`'s docstring, pinned by
+`test_no_more_than_two_pictures_are_drawn_at_once`).
 
 ---
 

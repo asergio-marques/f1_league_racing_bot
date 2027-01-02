@@ -646,10 +646,11 @@ the dependency the table forbids and leaves each caller to remember the switch.
     for signup, the one module that puts anything back.
   - [ARC-MOD-026] Turning a module off shall keep its settings [COR-MOD-012]. Its timed jobs are
     removed, or find the switch off as they fire, save the deletion of a held signup channel and a
-    round's start.
+    round's start. What a module has up through the shared part comes down by the comparing in the
+    switch-off's save, and its timed steps find the switch off.
     *Held by:* in part:
     `test_module_enable_disable.py::test_re_enabling_attendance_keeps_the_league_s_settings`,
-    `test_module_enable_disable.py::test_disabling_weather_cancels_every_scheduled_job`.
+    `test_weather_off_and_over.py::test_switching_weather_off_replaces_what_is_up_with_one_note_a_division`.
   - [ARC-MOD-027] An output switched to a picture shall have the channels it posts to checked before
     the save.
     *Held by:*
@@ -768,17 +769,18 @@ which leaves every other change with the same risks. *Rejected:* each command wr
 record, which is how some settings came to have none.
 
 Three changes stay off the queue, each with its reason. `/bot pack` is refused while any lane holds
-a job, save the queued note that its own confirmation panel is open (the core specification's
-[COR-PAK-003]), so it cannot be a job itself, and it saves in one transaction, dropping that note in
-it (`pack_service`'s docstring). The factory reset's wipe puts a freshly migrated database in place
-of the one the queue lives in (`wipe` in `factory_reset_service`); its clean-up of Discord is an
-exception of its own [ARC-PST-004] (`clean_discord`'s docstring). The third is the image module's
-portrait register (`driver_portraits`, saved by `_record` and `_disown`): a portrait is fetched
-from Discord and its file written in a refresh the render budget or a stop may cut off, and in a
-queued job that draws a lineup, so the register is written around the file, the row claimed before
-it and the key recorded after, and each write commits on its own connection, apart from any change,
-including where a queued job discards a portrait; a queued job would make the file's write wait on a
-record of it.
+a job, save the queued note that its own confirmation panel is open and an edit of a post that has
+failed (the core specification's [COR-PAK-003]), so it cannot be a job itself, and it saves in one
+transaction, dropping that note and ending such edits in it (`pack_service`'s docstring). A failed
+edit offers Retry alone, so one stuck on a bug would otherwise keep a pack out for good, and a pack
+forgets the post anyway. The factory reset's wipe puts a freshly migrated database in place of the
+one the queue lives in (`wipe` in `factory_reset_service`); its clean-up of Discord is an exception
+of its own [ARC-PST-004] (`clean_discord`'s docstring). The third is the image module's portrait
+register (`driver_portraits`, saved by `_record` and `_disown`): a portrait is fetched from Discord
+and its file written in a refresh the render budget or a stop may cut off, and in a queued job that
+draws a lineup, so the register is written around the file, the row claimed before it and the key
+recorded after, and each write commits on its own connection, apart from any change, including where
+a queued job discards a portrait; a queued job would make the file's write wait on a record of it.
 
 What whoever asked is told, and when, is the core specification's. The design allows for Discord
 letting a reply be updated for only 15 minutes after the member acts (the life of an interaction's
@@ -1062,7 +1064,8 @@ copies anything until the restart, the scheduler held and the queue taking nothi
     a driver's signup channel alone excepted.
     *Held by:* none.
   - [ARC-CHG-022] A part that keeps a message's id shall answer `held_messages_read` with it,
-    whatever its switch and in any season.
+    whatever its switch and in any season. The framework answers for every message in `posts`, so a
+    module keeps none of a post on the shared part and answers nothing for it.
     *Held by:*
     `test_test_mode_purge.py::test_every_column_that_records_a_message_is_held_from_the_purge`.
 
@@ -1090,10 +1093,10 @@ only one that could not be deleted is kept on the job, for the next try to remov
 channel to spot a copy left behind is not done: `steward_module.md` §7 rejects scanning a channel
 as guesswork, and that reasoning carries over.
 
-Every part answers `held_messages_read` so that the test-mode purge leaves the post (the core
-specification's [COR-PRG-003]). A guard test holds every column whose name records a message id to a
-reader (`test_every_column_that_records_a_message_is_held_from_the_purge`), so a module that adds
-one, stewarding included, answers for it or fails the suite.
+Whoever keeps an id answers `held_messages_read` so that the test-mode purge leaves the post (the
+core specification's [COR-PRG-003]). A guard test holds every column whose name records a message id
+to a reader (`test_every_column_that_records_a_message_is_held_from_the_purge`), so a module that
+adds one, stewarding included, answers for it or fails the suite.
 
 The buttons a driver's signup channel carries are found by reading the channel back. The channel is
 short-lived and holds one driver's dialogue, so a read finds every message the bot posted in it
@@ -1107,6 +1110,41 @@ id for every question and every earlier set of choices.
 A deletion that is a step of a chain stops its lane where it fails, like any other step. A deletion
 that follows a post which was discarded deletes nothing, since the post left no new message for the
 old one to give way to. A deletion that is discarded leaves both messages standing.
+
+### Posts compared in the save
+
+A module on the shared part does not post for an event: it says what should be up, and the framework
+puts the difference right (`framework.md`, "Posts kept as they should be").
+
+- [ARC-CHG-048] What should be up shall be compared with what is up inside each save, after its
+  writes and before it commits, and the jobs that put the difference right saved with the change, as
+  a message said once is saved with the change that says it.
+  *Held by:*
+  `test_compare_in_the_save.py::test_a_change_and_the_posts_it_asks_for_are_saved_together_or_not_at_all`,
+  `test_compare_in_the_save.py::test_a_saving_step_of_today_s_commands_compares_too`,
+  `test_compare_in_the_save.py::test_what_a_post_records_as_it_goes_up_is_compared_too`,
+  `test_say.py::test_a_message_is_said_only_with_the_change_that_says_it`.
+- [ARC-CHG-049] A kind of post and a timed step shall read what they need of the queues in hand once,
+  and then say what is wanted without the database.
+  *Held by:* none.
+- [ARC-CHG-050] The `Comparer` shall write nothing, and a post on the shared part shall be sent,
+  edited, moved and deleted only by the `Poster`'s jobs, each of which looks again as it runs.
+  *Held by:* for the looking again,
+  `test_poster.py::test_a_post_no_longer_wanted_by_the_time_it_runs_is_not_posted`,
+  `test_post_edits.py::test_an_edit_no_longer_needed_by_the_time_it_runs_is_not_made`.
+- [ARC-CHG-051] `WakeUp` shall mark what has been reached and carry none of it out: each marked
+  moment of a timed step shall be a save of its own.
+  *Held by:* `test_wake_up.py::test_a_stop_between_a_moment_s_mark_and_its_step_loses_no_step`.
+
+Comparing in the save leaves no stop between a change and the posts it owes, and makes "is anything
+still waiting?" true at every moment a check asks it. A read for each subject costs half as much
+again as one read for each kind, and a `wanted` with no database cannot await in the middle of a
+save [ARC-DAT-006]. A job that looks again does what is true when it runs, so a change made while it
+waited costs no second job.
+
+*Rejected:* a comparison after the commit, which a stop could lose. *Rejected:* each event's own
+code asking its posts and deletions, which left a post up, missing or doubled wherever nobody had
+written it for the event.
 
 ### A job that fails is stuck until it is cleared
 
@@ -1331,18 +1369,19 @@ line in the log channel saying the message was gone [ARC-CHG-029].
 
 A job is cleared in one of three ways, which the core specification's [COR-QUE-059, COR-QUE-060,
 COR-QUE-061] holds, with the schedule, who may press each button and the lines written; what follows
-is the mechanism. *The bot's own tries:* it runs the job again, by running the owning module's post
-again, as text where it would have been a picture, at the times `Tries` gives from the kind of the
-fault and of the one before it. A try that fails writes no line of its own. Where the channel of a
-job is known and the league has not yet granted the permission it lacked, nothing is sent. *Retry,*
-a button a league manager or admin presses at any time but while that job is being tried: the job is
-made due at once. *Discard,* a button a league admin presses, drops that one job, which the log
-records with what was not done and what is left to do by hand, and the request's later jobs run on,
-each checking again whether it is still due. A change that had not yet begun, because its check
-failed, is dropped whole, unless its first job cannot be discarded. Where a discarded job leaves a
-review without what it stands on, the change's closing job asks, as a bot's request in a save of its
-own, for the review to open again (core specification [COR-QUE-064]; the results specification says
-which jobs [RES-REV-019, RES-REV-069, RES-REV-093, RES-REV-123, RES-REV-130]).
+is the mechanism. *The bot's own tries:* it runs the job again, at the times `Tries` gives from the
+kind of the fault and of the one before it; a post not on the shared part is run again by its owning
+module, as text where it would have been a picture [ARC-PST-013]. A try that fails writes no line of
+its own. Where the channel of a job is known and the league has not yet granted the permission it
+lacked, nothing is sent. *Retry,* a button a league manager or admin presses at any time but while
+that job is being tried: the job is made due at once. *Discard,* a button a league admin presses,
+drops that one job, which the log records with what was not done and what is left to do by hand, and
+the request's later jobs run on, each checking again whether it is still due. A change that had not
+yet begun, because its check failed, is dropped whole, unless its first job cannot be discarded.
+Where a discarded job leaves a review without what it stands on, the change's closing job asks, as a
+bot's request in a save of its own, for the review to open again (core specification [COR-QUE-064];
+the results specification says which jobs [RES-REV-019, RES-REV-069, RES-REV-093, RES-REV-123,
+RES-REV-130]).
 
 Which jobs cannot be discarded, and what the member and the log channel are told when Discard is
 pressed on one, the core specification's [COR-QUE-067, COR-QUE-068] holds; what follows is the
@@ -1775,12 +1814,28 @@ scheduler on its own, and the scheduler's default grace never decides. What each
 missed is a rule a league notices, so it belongs to the specifications (the core specification's
 [COR-RST-014, COR-RST-015], and the stewarding specification's [STW-RST-001] to [STW-RST-003]).
 
-*Rejected:* one pass across every module that puts the missed events of all of them in the order
-they fell due, which would need core to read each module's due moments and to interleave modules
-that no rule orders against one another (the core specification's [COR-RST-007] orders no module's
-recovery against another's), and would put a module's rule in core. Each module catches up its own
-in its turn, and the order a rule gives holds within the module, as [STW-RST-001]'s does for
-stewarding. *Rejected:* declaring for each kind of job whether a missed one runs late or is skipped,
+- [ARC-TIM-031] Core, a module and the entry point shall set no timer: each says what falls due, and
+  the framework wakes for it.
+  *Held by:* the linter's `no-module-timers`, which lists the breaches left.
+
+Each kind of post and timed step on the shared part says every moment something of it is due. The
+queue sleeps no longer than until the earliest, and one save marks all that has been reached, in
+`timed_steps`, with the moment it was due (`framework.md`, "Posts kept as they should be"). A moment
+that moves later falls due again, and one marked by the clock, by `/test-mode advance` or before a
+restore is carried out alike. So no amendment, cancellation, restart or restore has a timer to move.
+Where it says otherwise of arming, firing or a job store, the rest of this section holds for the work
+still on timers, which is what the linter's list names.
+
+*Rejected:* a timer for each event, which every amendment, cancellation, restart and restore had to
+move, and which was lost or left running wherever one did not.
+
+The framework marks what has fallen due in one pass, across every module, in the order it fell due:
+it reads no module's rule to do so, each kind saying its own moments. Work still on timers is caught
+up by each module in its turn, and the order a rule gives holds within the module, as
+[STW-RST-001]'s does for stewarding. *Rejected:* a pass over that work which interleaves the modules'
+missed events, which would need core to read each module's due moments, though no rule orders one
+module's recovery against another's (the core specification's [COR-RST-007]), and would put a
+module's rule in core. *Rejected:* declaring for each kind of job whether a missed one runs late or is skipped,
 for the sweep to apply, which puts a module's rule in core.
 
 The handler judges lateness since the scheduler does not, and a job caught up by the sweep and the
@@ -1805,7 +1860,8 @@ log says so, and the log channel too where the check gave the verdict a line).
     for the rest,
     `test_scheduler_generic_calls.py::test_a_generic_call_arms_one_job_under_the_id_kind_and_key_handed`.
 - [ARC-TIM-008] A module shall answer what it wants of a round's timed work as `RoundLead` records,
-  and core's `RoundJobs` shall arm them.
+  and core's `RoundJobs` shall arm them, save a lead marked `without_timer`, which arms nothing and
+  is read for the date check and `/test-mode advance` alone.
   *Held by:* none.
   - [ARC-TIM-009] A module shall build its leads and its own reads of the same moments from one
     function.
@@ -1815,8 +1871,8 @@ log says so, and the log channel too where the check gave the verdict a line).
   - [ARC-TIM-011] Only a season's approval, a round's amendment and a round's re-arming shall arm
     leads.
     *Held by:* none.
-- [ARC-TIM-012] A standing job shall be armed and removed by its own module: a sweep as an interval
-  job, a daily one as a cron job that follows the module's switch.
+- [ARC-TIM-012] A standing job still armed with the scheduler shall be armed and removed by its own
+  module: a sweep as an interval job, a daily one as a cron job that follows the module's switch.
   *Held by:* none.
 
 A round's job is named from the round and the event (the `_round_job_suffix` docstring in core's
@@ -1844,16 +1900,17 @@ league manager's `/round rearm` asks one for a round; for a division, or for a l
 re-arming asked by command judges its scope from the round when it runs, and takes the round's
 standing jobs down before it arms. The arming step the amendment and the re-arming share runs at
 once the lead marked so of a round still to be run whose moment has passed, save under test mode.
-Every path arms through these calls. Each module signs its kinds up with `RoundJobs` at build, each
-with the phase `/test-mode advance` numbers it by, and `RoundJobs` knows a job is a round's, and
+Every path arms through these calls. Each module that arms timers signs its kinds up with `RoundJobs`
+at build, each with the phase `/test-mode advance` numbers it by, and `RoundJobs` knows a job is a round's, and
 which phase it is, by that register alone. Results signs its kind up with no advance phase, since
 the advance reads its phase from the round's state. A restart arms nothing, the job store keeping
 the jobs and the start-up sweep catching up those missed, and neither does test mode, whose advance
-brings forward work already armed or found due in the database. A round's next-day clean-ups, which
-its weather and its attendance arming both owe, are leads of their modules, armed with the rest. In
+brings forward work already armed or found due in the database. A round's next-day clean-up of its
+check-in is a lead of attendance, armed with the rest; what weather takes down that day is a moment
+of its posts, its lead arming nothing. In
 the amendment and the re-arming of a round still to be run, whether a module's work is armed, and
-with what, is that module's answer through `round_armed`: each module hands back its steps and the
-leads it owes, less any phase it draws at once, and the arming step arms what each hands back, so
+with what, is that module's answer through `round_armed`: each module that arms timers hands back its
+steps and the leads it owes, and the arming step arms what each hands back, so
 that core holds no module's rule about which jobs a moved round still to be run owes. What a module
 keeps from its part of the amendment's judgement, its own windows included, core stores as it is
 given and hands the merged record back to every module, each reading only its own, reading it for
@@ -1879,8 +1936,8 @@ the moment the job was due and the `now` it is handed, and skips it, as the core
 
 ### A delay
 
-- [ARC-TIM-013] A delay shall be a one-off timer that asks a change, its callback registered before
-  the scheduler starts.
+- [ARC-TIM-013] A delay still timed by the scheduler shall be a one-off timer that asks a change, its
+  callback registered before the scheduler starts.
   *Held by:* `test_entry_point.py::test_every_kind_is_registered_before_the_scheduler_starts`.
   - [ARC-TIM-014] A timer shall be disarmed by a job after the save that ended its work, never
     inside that save.
@@ -1968,7 +2025,8 @@ which runs once per process. Start-up:
    being core's and the framework importing nothing of it;
 3. applies the migrations, before connecting to Discord;
 4. runs the builder: the services, the cogs, the hooks and the kinds of timed job;
-5. runs the start-up sweep once, when Discord first connects. The queue has been held since before
+5. runs the start-up sweep once, when Discord first connects, its last act being to ask the
+   comparison of every post (`ChangeQueue.compare_all`) as a save of the bot's own. The queue has been held since before
    the connection (`ChangeQueue.hold`), so every other change, whether a member or a Discord event
    asks for it, waits, a member's interaction deferred meanwhile, until the sweep has asked its own
    (`ChangeQueue.sweeping`, whose exit, or `release`, lifts the hold, harmlessly if already lifted),
@@ -1987,9 +2045,10 @@ source code.
 
 ### The sweep
 
-- [ARC-TIM-020] The sweep shall run core's steps, then each enabled module's in turn, one failure
-  stopping none of the rest.
+- [ARC-TIM-020] The sweep shall run core's steps, then each enabled module's in turn, and then ask
+  the comparison of every post, one failure stopping none of the rest.
   *Held by:*
+  `test_start_up.py::test_the_posts_are_compared_once_after_the_last_module_s_steps`,
   `test_start_up.py::test_the_sweep_runs_core_s_steps_then_each_enabled_module_s_in_turn`,
   `test_entry_point.py::test_the_builder_orders_the_start_up_steps`,
   `test_start_up.py::test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_carry_on`.
@@ -1999,7 +2058,6 @@ source code.
   - [ARC-TIM-022] A step that recovers several rounds shall go through every one, and raise once at
     the end, naming each that failed.
     *Held by:*
-    `test_bot_phase_recovery.py::test_one_round_failing_its_recovery_stops_none_of_the_others`,
     `test_bot_check_in_call_recovery.py::test_a_call_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is`,
     `test_recover_submission_channels.py::test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are`,
     for the steps there are.
@@ -2021,10 +2079,11 @@ again, an interrupted submission reopened, the hub's panel posted again, as the 
 each switch read, each module's list of steps and the queue's start: one that fails is logged with
 its traceback and reported to the log channel in one line, naming the rounds it failed for where the
 error carries them (`RoundsFailed`, `framework/models/recovery.py`), so that the framework names no
-module's error type; the rest carry on. What attendance and weather take down as they are switched
-off is work of the kind [ARC-TIM-023] allows, carried out by the steps of a change rather than of
-the sweep. The step for putting a round's review back, which results' wiring offers, calls the
-results service that decides it, and that decision is asked of the queue as a change like any other.
+module's error type; the rest carry on. What attendance takes down as it is switched off is work of
+the kind [ARC-TIM-023] allows, carried out by the steps of a change rather than of the sweep; what
+weather takes down follows from the comparing. The step for putting a round's review back, which
+results' wiring offers, calls the results service that decides it, and that decision is asked of the
+queue as a change like any other.
 
 The framework holds the order of the turns and nothing of what happens in one: it does not read a
 module's due moments, interleave one module's events with another's or decide what becomes of a
@@ -2057,9 +2116,6 @@ that would have to agree.
   a form, ahead of the queue's acknowledgement and not of what the form reads before it asks,
   `test_round_import_cog.py::test_the_modal_defers_before_doing_the_work` and
   `test_driver_assign_bulk.py::test_a_submission_defers_before_it_replies`.
-- [ARC-TIM-031] Core, a module and the entry point shall set no timer: each says what falls due, and
-  the framework wakes for it.
-  *Held by:* the linter's `no-module-timers`, which lists the breaches left.
 
 Python only keeps a weak hold on a task nobody stores (asyncio's documentation says so), so such a
 task can vanish part-way, and its failure goes unseen.
@@ -2127,6 +2183,13 @@ remember the conversion. How tests treat `now` is CLAUDE.md's.
   framework posts, and sorts what goes wrong.
   *Held by:* the linter's `discord-failures-left-to-the-framework`, which lists the breaches left.
 
+The two rules above hold a module to saying what should be up: a handler called by a module puts
+back in that module the deciding of what to post and of what a failure means, which is what leaves a
+channel wrong. What they say of posting does not reach the four kinds [ARC-PST-004] excepts, which
+no kind of post could carry. Where a rule elsewhere in this file has a module post through a handler
+or catch a refusal by name, as [ARC-CHG-026] and [ARC-CHG-027] do, it holds for the code the
+linter's lists name, and no new code takes that shape.
+
 The posts the bot makes fall into four kinds, and each kind has its own ways of failing and of being
 changed later:
 
@@ -2137,8 +2200,10 @@ changed later:
 | **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer, and its picture swapped in place when the dates are restyled) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception [ARC-CHG-021] states |
 
-The code that makes a post still builds its own text, pictures and buttons, and saves the message
-ids it is handed back. It hands its text over whole, as one string or as the pieces of one, each a
+On the shared part a module says what should be up and builds its text and pictures, and the
+framework's `Poster` posts them and records the ids; the module names no kind of handler. Any other
+code that makes a post builds its own text, pictures and buttons, and saves the message ids it is
+handed back. It hands its text over whole, as one string or as the pieces of one, each a
 passage that stays together: the handler divides it, through `messages_of` (`utils/messages.py`), as
 the core specification's [COR-CHN-031] has it. The caller of the notice, standing-post and bot-owned
 channel handlers states who the post may mention (a required argument, so that no post leaves it to
@@ -2182,7 +2247,9 @@ service in the framework, in a file of its own:
 Every function of the three handlers runs in the jobs of a change, so a post off the queue cannot go
 through one.
 
-*Rejected:* one gateway for every post, which would need to know every module's rules. *Rejected:*
+One shared part posts for every module and knows none of their rules: a module says what should be
+up, and comparing decides what is sent. *Rejected:* one gateway each module calls to post, edit and
+delete, which would leave the deciding in the code of each event. *Rejected:*
 one handler per channel, which repeats the same rules a dozen times.
 
 ### Every post is made in a job
@@ -2196,7 +2263,8 @@ one handler per channel, which repeats the same rules a dozen times.
     functions, knows a reply by the shape of its call, and passes over the router whole.
 
 As a job of a change, each post is recorded, is tried again on the queue's schedule, and stops its
-lane where it fails [ARC-CHG-023]. The rule has two halves:
+lane where it fails [ARC-CHG-023]. A post on the shared part is a job of its own, saved by comparing
+with the change it follows, and holds back only the later posts of its queue. The rule has two halves:
 
 - **The decorator,** `posts_in_a_job` (`framework/utils/in_a_job.py`), raises before the post is
   made where it is called outside a job. The worker holds the running job's number in a context
@@ -2249,8 +2317,9 @@ The four kinds excepted, each with its reason:
 
 ### What every post keeps
 
-- [ARC-PST-005] A message the bot may later edit, delete or replace shall have its id kept by the
-  module that owns it, every part of a divided one included.
+- [ARC-PST-005] A message the bot may later edit, delete or replace shall have its id kept, every
+  part of a divided one included: by the framework, in `posts`, for a post on the shared part, and by
+  the module that owns it for any other.
   *Held by:* none.
   - [ARC-PST-006] Where switching a module off takes its output down, every post of that output
     counts as one that may be deleted.
@@ -2276,9 +2345,10 @@ The four kinds excepted, each with its reason:
 
 Every post keeps three things, whichever handler sends it:
 
-- **Its message ids.** The owning module saves every id the handler hands back in the posting step,
-  and asks the handler to delete the messages it replaces in the step after, so each table keeps one
-  writer. A message nobody recorded can never be found again, to be edited or deleted. Its channel
+- **Its message ids.** For a post on the shared part the framework records them in `posts` and
+  takes down what they replace. Otherwise the owning module saves every id the handler hands back in
+  the posting step, and asks the handler to delete the messages it replaces in the step after. Either
+  way each table keeps one writer. A message nobody recorded can never be found again, to be edited or deleted. Its channel
   is kept with it, since the channel a post belongs to can move before the post is next edited,
   replaced or deleted, and a message looked for in another channel is not found there. The schema is
   held to it: a column keeping a posted message's id has the column keeping its channel beside it,
@@ -2318,9 +2388,13 @@ The cog learns the log channel from the router before the wipe, and hands it to 
 
 ### A post that fails
 
-- [ARC-PST-013] A failed post shall be made again by its owning module, on the queue's schedule and
-  as text.
-  *Held by:* none.
+- [ARC-PST-013] A failed post shall be made again on the queue's schedule: one on the shared part by
+  the framework, from the facts its record holds, its picture drawn afresh, and any other by its
+  owning module, as text. On the shared part, a picture that cannot be drawn or that Discord refuses
+  for its own sake shall become text in the same try.
+  *Held by:* for the shared part,
+  `test_poster.py::test_a_picture_that_fails_goes_up_as_text_in_the_same_try`,
+  `test_poster.py::test_a_post_whose_picture_and_text_both_fail_is_tried_as_a_picture_again`.
   - [ARC-PST-014] No queue shall hold a picture.
     *Held by:* none.
 - [ARC-PST-015] A job that posts to a channel the league sets shall read which it is as the job
@@ -2332,9 +2406,8 @@ The cog learns the log channel from the router before the wipe, and hands it to 
   construction.
   *Held by:* none.
 
-A post that fails is a job that fails, and stops its lane [ARC-CHG-023]. The queue runs the owning
-module's post again, and the text is written at the moment it is finally sent, and the owning module
-saves the new message's id as it always does. A file kept for a later try would have to outlive its
+A post that fails is a job that fails [ARC-CHG-023]. The queue runs the post again, and the text is
+written at the moment it is finally sent, and whoever keeps the post's ids saves the new one. A file kept for a later try would have to outlive its
 job, and could be stale by the time it went out. The old retry queue is kept for log lines only.
 
 The stop notice is the one log line that must keep its buttons, so it is not put on that queue,
