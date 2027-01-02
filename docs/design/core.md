@@ -403,7 +403,11 @@ laid out"). `round_progress.py` holds the records a module answers `round_progre
 `RoundProgress` (its heading, its own word for the round, its steps and its sessions),
 `StepProgress`, `StepState` (done, pending, passed over, in hand), `SessionProgress` and
 `SessionState`, as `RoundLead` is the plain record of a timer; they name no module and no kind of
-timer. `placement.py` holds the plain data of `seats_committed`, declared as `TestModePart` is:
+timer. `queues.py` names the divisions' queues on the change queue, which everything of one division
+goes through whichever module it comes from, and `post_order.py` holds the one order in which posts
+due at one moment go up (`PostPlace`), from which each kind of post takes its place, so that no
+module says where its own falls beside another's. `placement.py` holds the plain data of
+`seats_committed`, declared as `TestModePart` is:
 `CommittedSeat`, the seat core hands the modules (a driver's profile id and a division's id), and
 `SeatsCommittedPart`, what each module answers with (its audit entries and the lines its log line
 carries).
@@ -627,8 +631,8 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.round.amend` | `/round amend` on an ongoing season | the round, the modules' part (`round_amended`) and the audit entries | timed work armed again; the modules' posts and clean-ups; last, planned by `close`, the division's calendar and the deletion of the one it replaces |
 | `season.round.rearm` | a cancellation refused in its save, `/round rearm`, or a `season.rounds.rearm` | none | the round's timed work, or its next-day clean-ups alone, armed again |
 | `season.rounds.rearm` | `/round rearm` with no round, `/season rearm` | none: one `season.round.rearm` asked for each round owing work (`round_rearm_requests`, which holds the stages and words every re-arming request shares) | the rounds' timed work armed again, each logging its own line |
-| `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices and reposts, calls taken down, forecasts deleted, the calendar, the closing line; for a division, the kept timers of a round called off earlier, removed after the save (`unarm_called_off`) |
-| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the kept timers of a round called off earlier, removed after `apply` (`unarm_called_off`); the swap of the `/driver` and `/signup` commands, notices, reposts, calls taken down, forecasts deleted, calendars, roles |
+| `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices and reposts, calls taken down, the calendar, the closing line; for a division, the kept timers of a round called off earlier, removed after the save (`unarm_called_off`) |
+| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the kept timers of a round called off earlier, removed after `apply` (`unarm_called_off`); the swap of the `/driver` and `/signup` commands, notices, reposts, calls taken down, calendars, roles |
 | `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after `end`, where test mode was on, the swap of the `/driver` and `/signup` commands |
 | `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
@@ -711,7 +715,9 @@ recur:
   ends a season plans the jobs `test_mode_flushed` returns, on the save's connection. The abort,
   which plans them before the save that switches test mode off, asks (`fill`) with a flag that the
   jobs are due only where test mode is still on as each comes up, and the module's job reads it;
-  core names no module's step.
+  core names no module's step. No module signs up to it now: weather's posts come down as what
+  should be up is compared with what is (`framework.md`), at a season's end and as test mode ends
+  alike.
 - **Core's exceptions to a fault stopping the lane** [ARC-CHG-023] are `/bot init`'s save, a
   `Setting`'s steps before its save, its save and the steps after it, a role move
   (`role_moves.role_move_step`) and the swap of the `/driver` and `/signup` commands after a
@@ -744,18 +750,19 @@ one
 round's jobs overwrite another's. The services that arm or cancel a round's jobs are
 handed it by the builder, a module's wiring or a cog; the cogs, the wirings and the builder alone
 read `bot.round_jobs`. It is handed the database path as well as the scheduler, to read the rounds
-it cancels for (`cancel_live_rounds`, which weather's switch-off asks for its own kinds). It holds
+it cancels for (`cancel_live_rounds`, which nothing asks now: weather's switch-off has no timer to
+remove). It holds
 the scheduler under a name other than `_scheduler`, which the check that nothing reaches past the
 scheduler reads as a reach wherever it appears outside the scheduler.
 
 **A module signs up which of its kinds a round called off keeps** (`sign_up_kinds`'s
-`kept_when_called_off`, read back as `kept_kinds`). Core names none: attendance marks its call,
-weather its first forecast (which also carries a mystery round's notice) and results the round's
-own time, because each of those posts a notice of its own in the post's place, at the post's
-moment, and so needs its timer. A round's cancellation removes the others (`only`, the kinds less
-the kept) and leaves the three to find the round called off when they fall due; no new kind of
-timer carries a notice, so the restart rule that each handler judges its own moment from the
-database holds for it as for any timer.
+`kept_when_called_off`, read back as `kept_kinds`). Core names none: attendance marks its call
+and results the round's own time, because each of those posts a notice of its own in the post's
+place, at the post's moment, and so needs its timer. A round's cancellation removes the others
+(`only`, the kinds less the kept) and leaves the two to find the round called off when they fall
+due; no new kind of timer carries a notice, so the restart rule that each handler judges its own
+moment from the database holds for it as for any timer. Weather signs up no kind: its note of a
+round called off is worked out from what is saved, as every post of its is (`weather_module.md`).
 
 A module's own standing job is its module's [ARC-TIM-012].
 
@@ -776,10 +783,11 @@ they serve are [ARC-TIM-008] to [ARC-TIM-011]; what follows is core's own code.
 
 - **`RoundLead`** (`core/models/round.py`) is the plain record a module answers with: a timer's
   kind, its offset from the round's moment, its label, and the marks core reads (armed only while
-  ahead, a clean-up, left to `/test-mode advance`, run at once by an amendment, and the words the
-  approval's date check quotes). It names no module.
-- **`arm_leads`** gives each lead the id, name and key a round's timer has always had and arms it,
-  nothing more. Running a lead at once (`run_lead_now`), or under test mode taking down the job
+  ahead, a clean-up, left to `/test-mode advance`, run at once by an amendment, the words the
+  approval's date check quotes, and `without_timer` for one no timer is set for, its module's work
+  falling due without the scheduler, as weather's phases do). It names no module.
+- **`arm_leads`** gives each lead that has a timer the id, name and key a round's timer has always
+  had and arms it, nothing more. Running a lead at once (`run_lead_now`), or under test mode taking down the job
   just armed for a moment already past, stays in the amendment's arming step, chosen by a lead's
   marks, never by its kind.
 - **The approval** reads every module's leads through `read_round_leads` and arms them for every
@@ -825,7 +833,10 @@ bot, under the module's switch key, the modules in the order the core specificat
 (`test_the_builder_orders_the_start_up_steps`). A module's function names its steps in its own order,
 with the comments that order them. Each step is a recovery, which looks its work up when it runs;
 turning each into the handler for its kind of job, called in the module's turn, is the module's
-own design pass.
+own design pass. Weather has no step among them: after the last module's steps, still inside the
+sweep, the framework has the change queue compare every post with what should be up ("comparison of
+the posts", `framework.md`, "Start-up"), which is where what a stop or a restore left owed to a post
+is found.
 
 | Turn | Step | What it does |
 |---|---|---|
@@ -842,9 +853,8 @@ own design pass.
 | attendance | missed check-in calls | asks each check-in call that fell due |
 | attendance | RSVP views and deadlines | routes each check-in message's view again and asks each deadline passed |
 | attendance | missed check-in clean-ups | asks each check-in's clean-up that fell due |
-| weather | missed phases | asks each weather phase whose moment passed |
-| weather | missed forecast clean-ups | asks each forecast's clean-up that fell due |
 | image | portrait refresh job | arms the image module's daily refresh |
+| framework | comparison of the posts | asks for what puts each post right, whichever part's it is |
 
 Results also arms the amendment sweep when it is switched on (`module_on_results`'s `After` step),
 and its switch-off removes it (`results_off_change`'s `disarm_sweep`), so the sweep runs whenever
@@ -875,7 +885,7 @@ files; this section says what core posts through them.
 | A review's expiry or closing notice | notice | as above | `season.review.take_down`'s `post_expiry` | not kept |
 | The approval's batch notice | notice | the review's channel | `season.approve`'s `post_batch_notice` | its job's result, read by the job that deletes it |
 | A line to the review's channel | notice | the review's channel | `season.approve.tell`, `channel.tell` | not kept |
-| A module's cancellation notice | notice | the module's channel | `cancellation_notice_service`: `post_cancellation_notice`, which attendance's and weather's jobs call and which drops the message, and `post_cancellation_message`, which results' job calls and which hands back what the handler gives, every message of the note | not kept, except results', in `called_off_notes`, where its switch-off finds it again |
+| A module's cancellation notice | notice | the module's channel | `cancellation_notice_service`: `post_cancellation_notice`, which attendance's job calls and which drops the message, and `post_cancellation_message`, which results' job calls and which hands back what the handler gives, every message of the note | not kept, except results', in `called_off_notes`, where its switch-off finds it again |
 
 The log channel's lines and the stop notice are the framework's (`framework.md`, "Posting to
 Discord"). A replaced standing post of core's is deleted by a job after the new one, built by the
@@ -961,18 +971,19 @@ which each `_sign_up_to_*` docstring states where it matters.
 
 | Hook | Type | Subscribers | Core calls it in |
 |---|---|---|---|
-| `starting` | `StartingHook`, read rather than called | core's three steps, then signup, results, attendance, weather, image | `start_up` |
+| `starting` | `StartingHook`, read rather than called | core's three steps, then signup, results, attendance, image | `start_up` |
 | `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the placements review's date faults, the status and a clean-ups-only re-arm; results answers whatever its switch |
 | `amendment_judged` | A | attendance, weather, results | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading and keeping its own |
-| `round_amended`, `round_clean_ups_due` | A | weather, attendance | `round_amend_change` |
-| `round_armed` | A | attendance, weather, results | `round_amend_change` |
-| `amendment_steps` | P | weather, attendance | `round_amend_change` |
-| `amendment_step_failure` | P | weather, attendance | `round_amend_change` |
+| `round_amended` | A | weather, attendance | `round_amend_change` |
+| `round_clean_ups_due` | A | attendance | `round_amend_change` |
+| `round_armed` | A | attendance, results | `round_amend_change` |
+| `amendment_steps` | P | attendance | `round_amend_change` |
+| `amendment_step_failure` | P | attendance | `round_amend_change` |
 | `division_rounds_changed` | A | results | `cancellation_changes` (`/round cancel`, after the round is cancelled) and `round_amend_change` (after the renumbering, where the moment changed), each inside its save, which returns the follow-ons handed back |
 | `cancellation_refused` | A | results | `cancellation_changes` |
 | `rounds_called_off` | A | results, attendance | `cancellation_changes`, which hands it every round the cancellation concerns, each marked called off or not: the one round of `/round cancel`, every round of the division for a division's, and every round of each division not already cancelled for a season's (whose `with_division` steps core plans for the divisions still running alone), since what a round raced or ended as not held left posted has lost the timer that would have taken it down |
 | `cancellation_notices` | A | attendance (twice: its notice, its sheet's redraw), weather, results (twice: its notes, its standings' redraw) | `cancellation_changes`, and `season_service.end_round_not_held_on`, results' not-held round end's writer; each hands the hook the round, where one is cancelled, and the moment it judges at (`now`); the hook carries what each module posts for a division told of a cancellation, its notices and its reposts, in the order the subscribers sign up, and a module names a job it plans in its own payload (`notice_target`, `picture_target` with `redo`, and `earlier_post_stands` where no command redoes it, `deletion_target`), since core names a discarded job by what the payload says |
-| `cancellation_steps` | P | results, attendance (four, the last its sheet's redraw), weather (twice: its note, and the deletions of the forecasts standing), results (twice: its notes, its standings' redraw) | `cancellation_changes` |
+| `cancellation_steps` | P | results, attendance (four, the last its sheet's redraw), results (twice: its notes, its standings' redraw) | `cancellation_changes` |
 | `rounds_made_final` | A | results | `season_service` (`end_rounds_awaiting_results_on`, `close_raced_rounds_on`) |
 | `placements_confirmed`, `placements_confirmed_steps` | A, P | results, attendance | `season_approval_change` |
 | `seats_committed` | A | attendance | `driver_changes` (an assign confirmed at once, a move into another division), `driver_assign_bulk_change`, `mid_season_confirm_change`; the season's approval does not call it, since nobody can have been sanctioned in a season not yet approved |
@@ -987,7 +998,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `channel_uses_read` | A | weather, results, attendance, signup | `channel_registry_service.find_channel_use`, and `kept_channels_check`, which asks it as a module is switched on; weather, results, attendance and signup answer it only while their own switch is on |
 | `picture_channels_read` | A | core, weather, results, attendance | `picture_channels_check`, which the image module runs before an output is switched to a picture and before it is switched on; core answers for the lineup and calendar outputs alone (its own channels and the command channel), and weather, results and attendance answer only while their own switch is on |
 | `setting_channels_read` | A | weather, results, attendance, signup | `factory_reset_service.gather_targets` and `test_mode_purge.purge_channels` |
-| `held_messages_read` | A | core, weather, results, attendance, signup | `test_mode_purge.preview` and the `choose` job of `core.test_mode_purge`; each answers whatever its module's switch, the ids of the messages its part holds a record of, in any season (core's is `core_held_messages`) |
+| `held_messages_read` | A | core, the framework's posts, results, attendance, signup | `test_mode_purge.preview` and the `choose` job of `core.test_mode_purge`; each answers whatever its module's switch, the ids of the messages its part holds a record of, in any season (core's is `core_held_messages`, and `poster.held_messages` answers for every post of the shared part, weather's among them) |
 | `base_role_changed` | A | signup | `bot_settings` (`/bot base-role`'s step) |
 | `driver_turned_down` | A | signup | `driver_changes`, `season_lifecycle_service` |
 | `driver_account_changed`, `driver_account_changed_steps` | A, P | signup | `driver_changes` (`/driver reassign`) |
@@ -1002,11 +1013,11 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `season_end_refused` | A | results | `season_end_service` |
 | `season_end_closes`, `driver_returned_jobs` | P | signup | `season_lifecycle_service` |
 | `drivers_returned` | A | signup | `season_lifecycle_service`, `season_end_changes`, `cancellation_changes` |
-| `season_end_steps` | P | signup, weather | `season_lifecycle_service` |
+| `season_end_steps` | P | signup | `season_lifecycle_service` |
 | `drivers_deleted` | A | image | `season_end_service` |
 | `test_mode_turned_on` | A | results | `test_mode_toggle_change` |
 | `season_approved` | A | results | `season_approval_change` |
-| `test_mode_flushed` | A | weather | `test_mode_toggle_change`, `season_end_changes` (the season's end, and the abort's `fill`) and `cancellation_changes` (a season's cancellation), which plan the jobs it hands back and name none |
+| `test_mode_flushed` | A | none | `test_mode_toggle_change`, `season_end_changes` (the season's end, and the abort's `fill`) and `cancellation_changes` (a season's cancellation), which plan the jobs it hands back and name none |
 | `pending_steps_read` | A | weather, attendance, results | `test_mode_service` |
 | `round_progress_read` | A | weather, attendance, results, in that order, which is the order of a round's lines | `season_progress.build_season_status`, handed the rounds, the time and the `(round, kind)` pairs the scheduler holds |
 | `in_memory_state_cleared` | P | results, signup | `in_memory_state.clear_in_memory_state` |
@@ -1200,8 +1211,9 @@ keyed by the kind of job it is armed under. Core writes every step's and session
 module's heading and word carrying its own emoji, and names no kind of timer. Core judges a step
 with no timer from the `(round, kind)` pairs the scheduler holds; a module marks only what the
 scheduler cannot know, a step asked of the change queue and not yet run (in hand), which counts as
-holding its timer. A step left to the advance is the one judgement core makes by a lead's mark
-(`left_to_advance` from `round_leads_read`) and the module switches, never by a kind. In a cancelled
+holding its timer. Two judgements core makes by a lead's mark from `round_leads_read`, and never by
+a kind: a step left to the advance (`left_to_advance`, with the module switches), and a step whose
+lead sets no timer (`without_timer`), which reads as due at its moment and never as having none. In a cancelled
 division core reads every step not done as passed over, whatever the module handed back: the
 cancellation removed those timers on purpose, so the step is no loss, and a remedy that re-armed it
 would undo part of the cancellation (`_module_line`'s docstring). The text is built as blocks apart
@@ -1504,9 +1516,10 @@ posted adds its picture's notices to the reply, which stays the command's own. T
 status reads its rounds through the same reader, `read_active_rounds`, cancelled divisions
 included, and asks the modules nothing of a round called off (see "The season lifecycle"). The
 advance reads a round called off too, its division not cancelled: its clean-ups as for any ended
-round, and beside them the steps whose kind is one of `kept_kinds`, so that advance offers a notice
-still owed; the modules' own steps judge whether the notice is given. A round ended not held is not
-read so: its timers are those of any round raced.
+round, and beside them the steps whose kind is one of `kept_kinds`, and those a module marks as owed
+though it keeps no timer for them (`PendingStep.owed_when_called_off`, weather's note), so that
+advance offers a notice still owed; the modules' own steps judge whether the notice is given. A round
+ended not held is not read so: its timers are those of any round raced.
 
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service

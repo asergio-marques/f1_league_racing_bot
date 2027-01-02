@@ -365,8 +365,9 @@ reading of its record before a cancellation, attendance's own notice of the canc
 sheet's job is filed by a second subscriber to `cancellation_notices` with the jobs that run after
 the division's check-in steps (`after_with_division`), and the entry point signs attendance up
 before weather and results: so the sheet comes after the check-in notice and the calls taken down,
-and first of what follows, then weather's note, results' note and standings, and core's calendar
-last.
+and first of what follows, then results' note and standings, and core's calendar last. Weather's
+note is no job of the change: it goes up on the division's own queue, asked as the save is compared,
+so these jobs are not ordered by it.
 
 It also contributes the `swap_check_in_picture` jobs to core's change
 `core.pictures.dates_restyled`, through the hooks of a restyle of the pictures' dates
@@ -678,7 +679,7 @@ a season in an ongoing stage (`ONGOING_STAGES`), which core's `rounds_of_ongoing
 the clean-up for every season but a cancelled one, as its timer is. A recovery reads core's tables
 only through core's readers and its own tables, `attendance_config` and `rsvp_embed_messages`,
 itself. Pinned by `test_no_late_call_for_a_round_left_alone` (a season pending completion is owed
-no call), `test_a_round_a_day_past_has_both_its_cleanups_run` and
+no call), `test_a_round_a_day_past_has_its_check_in_clean_up_run` and
 `test_a_cancelled_round_is_left_alone`.
 
 **A call, a deadline or a clean-up asked both by the sweep and by its timer is done once.** The
@@ -824,7 +825,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `review_sections_read` | `attendance_hooks.review_section` | its section of a season review |
 | `amendment_judged` | `check_in_amendment.amendment_judged` | attendance's part of judging a round's amendment: the deadline refusal, the refusals of a move into the call window past its last notice or after the last notice is posted, the warning of a call due (posted at once or posted again), and the check-in it reopens, which it keeps for the amendment's save (`check_in_amendment_rules.judge_check_in` is pure, handed whether a call stands, whether its last notice is posted and whether the round moves). Core hands it no lead times: it reads its own, and what is posted of the round's check-in, which it reads itself (`check_in_posted_on`). In a save it reads both on the save's connection; outside one it reads the lead times through its own reader and what is posted on a connection opened on `db_path`. It keeps the lead times in its part as `attendance_windows`, which core keeps unread [ARC-TIM-010] and hands back to `round_armed` and to its steps (`windows_kept`), read afresh where the record holds none |
 | `round_amended`, `round_armed`, `round_clean_ups_due` | `check_in_amendment.round_amended_on`, `amendment_posts`, `amendment_clean_ups` | reopens the check-in inside the amendment's save; answers the check-in leads the round is armed with (at the lead times its part kept, and only while attendance is on) and posts the call again, or posts it where none stands and it has fallen due; hands the clean-ups due |
-| `amendment_steps`, `amendment_step_failure` | `check_in_amendment.amendment_steps`, `check_in_failure` | the steps an amendment asks of the check-in, and its words for one left undone, so that core's outcome names none of them; the entry point signs the hook up, weather then attendance |
+| `amendment_steps`, `amendment_step_failure` | `check_in_amendment.amendment_steps`, `check_in_failure` | the steps an amendment asks of the check-in, and its words for one left undone, so that core's outcome names none of them; the entry point signs attendance alone up to them |
 | `rounds_called_off`, `cancellation_notices` (twice), `cancellation_steps` (four times) | `take_down_called_off_on`, `notices_on` then `sheet_redraw.redraw_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps`, `sheet_redraw.redraw_steps` | takes down the calls (at a division's and a season's cancellation, in each division told, those of rounds not called off too, but not of one called off earlier), reads the check-in's record before they come down, plans its own notice, and posts the live sheet again (`REDRAW_SHEET`, or `REDRAW_OPENING_SHEET` where no round is scored) |
 | `rounds_deleted`, `divisions_deleted`, `profiles_deleted`, `profiles_merged`, `bot_packed` | `attendance_hooks` | see "The database" |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `attendance_hooks`, `division_channels` | its channels, read for the reviews, the channel registry (answering nothing while attendance is off) and the factory reset and the test-mode purge |
@@ -1072,7 +1073,7 @@ Each is stated where it lives and pinned by the test named.
 | A missed last notice is sent late, while the deadline is ahead | `_notice_not_due`'s docstring | `test_a_last_notice_missed_while_the_bot_was_down_is_sent_when_it_is_back` |
 | A last notice asked before its late call posts waits behind the call | `_notice_not_due`'s docstring | `test_a_last_notice_asked_before_the_late_call_posts_is_posted_once_the_call_stands` |
 | Under test mode lateness is judged at the ask only | `left_to_advance`'s docstring | `test_a_timer_fired_on_time_under_test_mode_is_posted_however_late_the_queue_starts_it` |
-| The recoveries judge a season by the stages the call, the deadline and the clean-up are each owed in | `check_in_recovery`'s docstring | `test_no_late_call_for_a_round_left_alone`, `test_a_round_a_day_past_has_both_its_cleanups_run` |
+| The recoveries judge a season by the stages the call, the deadline and the clean-up are each owed in | `check_in_recovery`'s docstring | `test_no_late_call_for_a_round_left_alone`, `test_a_round_a_day_past_has_its_check_in_clean_up_run` |
 | A failed recovery stops none of the other rounds and is reported once | `check_in_recovery`'s docstring | `test_a_call_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is` |
 | Calls are recovered before deadlines, and clean-ups after both | the comments in `wiring.start_up_steps` | `test_the_builder_orders_the_start_up_steps` |
 | A button id the bot cannot read is a fault, not a refusal | `handle_rsvp_button`'s docstring | `test_an_unparseable_check_in_button_id_is_a_fault_not_a_refusal` |

@@ -110,9 +110,8 @@ cancelled cancelled with its rounds that may still be cancelled), **leaving the 
 ongoing**, so that its channels stay readable while it is announced; the notices, the calls taken
 down and the calendars of every division that was still running, in the season's words; each real
 driver's roles taken back, after the notices, since the check-in notice mentions the division role;
-the signup window closed and the forecasts posted under test mode cleared; and then a second save,
-`end`, that writes the history marked cancelled, runs the driver pass, switches test mode off and
-marks the season cancelled, **last**. The saved test-mode state is kept: a season cancelled is one
+the signup window closed; and then a second save, `end`, that writes the history marked cancelled,
+runs the driver pass, switches test mode off and marks the season cancelled, **last**. The saved test-mode state is kept: a season cancelled is one
 abandoned, not run to its end. Where test mode was on, the `/driver` and `/signup` swap follows `end` as its first
 job and ends on a fault where Discord refuses it, the reply and the line naming a restart as the
 remedy (`driver_commands`). The jobs the other ends of a season share (`season_end_changes`)
@@ -336,7 +335,7 @@ async def cancellation_holding_amendment(db_path: str, rnd: Round) -> str | None
     or None where none is.
 
     An amendment confirmed meanwhile would arm the round's timed work again, after the
-    cancellation removed it, and forecasts would be posted for a round that is then cancelled.
+    cancellation removed it, and the check-in would be called for a round that is then cancelled.
     An amended date of another round would renumber the division, and the round being cancelled
     would be announced by a number it no longer bears: so every round of the division is held.
     A season's completion, cancellation or abort in hand holds it too, ahead of the rest. Asked
@@ -428,7 +427,7 @@ async def _notices_planned_by_the_modules(
 
     Returns the steps planned before the rounds-called-off modules' `with_division` steps, and
     those planned after, each in that order: today, attendance's check-in notice before, and
-    after, attendance's sheet, weather's note, results' note and results' standings.
+    after, attendance's sheet, results' note and results' standings.
     """
     steps: list[PlannedStep] = []
     after: list[PlannedStep] = []
@@ -830,9 +829,9 @@ def _follow_steps(*, seasons: SeasonService, drawing: ImageDrawing) -> dict[str,
     """The jobs core carries out after the save: the calendar's repost. Every notice of the
     cancellation is now its own module's step, planned through `cancellation_notices` and
     registered on `cancellation_steps` (`attendance.services.hooks.cancellation_notice`,
-    `results.services.publishing.cancellation_notice`; weather plans none, saying its notes in the
-    save). A job reads its division from its own payload (`division_id`, `division_name`,
-    `season_id`).
+    `results.services.publishing.cancellation_notice`; weather plans none: it says the note of a
+    division or season in the save, and a round's is worked out by `cancellation_note_post`). A job
+    reads its division from its own payload (`division_id`, `division_name`, `season_id`).
 
     *drawing* is the image module's own answer to core's drawing protocol, handed on to
     `calendar_steps`.
