@@ -23,6 +23,7 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     delete_channel,
     heard,
     listen,
+    no_server,
     post_queue,
     post_rows,
     posting_env,
@@ -335,6 +336,35 @@ async def test_what_is_left_of_a_post_deleted_in_part_moves_with_its_channel(pos
     await save_bulletin(posting_env, words="sun")
     await run_queue(posting_env.bot)
     assert standing(other) == [f"<@&900> {SUN}"]
+    assert await asked(posting_env) == []
+
+
+async def test_a_move_of_what_is_left_refused_part_way_leaves_no_second_copy(posting_env, other):  # noqa: F811
+    """Somebody deletes the first message of a bulletin that stands in three, and Pro's channel is then
+    changed. The new channel takes the first of the two left and refuses the second. The copy sent is
+    deleted at once, and the two old messages stay up. Once the channel takes both, the next try posts
+    them in order, notifying nobody, and deletes both old ones."""
+    await _up(posting_env, words=LONG, role=900)
+    listen(posting_env)
+    await delete_by_hand(posting_env, posting_env.pro, posting_env.pro.posted[0].id)
+    left, put_up = standing(posting_env.pro), len(posting_env.events)
+    other.fails = lambda this: no_server() if this.content.startswith("c") else None
+
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+    await heard(posting_env)
+    assert (standing(posting_env.pro), standing(other)) == (left, [])
+    assert [(what, where) for what, where, _message in posting_env.events[put_up:]] == [
+        ("post", OTHER_CHANNEL), ("delete", OTHER_CHANNEL)]
+
+    other.fails = None
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    assert (standing(posting_env.pro), standing(other)) == ([], left)
+    assert [this.notifies for this in other.tries] == [[]] * len(other.tries)
+    assert [(what, where) for what, where, _message in posting_env.events[put_up + 2:]] == [
+        *[("post", OTHER_CHANNEL)] * 2, *[("delete", PRO_CHANNEL)] * 2]
     assert await asked(posting_env) == []
 
 
