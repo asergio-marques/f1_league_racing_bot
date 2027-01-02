@@ -523,7 +523,15 @@ async def test_a_post_that_goes_up_while_a_long_reply_is_sent_is_told_once(posti
     await restart_queue(posting_env.bot)
     interaction = member_interaction(posting_env.bot)
     followed = interaction.followup.send.return_value
-    started, go_on, sent = asyncio.Event(), asyncio.Event(), []
+    started, go_on, sent, tellings = asyncio.Event(), asyncio.Event(), [], []
+    queue = posting_env.bot.change_queue
+    tell = queue._tell_posts
+
+    async def _telling(save_id):
+        tellings.append(save_id)
+        return await tell(save_id)
+
+    queue._tell_posts = _telling
 
     async def _slowly(content, **_kwargs):
         started.set()
@@ -535,9 +543,8 @@ async def test_a_post_that_goes_up_while_a_long_reply_is_sent_is_told_once(posti
     await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
     await until(started.is_set)
     sending.release.set()
-    await until(lambda: posting_env.pro.posted)
-    for _ in range(20):
-        await asyncio.sleep(0)
+    await until(lambda: len(tellings) == 2)
+    await asyncio.sleep(0.05)
     go_on.set()
 
     await until(lambda: followed.edit.await_args_list)
