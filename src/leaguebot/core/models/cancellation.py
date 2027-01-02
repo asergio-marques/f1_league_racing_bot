@@ -64,8 +64,10 @@ class CancellationNotices:
     attendance's check-in notice, so that it precedes attendance's own take-down of the call);
     *after_with_division* are planned after them (today, results' note and its standings
     redraw). Kept apart so that core places each where today's order puts it without naming
-    which module's job either is.
+    which module's job either is. *lines* are log lines the save writes among its own, for a notice
+    the module does not plan as a step.
     """
 
     steps: tuple[PlannedStep, ...] = ()
     after_with_division: tuple[PlannedStep, ...] = ()
+    lines: tuple[str, ...] = ()

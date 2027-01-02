@@ -328,3 +328,16 @@ async def test_a_forecast_still_being_sent_as_its_round_is_called_off_waits_for_
     await discard_job(env.bot, lane=division_queue(PRO))
 
     assert showing(env.pro) == []
+
+
+async def test_the_line_for_a_cancelled_division_with_no_forecast_channel_goes_at_once(tmp_path):
+    """Pro has no forecast channel set and is cancelled. The log channel has the line naming the
+    command that sets one as soon as the queue has run, without the retry loop."""
+    env = await weather_league(tmp_path)
+    await change(env, "UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?", PRO)
+
+    await cancel_division(env.league, "Pro")
+    await run_queue(env.bot)
+
+    lines = [line for line in env.bot.log_channel.sent if "Not notified: **Pro** forecast" in line]
+    assert len(lines) == 1 and "`/weather channel`" in lines[0], env.bot.log_channel.sent

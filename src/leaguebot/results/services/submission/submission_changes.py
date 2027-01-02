@@ -931,6 +931,7 @@ def submission_all_cancelled_change(
         check_in_read = await attendance.check_in_read_on(db, target)
         return StepResult(
             result={"ended": True, "previous": previous, **target},
+            lines=tuple(line for planned in ended.notices for line in planned.lines),
             then=(
                 *check_in_read,
                 *posts,

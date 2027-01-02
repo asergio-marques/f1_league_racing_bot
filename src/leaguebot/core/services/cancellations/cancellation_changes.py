@@ -416,8 +416,8 @@ async def _planned_by_the_modules(
 async def _notices_planned_by_the_modules(
     hook: AwaitedHook, db: aiosqlite.Connection, scope: str, target: dict[str, Any],
     *, now: datetime,
-) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
-    """Each module's own steps for *target*, told inside the save on *db*
+) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...], tuple[str, ...]]:
+    """Each module's own steps and log lines for *target*, told inside the save on *db*
     (`cancellation_notices`), together in the order the modules signed up: attendance's
     check-in notice and its live sheet posted again, then results'
     results note and its latest standings posted again.
@@ -426,15 +426,17 @@ async def _notices_planned_by_the_modules(
     only the notice already due (`cancellation_notices`).
 
     Returns the steps planned before the rounds-called-off modules' `with_division` steps, and
-    those planned after, each in that order: today, attendance's check-in notice before, and
+    those planned after, each in that order, and the log lines the save writes: today, attendance's check-in notice before, and
     after, attendance's sheet, results' note and results' standings.
     """
     steps: list[PlannedStep] = []
     after: list[PlannedStep] = []
+    lines: list[str] = []
     for planned in await hook.call(db, scope, target, now=now):
         steps += planned.steps
         after += planned.after_with_division
-    return tuple(steps), tuple(after)
+        lines += planned.lines
+    return tuple(steps), tuple(after), tuple(lines)
 
 
 #: The job names, as the stop notice and the tests know them.
@@ -1023,7 +1025,7 @@ def round_cancel_change(
         # An open submission with nothing accepted is closed in this save, and its channel
         # deleted first of all after it, since that is where a manager pastes.
         by_modules = await _planned_by_the_modules(rounds_called_off, db, SCOPE_ROUND, this_round)
-        by_notices, after_notices = await _notices_planned_by_the_modules(
+        by_notices, after_notices, notice_lines = await _notices_planned_by_the_modules(
             cancellation_notices, db, SCOPE_ROUND, target, now=moment
         )
         planned = list(by_modules.first)
@@ -1046,6 +1048,7 @@ def round_cancel_change(
                 "round_number": target["round_number"],
                 "track_name": target["track_name"],
             },
+            lines=notice_lines,
             then=tuple(planned),
             follow_ons=(
                 *(
@@ -1312,7 +1315,7 @@ def division_cancel_change(
             "division_name": str(payload["division_name"]),
             "season_id": int(division["season_id"]),
         }
-        by_notices, after_notices = await _notices_planned_by_the_modules(
+        by_notices, after_notices, notice_lines = await _notices_planned_by_the_modules(
             cancellation_notices, db, SCOPE_DIVISION, target, now=now()
         )
         planned = [PlannedStep(UNARM_CALLED_OFF, {"round_ids": kept})] if kept else []
@@ -1325,6 +1328,7 @@ def division_cancel_change(
         ]
         return StepResult(
             result={"called_off": called_off},
+            lines=notice_lines,
             then=tuple(planned),
             follow_ons=(FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),),
         )
@@ -1573,15 +1577,17 @@ def season_cancel_change(
 
         planned = [PlannedStep(UNARM_CALLED_OFF, {"round_ids": kept})] if kept else []
         planned += after.first
+        notice_lines: list[str] = []
         for division_id, division_name in running:
             target = {
                 "division_id": division_id,
                 "division_name": division_name,
                 "season_id": season_id,
             }
-            by_notices, after_notices = await _notices_planned_by_the_modules(
+            by_notices, after_notices, lines_of_one = await _notices_planned_by_the_modules(
                 cancellation_notices, db, SCOPE_SEASON, target, now=now()
             )
+            notice_lines += lines_of_one
             planned += by_notices
             rounds = called_off.get(division_id, [])
             planned += after.with_division.get(division_id, ())
@@ -1604,6 +1610,7 @@ def season_cancel_change(
         planned.append(PlannedStep(END))
         return StepResult(
             result={"divisions": [division_id for division_id, _ in running]},
+            lines=tuple(notice_lines),
             then=tuple(planned),
         )
 

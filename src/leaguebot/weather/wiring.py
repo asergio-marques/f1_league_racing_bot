@@ -82,13 +82,10 @@ def sign_up_to_round_amended(bot: "LeagueBot") -> None:
 
 def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
     """Sign weather's notes of a cancelled division and season up to the hook the notices told of a
-    division are read through, handed the log channel's queue."""
+    division are read through."""
     from leaguebot.weather.services import cancellation_note_post
 
-    bot.cancellation_notices.subscribe(partial(
-        cancellation_note_post.notices_on,
-        log_line=lambda db, line: bot.output_router.queue_log_on(db, line),
-    ))
+    bot.cancellation_notices.subscribe(cancellation_note_post.notices_on)
 
 
 def sign_up_to_deletes(bot: "LeagueBot") -> None:

@@ -16,7 +16,7 @@ out as a kind of post does, which would need a guard against a season cancelled 
 """
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -201,21 +201,20 @@ async def notices_on(
     target: dict[str, Any],
     *,
     now: datetime,
-    log_line: Callable[[aiosqlite.Connection, str], Awaitable[object]],
 ) -> CancellationNotices:
     """Weather's part of `cancellation_notices`: the note of a cancelled division or season, said
     once in the forecast channel of the division *target* names, on the save's *db*, with the
     deletions of that save waiting for it [WTH-CAN-015]. Where the division has no channel set no
-    note is said, and *log_line* writes the command that sets one [WTH-CAN-011]. Nothing is said
-    while weather is off. A round's note is a kind of post and is not said here. Plans no step."""
+    note is said, and the save's log line names the command that sets one [WTH-CAN-011]. Nothing is
+    said while weather is off. A round's note is a kind of post and is not said here. Plans no
+    step."""
     if scope == SCOPE_ROUND or not await weather_enabled_on(db):
         return CancellationNotices()
     division_id, name = int(target["division_id"]), str(target["division_name"])
     if not (await forecast_channels_on(db, [division_id])).get(division_id):
-        await log_line(
-            db, f"\u26a0\ufe0f Not notified: **{name}** forecast channel. No channel is set; set one "
-            f"with `{FORECAST_CHANNEL.command}`.")
-        return CancellationNotices()
+        return CancellationNotices(lines=(
+            f"\u26a0\ufe0f Not notified: **{name}** forecast channel. No channel is set; set one "
+            f"with `{FORECAST_CHANNEL.command}`.",))
     await say(
         db, kind=CANCELLED_SCOPE_NOTE, channel=FORECAST_CHANNEL, queue=division_queue(division_id),
         words=weather_note(scope, name),
