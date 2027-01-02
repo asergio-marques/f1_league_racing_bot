@@ -519,3 +519,17 @@ async def test_no_weather_is_given_before_the_placements_are_confirmed(tmp_path)
 
     await fall_due(env, 1)
     assert await drawn(env) == showing(env.pro) == [1]
+
+
+async def test_a_round_whose_date_cannot_be_read_is_named_once_and_stops_no_other(tmp_path):
+    """AM's round 3 holds a date that cannot be read. Saves follow while Pro's Phase 1 falls due. The
+    log channel names AM's round once, and Pro's forecast is drawn and posted."""
+    env = await weather_league(tmp_path)
+    await change(env, "UPDATE rounds SET scheduled_at = 'not a date' WHERE id = ?", AM_ROUND)
+
+    await fall_due(env, 1)
+
+    assert showing(env.pro) == await drawn(env) == [1]
+    assert await drawn(env, AM_ROUND) == showing(env.am) == []
+    [line] = [each for each in await said(env) if "stopped it working out" in each]
+    assert "the forecast of round 3 in **Am**" in line

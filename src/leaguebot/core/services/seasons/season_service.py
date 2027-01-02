@@ -1586,6 +1586,16 @@ async def round_facts_among_on(
     return facts, tuple(unreadable)
 
 
+async def round_number_on(db: aiosqlite.Connection, round_id: int) -> int | None:
+    """The number of the round *round_id*, read on *db*, or None where there is no such round.
+
+    For naming a round `round_facts_among_on` hands back as unreadable: its stored moment is not
+    read. It writes nothing and commits nothing."""
+    cursor = await db.execute("SELECT round_number FROM rounds WHERE id = ?", (round_id,))
+    row = await cursor.fetchone()
+    return None if row is None else int(row["round_number"])
+
+
 _ROUND_FACTS = (
     "SELECT r.id, r.round_number, r.status, r.format, r.track_name, r.scheduled_at, "
     "r.not_held, d.id AS division_id, d.name AS division_name, d.tier AS division_tier, "

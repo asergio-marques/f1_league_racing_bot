@@ -22,6 +22,7 @@ from leaguebot.core.services.seasons.season_service import (
     active_season_rounds_on,
     division_on,
     round_facts_among_on,
+    round_number_on,
 )
 from leaguebot.framework.services.posting.post_kinds import ChannelOf
 from leaguebot.framework.services.posting.wake_up import marked_times
@@ -55,6 +56,15 @@ FORECAST_CHANNEL = ChannelOf("weather channel", "/weather channel", _forecast_ch
 
 
 @dataclass(frozen=True)
+class UnreadableRound:
+    """A round whose stored moment cannot be read, as far as it can be named."""
+
+    division_id: int
+    round_number: int
+    division_name: str
+
+
+@dataclass(frozen=True)
 class WeatherRounds:
     """What weather read of the queues in hand: whether it is on, the league's horizons, and each
     round by its id."""
@@ -62,8 +72,10 @@ class WeatherRounds:
     weather_on: bool
     windows: WeatherWindows
     rounds: Mapping[int, WeatherRound]
-    #: Those whose stored moment cannot be read.
-    unreadable: frozenset[int] = frozenset()
+    #: Those whose stored moment cannot be read, by id: nothing of theirs is drawn, posted or
+    #: taken down, and the forecast's own answer for one is a bug, so that the log channel names
+    #: it once [WTH-RST-007].
+    unreadable: Mapping[int, UnreadableRound] = field(default_factory=dict)
     #: What an amendment withdrew of each round that has had a forecast withdrawn.
     withdrawals: Mapping[int, Withdrawal] = field(default_factory=dict)
     #: Those whose taking down a day after the round has been reached, as the advance command
@@ -102,11 +114,17 @@ async def weather_rounds_on(
     other its reading."""
     weather_on = await weather_enabled_on(db)
     windows = windows_of(await read_config_on(db))
-    ids = [
-        round_id for round_id, division_id in await active_season_rounds_on(db)
+    in_hand = {
+        round_id: division_id for round_id, division_id in await active_season_rounds_on(db)
         if queues is None or division_queue(division_id) in queues
-    ]
-    facts, unreadable = await round_facts_among_on(db, ids)
+    }
+    facts, cannot_read = await round_facts_among_on(db, in_hand)
+    unreadable: dict[int, UnreadableRound] = {}
+    for round_id in cannot_read:
+        number = await round_number_on(db, round_id)
+        named = await division_on(db, in_hand[round_id])
+        if number is not None and named is not None:
+            unreadable[round_id] = UnreadableRound(named.id, number, named.name)
     division_ids = sorted({each.division_id for each in facts.values()})
     divisions = {each: await division_on(db, each) for each in division_ids}
     channels = await forecast_channels_on(db, division_ids)
@@ -126,6 +144,6 @@ async def weather_rounds_on(
             if at is not None and at >= clean_up_moment(rnd.facts.scheduled_at):
                 cleaned.add(round_id)
     return WeatherRounds(
-        weather_on, windows, rounds, frozenset(unreadable),
+        weather_on, windows, rounds, unreadable,
         await withdrawal_store.of_rounds(db, sorted(rounds)), frozenset(cleaned),
     )

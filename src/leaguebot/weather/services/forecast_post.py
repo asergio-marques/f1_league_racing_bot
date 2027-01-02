@@ -142,15 +142,22 @@ class ForecastPost(PostKind):
         return ForecastRead(weather, draws, await awaited(db, DRAW_STEP), now)
 
     def subjects(self, read: ForecastRead) -> Mapping[str, str]:
+        divisions = {
+            **{round_id: rnd.division.id for round_id, rnd in read.weather.rounds.items()},
+            **{round_id: each.division_id for round_id, each in read.weather.unreadable.items()},
+        }
         return {
-            round_subject(round_id): division_queue(rnd.division.id)
-            for round_id, rnd in read.weather.rounds.items()
+            round_subject(round_id): division_queue(division_id)
+            for round_id, division_id in divisions.items()
         }
 
     def wanted(self, read: ForecastRead, subject: str) -> Wanted | NoPost:
         round_id = round_of(subject)
         if round_id in read.weather.unreadable:
-            return LEAVE
+            # The one kind of weather's that reports such a round, so that it is named once.
+            if not read.weather.weather_on:
+                return LEAVE
+            raise ValueError(f"the stored moment of round {round_id} cannot be read")
         rnd = read.weather.rounds.get(round_id)
         # A round the read does not hold is of no season being raced.
         if rnd is None or nothing_stands(read.weather, rnd, read.now):
@@ -185,6 +192,9 @@ class ForecastPost(PostKind):
         )
 
     def called(self, read: ForecastRead, subject: str) -> str:
+        unread = read.weather.unreadable.get(round_of(subject))
+        if unread is not None:
+            return _called(None, unread.round_number, unread.division_name)
         rnd = read.weather.rounds[round_of(subject)]
         return _called(_drawn(rnd), rnd.facts.round_number, rnd.facts.division_name)
 
