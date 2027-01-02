@@ -65,7 +65,7 @@ const ROLE_DEFAULTS = {
 const MODELS = ['opus', 'sonnet', 'haiku']
 const EFFORTS = ['low', 'medium', 'high']
 
-const USAGE = `work-issue requires args {stage, issue, plan, modules}. stage is check, tests or build; modules lists the modules the plan touches, from ${Object.keys(SPECS).join(', ')}. check also needs commit, the commit the plan was drafted at, and takes worktree and base when it checks an amended plan against a branch already built, and previous, the last check result for this issue, when it checks an amended plan at all. tests and build need worktree and python (absolute paths), branch and base, and take criteria, checks, decisions, citations, previous, rulings, kind ("fix" or "design-pass"), maxRounds, which may only lower what a run takes, roundBudget, the rounds a whole stage may take across its runs (tests 3, build 4 unless the owner raises it, which carries to later runs), provisional, the calls an earlier stage took on a recommendation, overruled, the ids of calls the owner has overruled, and handBuilt, a list naming the plan's commit points built by hand apart from the workflow. build takes testsHead, the commit at which the owner approved the tests at Gate 2: given it, the build may change no test after it but to remove the issue's markers. tests takes testsHead too once the build has begun, and the build's adjusted, and then accepts as passing each test whose marker the build has removed since, or that the build adjusted and that passes. Every stage takes models and efforts, each {role: value}, overriding the model or the effort of a role: the roles are ${Object.keys(ROLE_DEFAULTS).join(', ')}; a model is ${MODELS.join(', ')}, and an effort ${EFFORTS.join(', ')}.`
+const USAGE = `work-issue requires args {stage, issue, plan, modules}. stage is check, tests or build; modules lists the modules the plan touches, from ${Object.keys(SPECS).join(', ')}. check also needs commit, the commit the plan was drafted at, and takes worktree and base when it checks an amended plan against a branch already built, and previous, the last check result for this issue, when it checks an amended plan at all. tests and build need worktree and python (absolute paths), branch and base, and take criteria, checks, decisions, citations, previous, rulings, kind ("fix" or "design-pass"), maxRounds, which may only lower what a run takes, roundBudget, the rounds a whole stage may take across its runs (tests 3, build 4 unless the owner raises it, which carries to later runs), provisional, the calls an earlier stage took on a recommendation, overruled, the ids of calls the owner has overruled, and handBuilt, a list naming the plan's commit points built by hand apart from the workflow. build takes testsHead, the commit at which the owner approved the tests at Gate 2: given it, the build may change no test after it but to remove the issue's markers. tests takes testsHead too once the build has begun, and the build's adjusted and pinned, and then accepts as passing each test whose marker the build has removed since, or that the build adjusted or added and that passes, and leaves to the build each failure that was there before the stage's own commits. Every stage takes models and efforts, each {role: value}, overriding the model or the effort of a role: the roles are ${Object.keys(ROLE_DEFAULTS).join(', ')}; a model is ${MODELS.join(', ')}, and an effort ${EFFORTS.join(', ')}.`
 
 if (!ARGS || !['check', 'tests', 'build'].includes(ARGS.stage) || !ARGS.issue || !ARGS.plan || !Array.isArray(ARGS.modules) || !ARGS.modules.length) {
   throw new Error(USAGE)
@@ -599,7 +599,7 @@ const adjusted = [...(previous && previous.adjusted ? previous.adjusted : []), .
 // about a third of the material findings from a stage's second round on. A tests stage run again
 // after the build is given the build's list, as `pinned`, and counts each as made to pass.
 const pinned = [...(previous && previous.pinned ? previous.pinned : []), ...(ARGS.pinned || [])]
-  .filter((a, i, all) => all.findIndex(b => b.target === a.target) === i)
+  .filter((a, i, all) => all.findIndex(b => b.nodeid === a.nodeid) === i)
 let lastFailures = previous ? [...previous.lastFailures] : []
 // The reversible calls taken on a checker's recommendation rather than asked (stopsTheStage): they
 // bind the builder until the owner overrules them at the gate, and no checker asks them again.
@@ -732,7 +732,7 @@ const TESTS_JOB = `This is the tests stage. Make every change to tests/ that thi
 Add no test that repeats another. ${REPEAT_RULE} Before adding a test, search tests/ for one that already pins the outcome it would pin. Where one does, extend it where it can take the new outcome, with a further case of a parametrised test or a further assertion, list the change as the command below reports it (a case added to a module-level list of cases changes support, not the test), and mark it as any changed test that fails before the change is marked. Add a test only where none pins its outcome, and never two that repeat each other. Where the plan names a test to add that would repeat an existing one, extend the existing one instead, and say in its entry which planned test it takes the place of.
 The linter's lists of breaches, in tools/lint/, are no tests: the build deletes their lines, and you leave them. After this stage the build may change no test, so anything the plan's change needs of tests/ is made here. Where the build has already begun and stopped to ask for a test change, the branch carries its commits: add yours on top, and still no production code.
 
-Mark each new test, and each changed test that fails before the change, with @pytest.mark.xfail(strict=True, reason="#${issue}: <what is not yet true>"), the mark, or its reason alone, written out or held in a module-level constant that the same file binds, once, to it: the suite then stays green on every commit, and the test fails loudly the moment it passes unexpectedly. A failing case added to a parametrised test is marked on the case alone, as pytest.param(<values>, marks=pytest.mark.xfail(strict=True, reason="#${issue}: ...")), so that its passing cases do not XPASS; and a test in a class is marked on its own method, never through the class. A test that uses code the plan has not written yet imports it inside the test, so that its file still collects. A test that passes as committed, because it pins behaviour already built or because the build has already made it pass, is left unmarked. Run the tests both ways, as below: with --runxfail each marked test must fail, for the reason the plan gives; without it each marked test must be reported xfailed and each unmarked one must pass, and nothing else in their files may fail. Commit them before any production code the plan adds: as the first commit of this work, unless the plan places them otherwise or the build has already begun.
+Mark each new test, and each changed test that fails before the change, with @pytest.mark.xfail(strict=True, reason="#${issue}: <what is not yet true>"), the mark, or its reason alone, written out or held in a module-level constant that the same file binds, once, to it: the suite then stays green on every commit, and the test fails loudly the moment it passes unexpectedly. A failing case added to a parametrised test is marked on the case alone, as pytest.param(<values>, marks=pytest.mark.xfail(strict=True, reason="#${issue}: ...")), so that its passing cases do not XPASS; and a test in a class is marked on its own method, never through the class. A test that uses code the plan has not written yet imports it inside the test, so that its file still collects. A test that passes as committed, because it pins behaviour already built or because the build has already made it pass, is left unmarked. Run the tests both ways, as below: with --runxfail each marked test must fail, for the reason the plan gives; without it each marked test must be reported xfailed and each unmarked one must pass, and nothing else in their files may fail, save, where the build has already begun, what failed there before your commits: that is the build's to put right, and you leave it. Commit them before any production code the plan adds: as the first commit of this work, unless the plan places them otherwise or the build has already begun.
 
 The workflow keeps the list of every test this work adds, changes, deletes or moves since ${base}, earlier rounds and runs included, and of every fixture, helper, module-level value or file under tests/ that it adds, changes, deletes or moves (support). Where the list already stands, it is given to you below in short, under its labels. Return only what you change in it: in tests[] and support[], each entry you add, and each listed entry whose change or description no longer holds, in full; and in dropped[], the node id of each listed test, and the file::name of each listed support entry, that the branch no longer changes. An entry you do not return stands as it is. With your changes the list must match what ${CHANGED_TESTS(base)} prints, entry for entry, with its node ids, its names and its change for each, the architecture ratchet lists alone excepted: run it before you finish. An import or a patched path that a move rewrites is never a change; one that binds or patches something else is. The owner approves the tests from the list before any code is written, so write each entry in plain terms, as a league manager would follow it:
 - change: added, modified, deleted or moved.
@@ -741,7 +741,7 @@ The workflow keeps the list of every test this work adds, changes, deletes or mo
 - before: for a modified test, what it set up and expected until now; where only its wording or docstring changes, say so.
 - why: for a deleted test, why it goes, and what pins its rule now if anything does; for a moved one, why it moves.
 - criterion: the acceptance criterion it pins, where there is one.
-- alreadyPasses: true for a test left unmarked because it passes already.
+- alreadyPasses: true for a test left unmarked in every case because it passes already.
 Re-describe a listed entry only where its test has changed in meaning or the owner has asked for it, since the owner compares the list with the one they last saw. A label the owner's decisions use names the entry that carries it there, and each such entry is given to you in full.
 Each entry in support[] gives the file and the name as the command prints them, the change, what it now does, and in affects the node ids of the tests that use it.`
 
@@ -904,7 +904,7 @@ const CHANGES = {
 
 const TESTS_CHECK_SCHEMA = {
   type: 'object',
-  required: ['collectionOk', 'collectionDetail', 'tests', 'passing', 'otherFailures', 'uncommitted', 'lockTimedOut', 'environmentProblem', 'changes', 'changesError'],
+  required: ['collectionOk', 'collectionDetail', 'tests', 'passing', 'failures', 'uncommitted', 'lockTimedOut', 'environmentProblem', 'changes', 'changesError'],
   properties: {
     changes: CHANGES,
     changesError: { type: 'string', description: 'empty unless tools/changed_tests.py exited non-zero: what it printed on stderr' },
@@ -915,17 +915,29 @@ const TESTS_CHECK_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        required: ['nodeid', 'failsWithRunxfail', 'realFailure', 'outcomeAsCommitted'],
+        required: ['nodeid', 'outcomes', 'failsWithRunxfail', 'realFailure'],
         properties: {
-          nodeid: { type: 'string' },
-          failsWithRunxfail: { type: 'boolean' },
-          realFailure: { type: 'string', description: 'the one line of the assertion or exception pytest reports under --runxfail, at most 200 characters; empty where it passed' },
-          outcomeAsCommitted: { type: 'string', enum: ['xfailed', 'passed', 'failed', 'xpassed', 'error', 'not run'] },
+          nodeid: { type: 'string', description: 'the test, without a case' },
+          outcomes: { type: 'array', items: { type: 'string', enum: ['xfailed', 'passed', 'failed', 'xpassed', 'error', 'not run'] }, description: 'every different outcome its cases have as committed, each once: xfailed and passed where some are marked and the rest pass' },
+          failsWithRunxfail: { type: 'boolean', description: 'every case reported xfailed as committed fails under --runxfail; false where one passes, or where none is xfailed' },
+          realFailure: { type: 'string', description: 'the one line of the assertion or exception pytest reports for its xfailed case under --runxfail, at most 200 characters; empty where none is xfailed' },
         },
       },
     },
-    passing: { type: 'array', items: { type: 'string' }, description: 'the node id of each test marked alreadyPasses that passed in both steps; every other test goes in tests[]' },
-    otherFailures: { type: 'array', items: { type: 'string' } },
+    passing: { type: 'array', items: { type: 'string' }, description: 'the node id of each test every case of which passed as committed, without a case; every other test goes in tests[]' },
+    failures: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['nodeid', 'reason', 'failedBefore'],
+        properties: {
+          nodeid: { type: 'string', description: 'the case, by its full node id; for a file that does not collect, its path alone' },
+          reason: { type: 'string', description: 'the one line that says why, at most 200 characters' },
+          failedBefore: { type: 'boolean', description: 'true only where the step on what failed before the stage\'s commits is given, and the same case failed in it' },
+        },
+      },
+      description: 'every case that failed, errored or XPASSed as committed, a listed test\'s included, and every file that does not collect; one entry each',
+    },
     uncommitted: { type: 'array', items: { type: 'string' }, description: 'every line git status --porcelain --untracked-files=all prints: work left uncommitted, new files included' },
     environmentProblem: { type: 'string', description: 'empty unless the host, not the code, is at fault' },
   },
@@ -939,8 +951,8 @@ const TESTS_CHECK_SCHEMA = {
 // (#482 slices 2 and 3).
 const withUnmarked = schema => ({
   ...schema,
-  required: [...schema.required, 'unmarkedByBuild'],
-  properties: { ...schema.properties, unmarkedByBuild: { type: 'array', items: { type: 'string' }, description: 'the markersRemoved the step naming it printed, copied exactly; empty where it failed' } },
+  required: [...schema.required, 'unmarkedByBuild', 'unmarkedError', 'stageChanges', 'stageChangesError'],
+  properties: { ...schema.properties, stageChanges: { ...CHANGES, description: 'what tools/changed_tests.py printed in the step on what failed before the stage\'s commits, copied exactly; empty lists where that step was not due or it failed' }, stageChangesError: { type: 'string', description: 'empty unless that run of it exited non-zero: what it printed on stderr' }, unmarkedError: { type: 'string', description: 'empty unless that step\'s run of tools/changed_tests.py exited non-zero: what it printed on stderr' }, unmarkedByBuild: { type: 'array', items: { type: 'string' }, description: 'the markersRemoved the step naming it printed, copied exactly; empty where it failed' } },
 })
 const TESTS_CHECK_SINCE_SCHEMA = {
   ...TESTS_CHECK_SCHEMA,
@@ -1094,7 +1106,7 @@ ${start}${answered}${stage === 'tests' ? listForBuilder() : ''}
 ${BUILDER_RULES}${section('The approved plan', plan)}${handBuiltFor('builder')}${planned('The checks the plan passed', ARGS.checks)}${planned('What a league should see once it lands', ARGS.criteria)}${planned('The owner\'s decisions and answers, which bind you', ARGS.decisions)}${section('Rules cited to you by the product owner and the issue reviewer', citations)}${section(`${PROVISIONAL}: they bind you until the owner overrules them`, provisional)}${section('Open material findings', open)}${section('Failing tests, type errors and other problems from the last round', lastFailures)}`
 }
 
-const TESTS_WRITTEN = 'The tests the builder changed, each under its label, with the scenario and expectation it gives the owner. Name a test by its node id in a finding: a label can change before the gate. One marked alreadyPasses passes already: it is unmarked and must pass. A deleted one is gone, and says why. Every other one is marked xfail(strict=True) and must fail for the reason the plan gives'
+const TESTS_WRITTEN = 'The tests the builder changed, each under its label, with the scenario and expectation it gives the owner. Name a test by its node id in a finding: a label can change before the gate. One marked alreadyPasses passes already: it is unmarked and must pass. One marked madePassByBuild is made to pass by the build, which has begun. One marked partlyMarked has cases that pass and others still marked. A deleted one is gone, and says why. Every other test, and every case still marked of a partlyMarked one, is marked xfail(strict=True) and must fail for the reason the plan gives'
 const SUPPORT_WRITTEN = 'The fixtures, helpers, values and files under tests/ the builder changed, each under its label'
 // The tests stage's lists as a reviewer is given them: in full where it has not seen them, and
 // otherwise each entry new or changed since it last did in full, and the rest in short. An entry is
@@ -1141,19 +1153,47 @@ const summaryAsk = () => {
 
 const productPrompt = (k, questions, testReport, tests, support, whole = false) => `Job 2 — a round of the branch. ${shared(k, 'product', whole)} The specs: ${SPEC_LIST}, and the core specification wherever the work touches core's rules. Answer each business question below by citing a written rule in answers[], or escalate it in escalations[], ${COPY_QUESTION}; where a rule you cite means the work must change, also add a material finding saying what. Pass every engineering question you meet to raised[], untouched. Leave designDocsChanged empty. ${summaryAsk()}${section('The approved plan', plan)}${handBuiltFor('reviewer')}${planned('What a league should see once it lands', ARGS.criteria)}${planned('The owner\'s decisions and answers', ARGS.decisions)}${section('Rules cited so far in this work', citations)}${section(`${PROVISIONAL}: do not ask them again`, provisional)}${priorSection('product')}${section('Business questions from the builder', questions)}${listFor('product', tests, support, whole)}${section('The tester\'s report', testReport)}`
 
-const testsTesterPrompt = (k, tests, since = '') => `You check the tests changed in round ${k} of the tests stage for issue #${issue}, in ${worktree}. You change nothing: no edits, no commits, no installs, and nothing on GitHub.
+// How many of the stage's commits there were when it was first run on the build that follows
+// testsHead: the next is the first it made on top of that build, whose own commits are not in the
+// list. It is carried in the result, with the testsHead it was counted for, since a run carried on
+// from a capped one cannot always tell: after a rebase testsHead is in no list, and counting from the
+// run's own first commit would leave to the build what the stage's earlier run broke. Where it cannot
+// be told, it is null, and no failure is left to the build.
+const sameCommit = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a))
+const stageBegan = (() => {
+  if (stage !== 'tests' || !testsHead) return null
+  const was = previous && previous.stageBegan
+  if (was && sameCommit(was.testsHead, testsHead)) return was
+  const at = commits.findIndex(c => sameCommit(c.sha, testsHead))
+  const count = at >= 0 ? at + 1 : !previous || sameCommit(testsHead, base) ? 0 : previous.status === 'passed' ? previous.commits.length : null
+  if (count === null) log('Where this stage began on the build cannot be told, so every failure counts against it.')
+  return count === null ? null : { testsHead, commits: count }
+})()
+// The branch as it stood before those commits; where the stage has made none since, the branch as it
+// stands, whose every failure is the build's.
+const stageStart = () => {
+  const first = commits[stageBegan.commits]
+  return first ? `${first.sha}^` : 'HEAD'
+}
+
+const testsTesterPrompt = (k, tests, since = '') => `You check the tests changed in round ${k} of the tests stage for issue #${issue}, in ${worktree}. You change nothing: no edits, no commits, no installs, and nothing on GitHub${stageBegan ? '. The one thing you may make is the throwaway checkout the last step names, which you remove again' : ''}.
 
 1. What is committed: list every line git -C ${worktree} status --porcelain --untracked-files=all prints, in uncommitted. The tests must be committed to count.
-2. Collection: pytest tests/ --collect-only -q must exit 0.
-3. The real failures: pytest <every nodeid below> -q --runxfail --tb=short. Each test not marked alreadyPasses must fail; for each, give in realFailure the one line that says why: the assertion or exception pytest reports, at most 200 characters, never the traceback. A test marked alreadyPasses must pass here too.
-4. As committed: pytest <the files holding them> -q -rxX, and give each listed test's outcome. A test not marked alreadyPasses must be reported xfailed, and one marked alreadyPasses must pass. Nothing else in those files may fail, and nothing may XPASS.
-Report every test below, however many there are: list each test marked alreadyPasses that passed in both steps in passing[], by its node id alone, and every other test in tests[], one entry each. Never leave a test out or sum some up for size: a test missing from both counts as not run.
+2. Collection: pytest tests/ --collect-only -q must exit 0. Where it does not, put each file that does not collect in failures[], by its path alone.
+3. As committed: pytest <the files holding the tests below> -q -rpfExX, and note the outcome of every case of each test below. A parametrised test has many cases, and they may differ: some can pass while others are still marked and reported xfailed. A case marked strict that passes is reported as FAILED with [XPASS(strict)]: its outcome is xpassed. Put every case that fails, errors or XPASSes, of a test below or of any other in those files, in failures[], one entry each, never summed up.
+4. The real failures: pytest <each nodeid below with a case step 3 reports xfailed> -q --runxfail --tb=short. Every case step 3 reports xfailed must fail here. For each such test, set failsWithRunxfail false where one of those cases passes, and give in realFailure the one line that says why it fails: the assertion or exception pytest reports, at most 200 characters, never the traceback. Skip this step where step 3 reports none xfailed: pytest given no target runs the whole suite.
+Report every test below, however many there are: list each test every case of which passed in step 3 in passing[], by its node id alone, and every other test in tests[], one entry each, with every different outcome its cases had. Report what you see: whether a test ought to pass or to fail is judged from your report, and not by you. Never leave a test out or sum some up for size: a test missing from both counts as not run.
 5. If anything fails across the board, run df -h /tmp: where it is full or nearly, report environmentProblem. Set lockTimedOut where any run exited 75.
 ${tests.length ? '' : 'Every change this round is a deletion or to support alone, so there is no test to run: skip steps 3 and 4.\n'}6. What the branch changes under tests/: run ${CHANGED_TESTS(base)}, with a Bash timeout of 600000 ms, and copy the head, tests, support and markersRemoved it prints into changes, exactly, leaving nothing out. Where it exits non-zero, put what it printed on stderr in changesError, and leave the lists in changes empty.
 ${since ? `7. What has changed under tests/ since ${since}: run ${CHANGED_TESTS(since)}, with a Bash timeout of 600000 ms, and copy what it prints into changedSince, exactly, leaving nothing out. Where it exits non-zero, put what it printed on stderr in changedSinceError, and leave the lists in changedSince empty.
 ` : ''}
-${testsHead ? `${since ? 8 : 7}. What the build has made pass: run ${CHANGED_TESTS(testsHead, true)}, with a Bash timeout of 600000 ms, and copy the markersRemoved it prints into unmarkedByBuild, exactly. Where it exits non-zero, leave unmarkedByBuild empty and say so in otherFailures.
-` : ''}
+${testsHead ? `${since ? 8 : 7}. What the build has made pass: run ${CHANGED_TESTS(testsHead, true)}, with a Bash timeout of 600000 ms, and copy the markersRemoved it prints into unmarkedByBuild, exactly. Where it exits non-zero, put what it printed on stderr in unmarkedError, and leave unmarkedByBuild empty.
+${stageBegan ? `${since ? 9 : 8}. What failed before this stage's own commits, only where failures[] holds anything: the build is unfinished, and what it has yet to put right is not this stage's to answer for. First list what this stage has changed: run ${CHANGED_TESTS(stageStart())}, with a Bash timeout of 600000 ms, and copy the head, tests, support and markersRemoved it prints into stageChanges, exactly. Where it exits non-zero, put what it printed on stderr in stageChangesError, and leave the lists in stageChanges empty. Then make a throwaway checkout of the branch as it stood before those changes:
+
+    git -C ${worktree} worktree remove --force ${worktree}-before 2>/dev/null; git -C ${worktree} worktree add --detach ${worktree}-before ${stageStart()}
+
+In it, run pytest <the files of every entry in failures[] that exist there> -q -rpfExX, as below but with cd ${worktree}-before in place of cd ${worktree}. A test stageChanges gives as moved stood there under its from: run that file, and look for its cases under that id. Set failedBefore true on each entry whose case, or whose file, failed there too, and false on every other: a case that passed there, was xfailed there or was not there at all. Then remove it, however the run ended: git -C ${worktree} worktree remove --force ${worktree}-before.
+` : 'Set failedBefore false on every failure, and leave stageChanges and stageChangesError empty.\n'}` : ''}
 Name any log file /tmp/work-issue-${issue}-tests-r${k}-<step>.log.
 
 ${RUN_PYTEST}${section('The tests the builder changed, to run in steps 3 and 4 (a deleted test is not among them)', tests)}`
@@ -1267,6 +1307,12 @@ const labelled = (tests, support) => {
   }
 }
 
+// The change tools/changed_tests.py printed for an entry, as the tester copied it. The tool gives where
+// an entry came from for a move and for nothing else, so an entry that carries it is a move whatever
+// the copy calls it: copying some four hundred entries, the tester twice called the same four moves
+// modified, and the round could not pass (#1233).
+const changeOf = x => filled(x.from) ? 'moved' : x.change
+
 // The builder's lists against what tools/changed_tests.py prints. The owner approves the tests
 // from the lists, so a change they leave out is a change nobody approved, and one they describe
 // without its scenario is a change approved blind.
@@ -1279,8 +1325,8 @@ const listProblems = (t, tests, support) => {
     const theirs = new Map(found.map(x => [keyOf(x), x]))
     for (const [key, x] of theirs) {
       const w = mine.get(key)
-      if (!w) problems.push(`${key} is ${x.change} on the branch, but ${where} does not list it`)
-      else if (w.change !== x.change) problems.push(`${key} is listed as ${w.change}, but the branch has it ${x.change}`)
+      if (!w) problems.push(`${key} is ${changeOf(x)} on the branch, but ${where} does not list it`)
+      else if (w.change !== changeOf(x)) problems.push(`${key} is listed as ${w.change}, but the branch has it ${changeOf(x)}`)
     }
     for (const [key, w] of mine) if (!theirs.has(key)) problems.push(`${key} is listed as ${w.change}, but the branch does not change it`)
   }
@@ -1339,7 +1385,7 @@ const gateReport = (test, summaryText) => {
           ...field('From', from ? `\`${from}\`` : ''),
           ...field(g.change === 'deleted' ? 'Why it goes' : 'Why', t.why),
           ...field('Criterion', t.criterion),
-          ...(t.alreadyPasses ? ['  - *Passes already:* left unmarked'] : t.madePassByBuild ? ['  - *Passes already:* the build has made it pass'] : []),
+          ...(t.alreadyPasses ? ['  - *Passes already:* left unmarked'] : t.partlyMarked ? ['  - *Passes already in part:* some of its cases pass, and the rest are marked'] : t.madePassByBuild ? ['  - *Passes already:* the build has made it pass'] : []),
         )
       }
     }
@@ -1365,32 +1411,68 @@ const gateReport = (test, summaryText) => {
   return `${lines.join('\n')}\n`
 }
 
+// What a test's cases did as committed, each different outcome once, by the tester's report; none
+// where the tester did not report it. A test it gave an entry for each case is read from them all.
+const entriesOf = (t, nodeid) => t.tests.filter(r => bareId(r.nodeid) === bareId(nodeid))
+const outcomesOf = (t, nodeid) => {
+  const entries = entriesOf(t, nodeid)
+  return entries.length ? [...new Set(entries.flatMap(x => x.outcomes))] : (t.passing || []).some(id => bareId(id) === bareId(nodeid)) ? ['passed'] : []
+}
+
+// A test is judged by its cases, which may differ: some can pass while others are still marked, as
+// where the build has made only some of them pass, or the stage adds a marked case to a test that
+// passes. Judged whole, such a test could only be wrong, and a stage run again during a build was
+// capped for it (#1233). A case passes or is marked, a marked one fails in earnest, and a test with
+// none marked passes already for a reason the list gives.
+//
+// Once the build has begun, a failure that was there before the stage's own commits is the build's to
+// put right, and the build's own tester finds it again: it is left out of the problems, and returned
+// as leftForBuild. Counting it held the stage to a build nobody had finished (#1233).
+//
+// Never a test the stage itself has added or changed since, nor one that uses support it has: the
+// stage often runs because the build broke that very test, which then failed before whatever the
+// stage has made of it, and the build may not change it again. One only moved is as it was. Where
+// what the stage changed is not known, nothing is left out.
+const changedByStage = t => {
+  if (filled(t.stageChangesError) || !t.stageChanges || !filled(t.stageChanges.head)) return null
+  const changed = list => list.filter(x => changeOf(x) !== 'moved')
+  const support = new Set(changed(t.stageChanges.support).map(supportKey))
+  return new Set([
+    ...changed(t.stageChanges.tests).map(x => x.nodeid),
+    ...supportWritten.filter(x => support.has(supportKey(x))).flatMap(x => x.affects || []),
+  ].map(bareId))
+}
+const leftForBuild = t => {
+  const own = stageBegan && t ? changedByStage(t) : null
+  return own ? t.failures.filter(f => f.failedBefore && !own.has(bareId(f.nodeid))) : []
+}
 const testsProblems = t => {
   if (t === undefined) return ['no test is changed yet']
   if (!t) return ['the tester returned nothing']
   const problems = hostProblem(t) ? [`the host: ${hostProblem(t)}`] : []
-  if (!t.collectionOk) problems.push(`the suite does not collect: ${t.collectionDetail}`)
-  const passing = new Set((t.passing || []).map(bareId))
+  if (!t.collectionOk && !t.failures.some(f => !f.nodeid.includes('::'))) problems.push(`the suite does not collect: ${t.collectionDetail}`)
+  const left = new Set(leftForBuild(t))
+  // A file the build has left unable to collect runs none of its tests.
+  const uncollected = new Set([...left].map(f => f.nodeid).filter(id => !id.includes('::')))
+  const own = uncollected.size ? changedByStage(t) : null
   for (const w of written) {
-    if (w.change === 'deleted') continue
-    const x = t.tests.find(r => r.nodeid === w.nodeid)
-    if (!x && !passing.has(bareId(w.nodeid))) { problems.push(`${w.nodeid} was not run by the tester`); continue }
-    if (!x && !(w.alreadyPasses || w.madePassByBuild)) { problems.push(`${w.nodeid} was reported as passing already, but it must fail until the change is built`); continue }
-    if ((w.alreadyPasses || w.madePassByBuild) && !x) continue
-    if (w.alreadyPasses || w.madePassByBuild) {
-      if (x.outcomeAsCommitted !== 'passed') problems.push(`${w.nodeid} pins behaviour already built, so it must pass, but was ${x.outcomeAsCommitted}`)
-      continue
-    }
-    if (!x.failsWithRunxfail) problems.push(`${w.nodeid} passes already under --runxfail, so it pins nothing yet`)
-    if (x.outcomeAsCommitted !== 'xfailed') problems.push(`${w.nodeid} is ${x.outcomeAsCommitted} as committed, not xfailed`)
+    if (w.change === 'deleted' || (uncollected.has(fileOf(w.nodeid)) && !own.has(bareId(w.nodeid)))) continue
+    const outcomes = outcomesOf(t, w.nodeid)
+    if (!outcomes.length || outcomes.includes('not run')) { problems.push(`${w.nodeid} was not run by the tester`); continue }
+    const wrong = outcomes.filter(o => !['passed', 'xfailed'].includes(o))
+    if (wrong.length && !t.failures.some(f => bareId(f.nodeid) === bareId(w.nodeid))) problems.push(`${w.nodeid} is ${wrong.join(' and ')} as committed, and the tester gives no reason`)
+    if (outcomes.includes('xfailed')) {
+      if (entriesOf(t, w.nodeid).some(x => x.outcomes.includes('xfailed') && !x.failsWithRunxfail)) problems.push(`${w.nodeid} has a marked case that passes already under --runxfail, so it pins nothing yet`)
+    } else if (!wrong.length && !(w.alreadyPasses || w.madePassByBuild)) problems.push(`${w.nodeid} passes already, so it pins nothing yet`)
   }
-  return [...problems, ...listProblems(t, written, supportWritten), ...t.otherFailures, ...t.uncommitted.map(u => `not committed: ${u}`)]
+  if (filled(t.unmarkedError)) problems.push(`tools/changed_tests.py could not list what the build has made pass: ${t.unmarkedError}`)
+  return [...problems, ...listProblems(t, written, supportWritten), ...t.failures.filter(f => !left.has(f)).map(f => `${f.nodeid}: ${f.reason}`), ...t.uncommitted.map(u => `not committed: ${u}`)]
 }
 
 // A builder with no test changed yet has nothing for the tester to check. The tester is given each
-// test's node id, change and whether it passes already, which is all it runs from. The tester runs no
-// deleted test, and runs none at all where every change is a deletion: an empty list of targets
-// would be the whole suite.
+// test's node id, which is all it runs from, and says what each of its cases did: what each ought to
+// do is testsProblems' to judge. The tester runs no deleted test, and runs none at all where every
+// change is a deletion: an empty list of targets would be the whole suite.
 //
 // Where a reviewer has seen the list before and commits have been made since, the tester also lists
 // what has changed under tests/ since the earlier of the two reviewers last saw it: from the base
@@ -1417,7 +1499,7 @@ const reviewTests = async (k, questions, built) => {
   const earliest = known && seenAt.length ? Math.min(...seenAt) : undefined
   const since = !seenAt.length || earliest === commits.length ? '' : earliest ? commits[earliest - 1].sha : base
   const test = written.length || supportWritten.length
-    ? await send(testsTesterPrompt(k, run.map(w => ({ nodeid: w.nodeid, change: w.change, ...(w.alreadyPasses || w.madePassByBuild ? { alreadyPasses: true } : {}) })), since), { ...settingsFor('tester'), label: `tests:r${k}:tester`, phase: 'Review', schema: (testsHead ? withUnmarked : x => x)(since ? TESTS_CHECK_SINCE_SCHEMA : TESTS_CHECK_SCHEMA) })
+    ? await send(testsTesterPrompt(k, run.map(w => w.nodeid), since), { ...settingsFor('tester'), label: `tests:r${k}:tester`, phase: 'Review', schema: (testsHead ? withUnmarked : x => x)(since ? TESTS_CHECK_SINCE_SCHEMA : TESTS_CHECK_SCHEMA) })
     : undefined
   if (test === undefined) log(`Round ${k}: no test is changed yet, so the tester is not sent out.`)
   const nothing = { tests: new Set(), support: new Set() }
@@ -1428,6 +1510,9 @@ const reviewTests = async (k, questions, built) => {
   markMadePass(test)
   const problems = testsProblems(test)
   const report = compactTest(test, problems)
+  const left = leftForBuild(test)
+  if (stageBegan && test && test.failures.length && !changedByStage(test)) log(`Round ${k}: what this stage changed is not known, so every failure counts against it${filled(test.stageChangesError) ? `: ${test.stageChangesError}` : '.'}`)
+  if (left.length) log(`Round ${k}: ${left.length} failure(s) were there before this stage's commits, and are left for the build.`)
   const skipIssue = issueIdle && (skipKnown || !test || !!hostProblem(test) || problems.length > 0)
   if (skipIssue) log(`Round ${k}: the issue reviewer has nothing open and the round cannot pass, so it is not sent out.`)
   const [issueResult, productResult] = await parallel([
@@ -1452,15 +1537,24 @@ const reviewTests = async (k, questions, built) => {
 // now: at Gate 2 it failed as the plan said, marked strict, so it passes only unmarked, and only
 // because the change it pins is built. A marker the tool could not read, as one a helper put on a
 // test's cases, left such a test flagged as pinning nothing (#482 slice 4).
+//
+// A test with a case still marked does not pass already, whatever its entry says: where others of its
+// cases pass it is partlyMarked, and where none does, as where this stage marked it again, the build
+// has not made it pass.
 const markMadePass = t => {
-  if (!t || !testsHead) return
+  if (!t) return
   const unmarked = new Set((t.unmarkedByBuild || []).map(bareId))
   const touched = new Set([...adjusted.map(a => bareId(a.target)), ...pinned.map(a => bareId(a.nodeid))])
   const approved = new Set(shown ? shown.tests.filter(e => e.change !== 'deleted').map(e => bareId(e.nodeid)) : [])
   for (const w of written) {
     const key = bareId(w.nodeid)
-    const passed = t.tests.some(r => bareId(r.nodeid) === key && r.outcomeAsCommitted === 'passed')
-    if (unmarked.has(key) || (passed && (touched.has(key) || (approved.has(key) && !w.alreadyPasses)))) w.madePassByBuild = true
+    const outcomes = outcomesOf(t, key)
+    const passed = outcomes.length > 0 && outcomes.every(o => o === 'passed')
+    const marked = outcomes.includes('xfailed')
+    w.partlyMarked = (marked && outcomes.includes('passed')) || undefined
+    if (marked) w.alreadyPasses = undefined
+    if (marked && !w.partlyMarked) w.madePassByBuild = undefined
+    else if (testsHead && (unmarked.has(key) || (passed && (touched.has(key) || (approved.has(key) && !w.alreadyPasses))))) w.madePassByBuild = true
   }
 }
 
@@ -1471,8 +1565,9 @@ const markMadePass = t => {
 const firstLine = v => (String(v || '').split('\n').find(l => l.trim()) || '').trim().slice(0, 300)
 const compactTest = (t, problems) => !t ? t : {
   problems,
-  passingAsExpected: (t.passing || []).length,
-  tests: t.tests.map(x => ({ nodeid: x.nodeid, outcome: x.outcomeAsCommitted, failsWithRunxfail: x.failsWithRunxfail, failure: firstLine(x.realFailure) })),
+  passing: (t.passing || []).length,
+  ...(leftForBuild(t).length ? { failedBeforeThisStage: { note: 'left for the unfinished build to put right: not a finding here', tests: leftForBuild(t).map(f => f.nodeid) } } : {}),
+  tests: t.tests.map(x => ({ nodeid: x.nodeid, outcomes: x.outcomes, failsWithRunxfail: x.failsWithRunxfail, failure: firstLine(x.realFailure) })),
 }
 
 // The host, not the code: what the tester reports as such, and a lock flock gave up on.
@@ -1492,13 +1587,13 @@ const unapprovedTestChanges = t => {
   // never one, whatever the builder lists. And it counts only from the Gate 2 it was made after: once
   // the owner approves the tests again, a later change to the same test is listed afresh.
   const listed = new Set(adjusted.filter(a => a.since === testsHead).map(a => bareId(a.target)))
-  const adjustedOnly = (x, key) => x.change === 'modified' && listed.has(key)
+  const adjustedOnly = (x, key) => changeOf(x) === 'modified' && listed.has(key)
   // A pinning test is only ever added, and counts only where it names a material finding (#892).
   const pinning = new Set(pinned.filter(a => a.since === testsHead && ledger.get(a.finding) && ledger.get(a.finding).material).map(a => bareId(a.nodeid)))
-  const pinnedOnly = (x, key) => x.change === 'added' && pinning.has(key)
+  const pinnedOnly = (x, key) => changeOf(x) === 'added' && pinning.has(key)
   return [
-    ...t.changes.tests.filter(x => !adjustedOnly(x, bareId(x.nodeid)) && !pinnedOnly(x, bareId(x.nodeid))).map(x => `${x.nodeid} is ${x.change} ${since}`),
-    ...t.changes.support.filter(x => !adjustedOnly(x, supportKey(x))).map(x => `${supportKey(x)} is ${x.change} ${since}`),
+    ...t.changes.tests.filter(x => !adjustedOnly(x, bareId(x.nodeid)) && !pinnedOnly(x, bareId(x.nodeid))).map(x => `${x.nodeid} is ${changeOf(x)} ${since}`),
+    ...t.changes.support.filter(x => !adjustedOnly(x, supportKey(x))).map(x => `${supportKey(x)} is ${changeOf(x)} ${since}`),
   ]
 }
 
@@ -1867,7 +1962,7 @@ return {
   summary,
   tests: written,
   support: supportWritten,
-  ...(stage === 'tests' ? { shown, counts: counts(), report, listSeen } : {}),
+  ...(stage === 'tests' ? { shown, counts: counts(), report, listSeen, stageBegan, leftForBuild: leftForBuild(lastTest) } : {}),
   lastTest,
   lastFailures,
   openMaterial: [...ledger.values()].filter(materialPending),
