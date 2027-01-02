@@ -202,6 +202,18 @@ async def _channel(bot: LeagueBot, channel_id: int) -> discord.TextChannel | Non
     return as_text_channel(found)
 
 
+def _on_its_queue(
+    run: Callable[[StepContext], Awaitable[StepResult]]
+) -> Callable[[StepContext], Awaitable[StepResult]]:
+    """*run*, its result naming the queue of its post, so that the save recording it compares that
+    queue's posts alone: a post's job writes only what is about its own post."""
+
+    async def _run(ctx: StepContext) -> StepResult:
+        return replace(await run(ctx), touches=(_queue(ctx.payload),))
+
+    return _run
+
+
 def _standing_issue(records: Sequence[PostRecord]) -> PostRecord | None:
     """The last issue of *records*, oldest first, that is not waiting, where it is up."""
     last = next(
@@ -231,25 +243,29 @@ class Poster:
         `deletion_to_record` gives, and `COMPARE` with nothing."""
         return (
             PostJob(
-                kind=Work.PUT_UP.value, before=self._mark_waiting, run=self._put_up,
+                kind=Work.PUT_UP.value, before=self._mark_waiting,
+                run=_on_its_queue(self._put_up),
                 record=self._record_put_up, discarded=self._discarded_put_up,
                 name=_named(Work.PUT_UP), queue=_queue,
                 called=_called, doing=_doing("posting"), place=_place,
                 due_at=_due,
             ),
             PostJob(
-                kind=Work.MOVE.value, before=self._mark_moving, run=self._move,
+                kind=Work.MOVE.value, before=self._mark_moving,
+                run=_on_its_queue(self._move),
                 record=self._record_move, discarded=self._discarded_put_up,
                 name=_named(Work.MOVE), queue=_queue,
                 called=_called, doing=_doing("moving"), place=_place, due_at=_due,
             ),
             PostJob(
-                kind=Work.EDIT.value, run=self._edit, record=self._record_edit, holds_up=False,
+                kind=Work.EDIT.value, run=_on_its_queue(self._edit), record=self._record_edit,
+                holds_up=False,
                 name=_named(Work.EDIT), queue=_queue,
                 called=_called, doing=_doing("editing"), place=_place, due_at=_due,
             ),
             PostJob(
-                kind=Work.TAKE_DOWN.value, before=self._mark_coming_down, run=self._take_down,
+                kind=Work.TAKE_DOWN.value, before=self._mark_coming_down,
+                run=_on_its_queue(self._take_down),
                 record=self._record_take_down, discarded=self._discarded_take_down,
                 holds_up=False, deletes=True, name=_named(Work.TAKE_DOWN), queue=_queue,
                 called=_called, doing=_doing("deleting"), place=_place,
