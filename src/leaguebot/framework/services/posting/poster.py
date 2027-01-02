@@ -1205,7 +1205,11 @@ def _in_order(message_ids: Sequence[int]) -> bool:
 
 def _took_nothing(error: BaseException) -> bool:
     """Whether Discord is known to have taken no message: it answered with a refusal, or no
-    connection to it was made, so that nothing was sent."""
+    connection to it was made, so that nothing was sent.
+
+    discord.py retries a server error by itself within one send. Where Discord took the message but
+    answered so, and the next try could not connect, this reads it as never sent, and no line warns
+    of a second copy. It takes two faults in one send, and is accepted as rare."""
     if isinstance(error, discord.HTTPException):
         return 400 <= error.status < 500
     return isinstance(error, (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError))
