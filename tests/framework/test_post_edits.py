@@ -309,3 +309,41 @@ async def test_a_message_an_edit_adds_out_of_its_place_is_put_back_in_order(
     assert [each[:4] for each in standing(posting_env.pro)] == ["No 2", "bbbb", "cccc"]
     [record] = await post_rows(posting_env)
     assert record["message_ids"] == [message.id for message in posting_env.pro.posted]
+
+
+@pytest.mark.parametrize("deleted", [
+    pytest.param(True, id="its message deleted by hand"),
+    pytest.param(False, id="the edit refused"),
+])
+async def test_a_message_an_edit_added_and_could_not_delete_is_removed_by_the_next_try(
+    posting_env, deleted,  # noqa: F811
+):
+    """A bulletin's picture cannot be drawn at an edit, so it becomes text in three messages: two
+    are added, the edit of the one that was up then fails, and Discord refuses to delete the two.
+    Once it allows it, the next try deletes them before anything else. Where the first message had
+    been deleted by hand the post is then recorded as gone and nothing is left; else it stands in
+    three messages, once each."""
+    world = Bulletins(picture="drawn")
+    await _up(posting_env, world, words=LONG)
+    world.picture = RuntimeError("no rasteriser")
+    if deleted:
+        posting_env.pro.posted.clear()
+    else:
+        posting_env.pro.fails_edit = missing_access()
+    posting_env.pro.fails_delete = missing_access()
+    await save_bulletin(posting_env, words=LONG, number=2)
+    await run_queue(posting_env.bot)
+    assert await states(posting_env) == ["UP"]
+    assert await stopped_job(posting_env.db_path, PRO) is not None
+    assert await asked(posting_env) == [("edit", "round:3")]
+
+    posting_env.pro.fails_edit = posting_env.pro.fails_delete = None
+    posting_env.clock.advance(minutes=10)
+    await run_queue(posting_env.bot)
+
+    assert await asked(posting_env) == []
+    assert await states(posting_env) == (["GONE"] if deleted else ["UP"])
+    assert [each[:4] for each in standing(posting_env.pro)] == (
+        [] if deleted else ["No 2", "bbbb", "cccc"])
+    [record] = await post_rows(posting_env)
+    assert record["message_ids"] == [each.id for each in posting_env.pro.posted]

@@ -709,6 +709,7 @@ class Poster:
         async with get_connection(ctx.db_path) as db:
             kind, records, answer = await self._looked(db, ctx)
         if not isinstance(answer, Wanted) or Work.EDIT not in work_for(records, answer):
+            await self._remove_kept(ctx, dict(ctx.kept or {}))
             return _saying_it_may_stand(ctx, StepResult(result={"dropped": True}))
         up = edited(records)
         assert up is not None  # or no edit is owed
@@ -720,6 +721,8 @@ class Poster:
         kept = dict(ctx.kept or {})
         kept["tags"] = dict(kept.get("tags") or {})
         kept["under"] = under = _doubted(ctx)
+        await self._remove_kept(ctx, kept)
+        kept.pop("new", None)
         channel: discord.TextChannel | None = None
         places: list[int] = []
         missed: list[str] = []
@@ -731,7 +734,10 @@ class Poster:
             try:
                 ids, surplus, lines = await self._change(
                     ctx, kind, channel, up.message_ids, facts, kept, places, missed, drawn)
-            except discord.NotFound:
+            except discord.NotFound as error:
+                # With a message it added still standing, it is not done: the next try removes it.
+                if left_standing(error):
+                    raise
                 return _found_gone(called, up.id, await _still_there(channel, up.message_ids))
             left, failures = await delete_several(
                 channel, surplus, now=ctx.now, one=delete_standing, together=delete_standings)
@@ -742,6 +748,9 @@ class Poster:
             _new_tags(kept, places if answered is None else places[:answered])
             if answered is not None and answered < len(places) and not _refused(error):
                 under.setdefault(str(places[answered]), facts)
+            kept["new"] = left_standing(error).get("new", [])
+            if channel is not None:
+                kept["channel_id"] = channel.id
             raise self._failed(
                 error, channel, f"{called} could not be edited", kept,
                 notice=(
