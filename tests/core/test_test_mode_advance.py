@@ -1472,10 +1472,6 @@ async def test_an_advanced_deadline_places_the_reserves_on_every_answer_held(tmp
 # A round whose every session was entered as not held (#439, slice 8, Part E)
 # ---------------------------------------------------------------------------
 
-_NO_RECORD = pytest.mark.xfail(
-    strict=True, reason="#1206: no record of weather's posts is kept yet")
-
-
 async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_was_not_held(
     tmp_path,
 ):
@@ -1587,14 +1583,15 @@ def _kept_round_jobs() -> MagicMock:
     return round_jobs
 
 
-@_NO_RECORD
+@pytest.mark.xfail(
+    strict=True, reason="#1206: a called-off round is offered only the steps that keep a timer")
 async def test_advance_offers_a_called_off_round_s_notices_in_their_turn(tmp_path):
-    """Test mode, weather, attendance and results on. Division 1's round 3 (1 June) was called off
-    with nothing posted for it, and the scheduler holds its check-in call (25 May). Read on 20 May,
-    advance offers the check-in call (5); once its notice is given and its job gone, Phase 1 (1), in
-    whose place weather's note goes, though it has no timer; once the note is up, the round's start
-    (4); once the results and standings notes are recorded, the taking down of weather's note (8);
-    once that is down, nothing."""
+    """Test mode, weather, attendance and results on, and Division 1's forecast channel set. Its
+    round 3 (1 June) was called off with nothing posted for it, and the scheduler holds its check-in
+    call (25 May). Read on 20 May, advance offers the check-in call (5); once its notice is given and
+    its job gone, Phase 1 (1), in whose place weather's note goes, though it has no timer; once the
+    note is up, the round's start (4); once the results and standings notes are recorded, the taking
+    down of weather's note (8); once that is down, nothing."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
     from tests.support.pending_steps_hook import pending_steps_read
 
@@ -1613,6 +1610,7 @@ async def test_advance_offers_a_called_off_round_s_notices_in_their_turn(tmp_pat
             await db.execute(sql, values)
             await db.commit()
 
+    await _write("UPDATE divisions SET forecast_channel_id = 21 WHERE id = ?", DIVISION_ID)
     offered = [await _next()]
     await _write("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", ROUND_ID)
     round_jobs.get_pending_advance_jobs.return_value = []
