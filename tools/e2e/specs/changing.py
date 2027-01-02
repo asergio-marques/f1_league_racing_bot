@@ -26,6 +26,22 @@ def asks_about(*names: str) -> Text:
     return check
 
 
+def is_up(*called: str) -> str:
+    """How a reply ends once the weather posts *called* that followed it are up."""
+    names = " and ".join([", ".join(called[:-1]), called[-1]] if len(called) > 1 else called)
+    return f"\n\n✅ Saved, and {names} {'are' if len(called) > 1 else 'is'} posted."
+
+
+def ending(check: Text, ends: str) -> Text:
+    """A check that a reply ends with *ends*, and is before that as *check* has it."""
+    def both(text: str) -> list[str]:
+        if not text.endswith(ends):
+            return [f"does not end with {ends!r}"]
+        told = text.removesuffix(ends)
+        return check(told) if callable(check) else [] if told == check else [f"says {told!r} and not {check!r}"]
+    return both
+
+
 class Changing(Season, SettingUp):
     """A season that is changed while it runs."""
 
@@ -39,21 +55,23 @@ class Changing(Season, SettingUp):
 
     async def confirm_it(
         self, step: Step, question: Message, button: str, reply: Text | Said, *, log: Sequence[Text],
-        jobs: Sequence[Notices] = (), caused: str = "", log_in_any_order: bool = True, **expected: Any,
+        jobs: Sequence[Notices] = (), caused: str = "", log_in_any_order: bool = True, up: str = "", **expected: Any,
     ) -> Seen:
         """Press *button* on the *question*, which closes, and is answered *reply*. The pictures this draws bring the
-        notices of the *jobs*, one entry of the log for each, for the change *caused*."""
+        notices of the *jobs*, one entry of the log for each, for the change *caused*. The reply ends by saying that
+        the weather post named *up* is posted, where one is."""
         await step.press(question, button)
         if jobs:
             assert isinstance(reply, str)
-            reply = Said(all_of(jobs).after(reply), goes_on=True)
+            told = all_of(jobs).after(reply)
+            reply = Said(ending(told, is_up(up)) if up else told, goes_on=True)
         seen = await step.expect(
             replies=[reply], changed=[(question, CONFIRMED)],
             log=[*log, *(job.entry(f"{self.you} | {caused}") for job in jobs)], log_in_any_order=log_in_any_order,
             **expected,
         )
         if jobs:
-            step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+            step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log, ends=is_up(up) if up else "")
         return seen
 
     async def keep(self, step: Step, question: Message, what: str) -> None:
@@ -76,8 +94,8 @@ class Changing(Season, SettingUp):
         self, step: Step, round_: Round, question: Message, *beneath: str, invalidated: str = "",
     ) -> None:
         """Go through with the *question* whether to amend *round_*, as it stands before: its calendar is posted again. A
-        call that is up is taken down, and its forecast gives way to the notice that it is *invalidated*. The log has the
-        lines *beneath* the round's own."""
+        call that is up is taken down, and the notice that its forecast is *invalidated* goes up before that comes down.
+        The log has the lines *beneath* the round's own."""
         division = round_.division
         calendar, before = round_.here("calendar"), self.standing(round_.here("calendar"))
         calls, forecasts = (self.standing(round_.here(what)) if invalidated else [] for what in ("rsvp", "weather"))
@@ -90,11 +108,11 @@ class Changing(Season, SettingUp):
             log=[self.success("/round amend", f"round {round_.number} in **{division}**", *beneath)],
             jobs=[self.calendar_notices(division, step.number)], caused=f"`/round amend` of round {round_.number}",
             posts=posts, deleted=[*calls, *forecasts, *before],
+            up=f"the invalidation notice of round {round_.number} in **{division}**" if invalidated else "",
         )
-        step.check_order(
-            deleted(calls), deleted(forecasts), posted(seen.posts.get(round_.here("weather"), [])),
-            posted(seen.posts.get(calendar, [])), deleted(before),
-        )
+        # The weather's posts are work of the division's own, beside the amendment's.
+        step.check_order(deleted(calls), posted(seen.posts.get(calendar, [])), deleted(before))
+        step.check_order(posted(seen.posts.get(round_.here("weather"), [])), deleted(forecasts))
 
     @staticmethod
     def called_off(round_: Round, says: str) -> Said:
@@ -116,6 +134,7 @@ class Changing(Season, SettingUp):
             asks_about(f"round {number} of **{division}**"), f"🗑️ Cancel round {number}",
             f"✅ Round **{number}** in **{division}** cancelled.",
             [self.success("/round cancel", *round_.lines, *beneath)], notices,
+            f"the cancellation note of round {number} in **{division}**",
         )
 
     async def cancel_division(self, step: Step, division: str, *beneath: str, notices: Sequence[tuple[str, Said]] = ()) -> None:
@@ -124,15 +143,16 @@ class Changing(Season, SettingUp):
             step, division, f"/division cancel name:{division}", asks_about(f"**{division}**"), "🗑️ Cancel the division",
             f"✅ Division **{division}** cancelled.",
             [self.success("/division cancel", f"division: {division}", *beneath)], notices,
+            f"the division cancellation note of **{division}**",
         )
 
     async def _cancel(
         self, step: Step, division: str, line: str, question: Text, button: str, reply: str, log: Sequence[Text],
-        notices: Sequence[tuple[str, Said]],
+        notices: Sequence[tuple[str, Said]], note: str,
     ) -> None:
         """Run the command *line* and go through with its *question*. The calendar and the tables of *division* are posted
         again (`redrawn`), and each of the *notices* goes up in the division's channel for what it is given with, where
-        whatever stood is deleted after it."""
+        whatever stood is deleted after it. The reply names the weather's *note* where it is among them."""
         asked = await self.ask(step, line, question, button)
         jobs, posts, old = self.redrawn(division, step.number)
         tier = self.story.rounds_of(division, step.number)[0].tier
@@ -142,6 +162,7 @@ class Changing(Season, SettingUp):
             step, asked, button, reply, log=log, jobs=jobs, caused=f"`/{line[1:].split(' ')[0]} cancel`",
             posts={**posts, **{channel: [said] for channel, said in told.items()}},
             deleted=[*old, *(each for messages in gone.values() for each in messages)],
+            up=note if any(what == "weather" for what, _said in notices) else "",
         )
         self.check_replaced_by(step, old, seen)
         for channel, messages in gone.items():
@@ -172,8 +193,8 @@ class Changing(Season, SettingUp):
         told = all_of(jobs).after("✅ Season cancelled.")
 
         def says_so(text: str) -> list[str]:
-            ends = f"\n\n{RELOAD}"
-            return told(text.removesuffix(ends)) if text.endswith(ends) else [f"does not end with {ends!r}"]
+            notes = is_up(*(f"the season cancellation note of **{division}**" for division in DIVISIONS))
+            return ending(told, f"\n\n{RELOAD}{notes}")(text)
         await step.press(question, "🗑️ Cancel the season")
         seen = await step.expect(
             replies=[Said(says_so, goes_on=True)], changed=[(question, CONFIRMED)], posts=posts, deleted=old,

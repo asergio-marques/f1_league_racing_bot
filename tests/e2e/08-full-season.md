@@ -2045,7 +2045,7 @@ scores it.
 
     **Expect:**
     - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 3** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
-    - **Posts** (`#d1-weather`): the mystery notice, a picture with **no text**: no role is
+    - **Posts** (`#d1-weather`): the mystery notice, silently, a picture with **no text**: no role is
       mentioned, the conditions being unknown to everyone. As text, which is a failure here:
       ```
       🏁 **Weather Forecast**

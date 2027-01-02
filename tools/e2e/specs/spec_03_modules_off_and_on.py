@@ -86,7 +86,8 @@ class ModulesOffAndOn(Changing):
             await self.withdraw(
                 step, "weather",
                 "✅ Weather module disabled. All scheduled weather jobs have been cancelled.\n"
-                "The forecasts still posted will be replaced by a note that they are no longer valid.",
+                "The forecasts still posted will be replaced by a note that they are no longer valid.\n\n"
+                f"✅ Saved, and the note that the forecasts of **{ONE}** are withdrawn is posted.",
                 "Forecasts withdrawn",
                 f"📢 **Weather Forecasts Withdrawn: {ONE}**\n"
                 "The weather module has been switched off. The forecasts posted here are no longer valid, and no further "

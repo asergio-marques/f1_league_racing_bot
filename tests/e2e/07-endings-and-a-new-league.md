@@ -92,10 +92,12 @@ every division before it records the season's end (`cancellation_changes`, `seas
    **Expect:**
    - **Reply:** `✅ Season cancelled.`, followed, where a picture drew with notices, by a blank line
      and a `⚠️ **Image notices**` section naming each attendance sheet, standings table and calendar
-     with its notices, and last, after a blank line, the reload notice, the cancellation having
-     swapped `/driver` and `/signup` back:
+     with its notices; then, after a blank line, the reload notice, the cancellation having
+     swapped `/driver` and `/signup` back; and last, after another, that weather's notes are up:
      ```
      🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
+
+     ✅ Saved, and the season cancellation note of **Division 1** and the season cancellation note of **Division 2** are posted.
      ```
    - **Posts**, for each division in turn, Division 1 then Division 2 (`N` being its number):
      - `#dN-rsvp`:

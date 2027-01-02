@@ -94,8 +94,10 @@ deleted. Weather cannot be switched back on while the season runs, so nothing co
      ```
      ✅ Weather module disabled. All scheduled weather jobs have been cancelled.
      The forecasts still posted will be replaced by a note that they are no longer valid.
+
+     ✅ Saved, and the note that the forecasts of **Division 1** are withdrawn is posted.
      ```
-     The second line is there because the Phase 1 forecast of step 3 still stands.
+     The last two lines are there because the Phase 1 forecast of step 3 still stands.
    - **Log**, two lines, the second once the queue has run the withdrawal:
      ```
      <you> | /module disable weather | Success

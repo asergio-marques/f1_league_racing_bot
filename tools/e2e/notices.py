@@ -203,15 +203,17 @@ def _told(name: str) -> str:
     return name.replace("**", "")
 
 
-def not_as_logged(state: State, replies: Iterable[Message | str], log: Iterable[Message]) -> list[str]:
+def not_as_logged(
+    state: State, replies: Iterable[Message | str], log: Iterable[Message], *, ends: str = "",
+) -> list[str]:
     """What the notices in *replies* say otherwise than the *log*, and which of their links does not lead to the entry
-    that holds them, which is to the first message of it."""
+    that holds them, which is to the first message of it. *ends* is what a reply says after its notices."""
     in_log = [
         (_told(heading[1]), first, lines) for first, entry in entries_of(log)
         for heading, lines in _blocks(entry, _LOGGED, entry[:entry.rfind(" | ", 0, entry.find("\n")) + 3]) if heading
     ]
     texts = "\n".join(each if isinstance(each, str) else each.content for each in replies)
-    told = "\n".join(line for line in texts.partition(f"{SECTION}\n")[2].split("\n") if line not in ("", SECTION))
+    told = "\n".join(line for line in texts.partition(f"{SECTION}\n")[2].split("\n") if line not in ("", SECTION, ends.strip()))
     wrong = []
     for heading, lines in _blocks(told, _TOLD):
         if heading is None:

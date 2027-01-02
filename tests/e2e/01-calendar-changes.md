@@ -360,17 +360,21 @@ round has started cannot be reached with a round dated years ahead.
         Round 2: Mystery @ TBD — <t:<…>:F>
         Round 3: Sprint @ Hungaroring — <t:<…>:F>
       ```
-      and any notices section for the calendar.
-    - **Posts**, each a job of the amendment's, the check-in's before the forecasts'
-      (`round_amend_change`, `plan_posts`) and the calendar's last (`close`):
+      and any notices section for the calendar; last, after a blank line:
+      ```
+      ✅ Saved, and the invalidation notice of round 1 in **Division 1** is posted.
+      ```
+    - **Posts**, the check-in's and then the calendar's each a job of the amendment's
+      (`round_amend_change`, `plan_posts` and `close`), and weather's beside them, on the division's
+      own queue (`weather/services/withdrawn_notice_post`):
       - `#d1-rsvp`: the call of step 14 deleted, with its picture, and **nothing posted in its
         place**. The amendment plans the call's repost, but the repost is posted only where the
         call has fallen due by the real clock (`check_in_amendment.call_still_due`,
         `_call_fell_due`), and for a round years away it has not, so the queue drops it as not
         yet due. The call's timers are armed again for the round, and the answers of step 15 are
         kept with the round.
-      - `#d1-weather`: the Phase 1 forecast of step 14 deleted, then the notice, which mentions
-        the division role:
+      - `#d1-weather`: the notice, which mentions the division role, and then the Phase 1 forecast
+        of step 14 deleted:
         ```
         <@&<Division 1 role id>> ⚠️ **Weather Forecast Invalidated**
         Round 1 (Suzuka International Racing Course) has been amended, and the forecasts posted for it no longer stand.
@@ -379,7 +383,7 @@ round has started cannot be reached with a round dated years ahead.
         ```
         No forecast is drawn at once: Phase 1's horizon is still five days before a race years
         away.
-      - `#d1-calendar`, last of all: a new calendar, a picture with no text, round 1 at Suzuka
+      - `#d1-calendar`, after the call is down: a new calendar, a picture with no text, round 1 at Suzuka
         International Racing Course; then step 9's calendar deleted.
     - **Log:**
       ```
@@ -483,7 +487,8 @@ specification [COR-CAN-026]).
     - **Panel:** as step 20, naming round 1 of **Division 1**.
     - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Reply:** `✅ Round **1** in **Division 1** cancelled.`, and any notices section for the
-      sheet, the two standings tables and the calendar.
+      sheet, the two standings tables and the calendar; last, after a blank line:
+      `✅ Saved, and the cancellation note of round 1 in **Division 1** is posted.`
     - **Posts:**
       - `#d1-rsvp`: the notice, silently, mentioning nobody, the call standing:
         ```
@@ -569,7 +574,8 @@ stays ongoing.
       with the buttons `🗑️ Cancel the division` and `Keep it`; it lapses after two minutes.
     - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Reply:** `✅ Division **Division 2** cancelled.`, and any notices section for the sheet,
-      the two standings tables and the calendar.
+      the two standings tables and the calendar; last, after a blank line:
+      `✅ Saved, and the division cancellation note of **Division 2** is posted.`
     - **Posts:**
       - `#d2-rsvp`: the notice, mentioning the division role:
         ```
@@ -640,7 +646,7 @@ stays ongoing.
     **Expect:** Division 1's mystery round, round 2 since step 5; nothing of Division 2, nor of
     Division 1's round 1, whose notes went out at step 23.
     - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 2** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
-    - **Posts** (`#d1-weather`): the mystery notice, a picture with no text, as
+    - **Posts** (`#d1-weather`): the mystery notice, silently, a picture with no text, as
       `08-full-season.md` step 62.
     - **Log:**
       ```

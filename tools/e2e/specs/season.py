@@ -396,7 +396,7 @@ class Season(League):
             "forecast channel and its calculation to the log channel as soon as the queue reaches it.",
             f"phase: {phase}", f"division: {round_.division}", f"track: {track}", f"round: {round_.number}",
             drawn=Notices({f"round {round_.number} in **{round_.division}**, phase {phase}": round_.flag}),
-            caused=f"drawing the Phase {phase} forecast of round {round_.number} in **{round_.division}**",
+            caused=f"posting the Phase {phase} forecast of round {round_.number} in **{round_.division}**",
             log=[calculated],
             posts={channel: [Said(self.role(round_.division), pictures=(drawing,), pings=(round_.division,))]}, deleted=before,
         )
@@ -456,7 +456,7 @@ class Season(League):
             "phase: Mystery Round notice", *round_.lines,
             posts={channel: [Said("", pictures=(self.picture_of(
                 "weather_mystery", round_, {"round_number": str(round_.number)}, file="weather_mystery",
-            ),))]},
+            ),), silent=True)]},
         )
 
     async def status(self, step: Step, *divisions: Sequence[str]) -> None:
