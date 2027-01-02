@@ -185,6 +185,20 @@ async def _channel(bot: LeagueBot, channel_id: int) -> discord.TextChannel | Non
     return as_text_channel(found)
 
 
+def _standing_issue(records: Sequence[PostRecord]) -> PostRecord | None:
+    """The last issue of *records*, oldest first, that is not waiting, where it is up."""
+    last = next(
+        (each for each in reversed(records) if each.state is not PostState.WAITING), None)
+    return last if last is not None and last.state is PostState.UP else None
+
+
+def _nothing_to_send(*, stands: bool) -> StepResult:
+    """The end of a job that finds nothing to send. *stands* is True where the post is already up
+    as it should be, as a job asked for while another was sending it finds: a reply that follows
+    the job then says that it is posted, not that it is no longer needed."""
+    return StepResult(result={"dropped": True, **({"stands": True} if stands else {})})
+
+
 class Poster:
     """Carries out the jobs that put a post right; see the module."""
 
@@ -312,7 +326,8 @@ class Poster:
             channel_id = await kind.channel.read(db, ctx.payload["queue"]) if owed else None
         if not isinstance(answer, Wanted) or not owed:
             await self._remove_kept(ctx, dict(ctx.kept or {}))
-            return StepResult(result={"dropped": True})
+            return _nothing_to_send(
+                stands=isinstance(answer, Wanted) and _standing_issue(records) is not None)
         notify = () if _shown_before(records, answer) else answer.notify
         return await self._post(ctx, kind, channel_id, _facts(answer), notify, "posted")
 
@@ -558,10 +573,11 @@ class Poster:
         what is left of it then moving. Where the bot may not read the old channel, the post
         moves as recorded."""
         async with get_connection(ctx.db_path) as db:
-            kind, _records, moved, channel_id = await self._moving(db, ctx)
+            kind, records, moved, channel_id = await self._moving(db, ctx)
         if moved is None:
             await self._remove_kept(ctx, dict(ctx.kept or {}))
-            return StepResult(result={"dropped": True})
+            up = _standing_issue(records)
+            return _nothing_to_send(stands=up is not None and up.channel_id == channel_id)
         standing: list[int] | None = None
         try:
             old = (

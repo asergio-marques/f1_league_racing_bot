@@ -3213,7 +3213,8 @@ class ChangeQueue:
         ):
             return FollowedPost(called, PostStands.DISCARDED)
         if post["state"] in (ChangeState.DROPPED.value, ChangeState.REFUSED.value) or (
-            post["job_done_at"] is not None and result.get("dropped")
+            post["job_done_at"] is not None
+            and result.get("dropped") and not result.get("stands")
         ):
             return FollowedPost(called, PostStands.UNNEEDED)
         if post["job_done_at"] is not None:

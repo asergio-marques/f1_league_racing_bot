@@ -345,3 +345,44 @@ async def test_a_command_s_own_reply_stays_above_the_line_about_its_posts(postin
     own, beneath = _whole(interaction)
     assert own == "✅ Done."
     assert "bulletin of round:3 is posted" in beneath
+
+
+@pytest.mark.parametrize("sent", ["a new post", "a move"])
+async def test_a_save_made_while_a_post_is_being_sent_is_told_that_it_is_posted(
+    posting_env, sent,  # noqa: F811
+):
+    """Discord is slow over a bulletin, posted for the first time or moved to another channel.
+    Another member saves something else meanwhile. Their reply says that the bulletin is being
+    posted, then that it is, and never that it is no longer needed. It stands once."""
+    from tests.support.posts import (
+        AM,
+        OTHER_CHANNEL,
+        bulletin_channel,
+        channel_row,
+        row,
+        save_rows,
+        standing,
+    )
+
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    channel = posting_env.pro
+    if sent == "a move":
+        await save_bulletin(posting_env)
+        await run_queue(posting_env.bot)
+        channel = bulletin_channel(posting_env, OTHER_CHANNEL)
+    sending = channel.hold()
+    await restart_queue(posting_env.bot)
+    if sent == "a move":
+        await save_rows(posting_env, channel_row("division:1", OTHER_CHANNEL))
+    else:
+        await save_bulletin(posting_env)
+    await until(sending.entered.is_set)
+
+    interaction = member_interaction(posting_env.bot)
+    await save_rows(
+        posting_env, row("spare", state="nothing", queue=AM), interaction=interaction)
+    await until(lambda: _reads(interaction) == "Saved. Posting the bulletin of round:3…")
+
+    sending.release.set()
+    await until(lambda: _reads(interaction) == "✅ Saved, and the bulletin of round:3 is posted.")
+    assert len(standing(channel)) == 1
