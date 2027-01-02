@@ -31,7 +31,7 @@ service by its file, not its folder.
 |---|---|---|
 | `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `queue_locks`, `queue_order`, `tries`, `stop_notice`, `discards`, `replies`, `job_kinds`, `discord_work`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`, `stop_notices`, `ending_marks`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
-| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `long_posts`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
+| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `long_posts`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations`; `post_kinds` (`PostKind`, `TimedStep`, `ChannelOf`), `post_register` (`PostRegister`), `comparer` (`Comparer`), `poster` (`Poster`), `wake_up` (`WakeUp`), `say` | `pending_messages`; `open_confirmations`; `posts`, `timed_steps` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
 
 **What the framework asks of the league it does not decide.** `authority` declares the authority
@@ -46,7 +46,8 @@ reply is lost), each as a protocol. Core's `ConfigService` fulfils both, so the 
 (`change.py`), the kinds of failure (`fault.py`), the refusal a member reads (`Refused`,
 `refusal.py`), what a start-up step's error
 carries for its rounds (`RoundsFailed`, `recovery.py`), the league's settings row as the framework
-reads it (`league_settings.py`) and a log line waiting to be delivered (`pending_message.py`).
+reads it (`league_settings.py`), a log line waiting to be delivered (`pending_message.py`) and the posts
+the bot looks after with the timed steps it takes (`posts.py`).
 
 **The framework's helpers** (`framework/utils/`) are the bot's type (`league_bot.py`), the
 one-league claim and the base classes of the command tree, views and modals (`league_server.py`),
@@ -64,7 +65,8 @@ a press no view answers (`leftover_press.py`), the wait for the catch-up after a
 (`catch_up_gate.py`), the channel cast and the check for a deleted channel (`channels.py`) and the
 path resolution that keeps a path inside the project (`paths.py`).
 
-**The retry loop's cog** (`framework/cogs/retry_cog.py`) holds no command.
+**The framework's cogs** hold no command: the retry loop's (`framework/cogs/retry_cog.py`), and
+`deletions_cog.py`, which hears from Discord that a message or a channel was deleted.
 
 **`LeagueBot`** (`framework/utils/league_bot.py`) declares every attribute the builder attaches,
 each hook among them [ARC-LAY-037]. The builder, which joins the framework, core and the modules, is
@@ -82,6 +84,8 @@ the entry point's (`core.md`, "The entry point").
 | `audit_store` | the record of what was changed |
 | `log_line_store` | the log channel's lines waiting for delivery |
 | `open_confirmation_store` | the confirmations left open |
+| `post_store` | the posts on the shared part |
+| `step_store` | the moments reached |
 
 `ChangeQueue` decides what is written of a change as it is asked for and carried out, and in which
 save, and opens, commits and rolls back every one of its own. Where the queue has to know, the store
@@ -147,10 +151,13 @@ of its own [ARC-CHG-045], made and handed to it by `make_change_queue`:
 | `QueueLocks` | the locks, their one order, and which job is in hand [ARC-CHG-046] |
 | `QueueOrder` | which save is next, and which job is next in a lane; it reads only |
 | `StopNotice` | posts, edits, replaces and closes the one notice of each problem |
-| `Discards` | carries out Discard, or refuses it |
+| `Discards` | carries out Discard, or refuses it; for a post or a save, compares that queue's posts in the same save |
 | `Replies` | holds the member's reply and updates it with what really happened |
 | `Tries` | when a job is tried next, when its notice is due and when admins are mentioned; it holds nothing |
 | `FaultSorter` | which of the five kinds a failure is, its words and what fixes it |
+
+It also makes the parts of "Posts kept as they should be": `PostRegister`, `Comparer`, `WakeUp`, and
+the `Poster` whose jobs it registers.
 
 The three kinds of job besides a change with its chain of steps are `job_kinds`' (`SaveJob`,
 `PostJob`, `DiscordJob`), and the work on Discord a job does, a role given or taken and a channel
@@ -199,11 +206,15 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   *Rejected:* a table of its own for jobs, which would need its own numbering, stops and restart.
 - **One worker does every save**, oldest turn first across the lanes, and what a save came to is
   told off that worker, which waits for nothing on Discord [ARC-CHG-041]. A save gets its turn once
-  nothing it waits for is left. The price is that a long save holds every other save.
+  nothing it waits for is left. One that gives way (`SaveJob.gives_way`, a timed step's), once it
+  has failed, is tried only where no other save is due, as what the others change is judged first
+  (`QueueOrder.next_save`). The price is that a long save holds every other save.
 - **A job waits for another by name**, until no unfinished post that holds its lane, save or work
-  on Discord has that name. Names, and what a job is about, are plain words the framework reads no
-  meaning into [ARC-CHG-047]. The builder refuses two kinds of post that wait for each other
-  [ARC-CHG-043].
+  on Discord has that name; a save also waits for a named job while that job is being tried,
+  whatever it holds up, so that the record of a deletion waits for the edit whose own deletion it
+  may have heard of (`queue_store.waiting`). Names, and what a job is about, are plain words the
+  framework reads no meaning into [ARC-CHG-047]. The builder refuses two kinds of post that wait
+  for each other [ARC-CHG-043].
 - **Work on Discord a save needs first is a job of its own** that the save waits for, and what was
   done is undone by a further job where the save is refused, fails or is discarded, so that the
   save never calls Discord.
@@ -211,7 +222,8 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   fails and then every five, for as long as it takes, a fault of the bot's own once more and then
   at a restart or a Retry. A member's save is not tried later at all: it is undone and they are
   told. *Rejected:* giving up after an hour, which left a queue stopped long after its cause was
-  put right.
+  put right. A failed post on the shared part is also due at once where its channel has changed
+  since its last try (`queue_store.free_post`).
 - **One notice for each problem**, kept in `stop_notices`: a lane's for its stuck post, a channel's
   for its failed edits, a job's for any other. A mention that falls due later goes on a new notice
   that replaces the old, as Discord notifies nobody of an edit. *Rejected:* a notice for each job,
@@ -223,7 +235,9 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   complete, while an extra message of it is left standing
   (`test_messages_a_failed_post_left_standing_are_kept_beside_what_the_job_already_kept`,
   `test_an_edit_whose_message_is_gone_still_stops_where_an_extra_message_is_left_standing`).
-  The Discard forms those links once, for its log line, and saves them in its discard mark as
+  A deletion job keeps the links it formed itself (`standing_links`), since its messages may stand
+  in several channels, and the Discard uses them as they are. Otherwise the Discard forms those
+  links once, for its log line, and saves them in its discard mark as
   `standing`, which `StepView.left_standing` hands the change's outcome, so that a reply can name
   the messages the log does (`test_a_discarded_post_s_line_names_each_message_it_left_standing`).
   An outcome that does not read it gives none of these links; some name the messages by their
@@ -465,9 +479,9 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns seven tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
+The framework owns nine tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
 only through the framework's services (`queue_records`, `audit_service`, `retry_service`,
-`open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
+`open_confirmations`, `poster`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
 `schema_migrations` is the migrations' own record, written by `run_migrations` alone.
 
 | Table | One row is | Held to it by |
@@ -479,6 +493,8 @@ only through the framework's services (`queue_records`, `audit_service`, `retry_
 | `audit_entries` | one recorded change | — |
 | `pending_messages` | one log line the log channel has not yet taken | — |
 | `open_confirmations` | one private confirmation noted open and not yet ended | — |
+| `posts` | one time a post is issued | a CHECK on `state` |
+| `timed_steps` | one moment reached | `PRIMARY KEY (kind, subject, due_at)`; a CHECK on `state` |
 
 ### Who writes each table
 
@@ -566,6 +582,10 @@ before it, from reading the settings to connecting, is the entry point's (`core.
 - **The entry point's notes are posted first.** `start_up` takes the lines the entry point owes the
   log channel, an abandoned restore among them, and posts each once, contained like a step, before
   the scheduler starts (`architecture.md`, "Start-up", step 2).
+- **The comparison of the posts ends the sweep** (`ChangeQueue.compare_all`), asked as a save of
+  the bot's own inside `sweeping()`, after the last module's steps, so that it judges what they
+  changed. The same save forgets the discarded moments of each timed step a start brings back
+  (`TimedStep.again_at_start`).
 - **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notice's view,
   makes every stopped job due at once, delivers lines never tried, posts any stop notice not
   saved, and starts the dispatcher.
@@ -594,7 +614,7 @@ Answers to `architecture.md`, "Posting to Discord", which lays out the four hand
 files (`notice_handler`, `standing_post_handler`, `owned_channel_handler` and the log writer,
 `OutputRouter`). What core posts through them is `core.md`'s ("Posting to Discord").
 
-The framework posts two things of its own:
+The framework posts two things of its own beside a message said once (below):
 
 | Post | Kind | Channel | Posted by | Found again by |
 |---|---|---|---|---|
@@ -636,16 +656,15 @@ what Discord refused.
 The posts named here are looked for in the channel they were posted in [ARC-PST-007]. The calendar,
 the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), the
 calendar and the sheet a list of ids, their post jobs hand it back as `old_channel_id` and
-`replaced` plans the delete in `posted_in` of it. Weather's forecast
-(`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a round's standings,
-a classification, the Sign Up button and the closed notice call `posted_in` themselves. In results a
-replaced table or standing goes through `_deletes` from `PostedTable.old_channel_id`, while the
-switch-off's erase (the purge), a resubmission's withdrawals and the cancelled change's old tables
-call `posted_in` on the recorded channel directly; signup passes it straight into the payload of its
-delete. Where none was recorded the delete falls back to the present channel, and no constraint
-pairs an id with its channel; `posted_in`'s docstring holds the reasons, and
-`test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in` pins the
-fallback.
+`replaced` plans the delete in `posted_in` of it. A review's sheet and lineup, a results table, a
+round's standings, a classification, the Sign Up button and the closed notice call `posted_in`
+themselves. In results a replaced table or standing goes through `_deletes` from
+`PostedTable.old_channel_id`, while the switch-off's erase (the purge), a resubmission's withdrawals
+and the cancelled change's old tables call `posted_in` on the recorded channel directly; signup
+passes it straight into the payload of its delete. Where none was recorded the delete falls back to
+the present channel, and no constraint pairs an id with its channel; `posted_in`'s docstring holds
+the reasons, and `test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in`
+pins the fallback.
 
 **The log writer contains its own faults** [ARC-PST-002], in `OutputRouter._read_config`,
 `_try_send` and `_enqueue_if_configured`
@@ -731,7 +750,9 @@ table in its one transaction, and a restore in `empty_queue_in`'s one commit. A 
 the queue's own record (a pack, a factory reset) ends with `end(note=False)`, so that it asks no end
 note into a database the act has cleared or replaced; and `pending_job_on` and `drop_queued_on` take
 the keys of the open notes a pack passes over and drops, a note still queued and not stopped, since
-a stopped job holds its lane whatever is passed over [ARC-CHG-002]. *Rejected:* a write made off the
+a stopped job holds its lane whatever is passed over [ARC-CHG-002], save a failed edit of a post,
+which `pending_job_on` does not count and a pack ends (`end_failed_edits_on`), since it offers
+Retry alone and one stuck on a bug would keep a pack out for good. *Rejected:* a write made off the
 queue, which would be a further exception to "every write is a change"; a timer in memory, which a
 restart drops unrecorded.
 
@@ -801,6 +822,61 @@ not a league.
 change, and `typed_turns`. A handler's post made outside a job is refused
 (`posts_in_a_job`, raising `PostedOutsideAJob`, `framework/utils/in_a_job.py`).
 
+### Posts kept as they should be
+
+A module on this part does not post: it says what should be up, and the framework compares that with
+what is up and puts the difference right. It writes a `PostKind` for each kind of post and a
+`TimedStep` for each moment at which something is to be done, and its wiring adds them to the
+`PostRegister`, which stops the bot from starting where one leaves part of its form out, takes
+another's name, or would close a circle of kinds waiting for each other (`post_kinds.py`,
+`post_register.py`). A queue, a subject and a fact are plain words to the framework [ARC-LAY-006].
+*Rejected:* code for each event that changes a post, which left one up, missing or doubled wherever
+nobody had written it for the event.
+
+- **The comparison is made inside the save** (`ChangeQueue._compare_in`): after its writes, before it
+  commits, on its connection, and the jobs are saved with the change. It is made after a save job, a
+  saving step of a command made of steps, what a post records as it goes up, and a Discard. A save
+  that names the queues it touched has those alone compared. The reply of a save job, or of a command
+  made of steps, which keeps its own words, speaks of the posts it asked for in lines beneath.
+  *Rejected:* a pass after the commit, which a stop could lose (`comparer.py`).
+- **A kind reads once** for the queues in hand, and then answers subject by subject without the
+  database. *Rejected:* a read for each subject (`post_kinds.py`).
+- **A post's last issue says what may happen to it** (the states of `posts`): one discarded or
+  deleted by hand comes back only for a fact that needs a new post, and an earlier one still up is
+  not taken down until the last is up (`comparer.py`).
+- **Four jobs put a post right** (`Poster`): put up, move, edit and take down. Each looks again as it
+  runs, by the comparer's rule, and reads its channel then. A post is recorded as waiting before
+  anything is sent (`PostJob.before`), and as up or taken down in the save that marks the job done
+  (`PostJob.record`); a Discard saves what `PostJob.discarded` gives with it. An edit and a deletion
+  hold nothing up.
+- **Each message is sent under a tag** of its job and its place, so that a further try is the same
+  message to Discord, and what Discord gives back under a tag is recorded with the facts first sent
+  under it (`poster.py`).
+- **A picture that fails becomes text in the same try**, where it cannot be drawn or Discord refuses
+  it for its own sake (`FaultSorter.picture_alone`); where the text fails too, the next try draws it
+  afresh. No queue holds a picture [ARC-PST-014].
+- **A move** posts the recorded facts in the new channel, notifying nobody, as a new issue, so that
+  the old one comes down as any post replaced does.
+- **A deletion by hand is heard from Discord** (`deletions_cog.py`) and recorded by a save of the
+  bot's own. The bot's own deletions are told apart by the record, what it takes down being marked
+  as coming down first.
+- **A message said once** (`say`) is a post of its own, whose facts are what was said, so that it is
+  never worked out again from what the league now holds. A kind of post that names one
+  (`PostKind.says`) has it go unsent once it no longer holds (`say.py`).
+- **Nothing on this part is timed by the scheduler** [ARC-TIM-031]. `WakeUp` works out the earliest
+  moment any kind has, the dispatcher sleeps no longer than that, and one save marks all that is due
+  in `timed_steps`; each marked step is then a save of its own. Nothing is marked while the queue
+  stands still or is held. A mark holds the time it was due, so that a moment moved later falls due
+  again (`wake_up.py`). *Rejected:* a timer for each event, which every amendment, cancellation,
+  restart and restore had to move, and which was lost or left running wherever one did not.
+
+A bug in working out one post, one kind's reading or one step's moments leaves that alone, holds up
+no save and no other, and is told once: again only after it has worked in between, or after a restart
+(`comparer.py`, `wake_up.py`) [ARC-ERR-016]. The shared behaviour is held by
+`tests/framework/test_compare_in_the_save.py`, `test_comparer.py`, `test_poster.py`,
+`test_post_edits.py`, `test_post_moves.py`, `test_posts_deleted_by_hand.py`, `test_wake_up.py`,
+`test_say.py`, `test_post_register.py` and `test_every_post_kind.py`.
+
 ---
 
 ## Errors and failures
@@ -815,6 +891,7 @@ stated exception; each docstring there named carries its reason.
 | An autocomplete | `bounded_autocomplete` (`framework/utils/autocomplete.py`) |
 | A change | `ChangeQueue._start` and `_run_step`, leading to `_stop`, or to `on_fault` or `on_check_fault` where the type gives one |
 | A scheduled job | `_one_off_timer_job` (`framework/services/jobs/scheduler.py`), running the handler through `run_job` (`framework/utils/job_runner.py`), which logs the fault on the host and reports it to the log channel by `job_failure_line` |
+| Working out a post, a kind's posts or a step's moments | `Comparer.compare` and `WakeUp.next_due`, which leave it alone and give it back (`Unworked`); the queue tells the log channel in the save |
 | A start-up step, a module's switch read, a module's list of steps, the queue's start | `start_up`, each run through `run_job` and reported to the log channel by `start_up_failure_line` |
 | The retry loop | `RetryCog.retry_loop`, running each cycle through `run_job` with a report that never queues, and `retry_service.attempt_delivery` |
 | A background task | `start_background` (`framework/utils/background.py`), running the work through `run_job`, with a report unless the log channel is what failed or a line of the work's own closes it |
