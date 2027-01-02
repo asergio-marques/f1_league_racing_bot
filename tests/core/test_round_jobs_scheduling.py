@@ -173,7 +173,6 @@ def test_a_lead_armed_only_while_ahead_is_left_out_once_its_moment_has_passed():
     assert armed == {"results_s7_d1_r3_id21": start}
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: a lead cannot be marked as having no timer yet")
 def test_a_lead_with_no_timer_is_left_out():
     """A round (id 21, number 3) on 1 March 2026 is handed, a month before it, weather's three
     phases and clean-up, each marked as having no timer, and results' submission. Only the

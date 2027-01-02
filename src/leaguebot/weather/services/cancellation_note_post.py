@@ -35,11 +35,16 @@ from leaguebot.framework.services.posting.comparer import stands
 from leaguebot.framework.services.posting.post_kinds import PostKind
 from leaguebot.framework.services.posting.poster import held, issued
 from leaguebot.framework.services.posting.say import say
+from leaguebot.framework.services.posting.wake_up import marked_times
+from leaguebot.weather.models.forecast_kinds import (
+    CANCELLATION_NOTE_POST,
+    FORECAST_POST,
+    MYSTERY_NOTICE_POST,
+    WITHDRAWN_NOTICE_POST,
+)
 from leaguebot.weather.services.draw_guard import WeatherRound, weather_enabled_on
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 from leaguebot.weather.services.forecast_leads import forecast_moments
-from leaguebot.weather.services.forecast_post import FORECAST_POST
-from leaguebot.weather.services.mystery_notice_post import MYSTERY_NOTICE_POST
 from leaguebot.weather.services.weather_rounds import (
     FORECAST_CHANNEL,
     WeatherRounds,
@@ -48,9 +53,6 @@ from leaguebot.weather.services.weather_rounds import (
     round_subject,
     weather_rounds_on,
 )
-from leaguebot.weather.services.withdrawn_notice_post import WITHDRAWN_NOTICE_POST
-
-CANCELLATION_NOTE_POST = "weather.cancellation_note"
 
 
 def weather_note(
@@ -77,12 +79,13 @@ def weather_note(
 
 @dataclass(frozen=True)
 class NoteRead:
-    """The rounds in hand; the subjects that have a forecast or notice still standing; and those
-    whose note is up or was given up."""
+    """The rounds in hand; the subjects that have a forecast or notice still standing; those
+    whose note is up or was given up; and the latest time marked of each."""
 
     weather: WeatherRounds
     replaces: frozenset[str]
     held: frozenset[str]
+    marked: Mapping[str, datetime]
     now: datetime
 
 
@@ -112,7 +115,7 @@ class CancellationNotePost(PostKind):
                 if any(stands(record) for record in records))
         return NoteRead(
             await weather_rounds_on(db, queues), frozenset(replaces), await held(db, self.kind),
-            now)
+            await marked_times(db, self.kind), now)
 
     def subjects(self, read: NoteRead) -> Mapping[str, str]:
         return {
@@ -132,8 +135,10 @@ class CancellationNotePost(PostKind):
         due_at: datetime | None = None
         if not facts.not_held:
             first = _first_due(read, rnd)
+            # One the advance command reached before that moment is due from then.
+            reached = subject in read.marked and read.marked[subject] >= first
             if subject not in read.held and subject not in read.replaces:
-                if first > read.now or facts.scheduled_at <= read.now:
+                if (first > read.now and not reached) or facts.scheduled_at <= read.now:
                     return NOTHING
             if first <= read.now:
                 due_at = first

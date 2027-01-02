@@ -37,6 +37,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    tell_image_notices,
 )
 from leaguebot.framework.stores import ending_mark_store
 
@@ -257,5 +258,7 @@ def job_type(job: Job) -> JobType:
     return JobType(
         kind=job.kind, opening=(PlannedStep(job.kind),), steps={job.kind: step}, check=_check,
         key=job.name, doing=called, outcome=_outcome, lane=job.queue, job=job,
+        # What a job draws reaches the reply of the command that asked for it, where one is lent.
+        tell_origin=tell_image_notices,
         repeatable=job.repeatable if isinstance(job, SaveJob) else True,
     )

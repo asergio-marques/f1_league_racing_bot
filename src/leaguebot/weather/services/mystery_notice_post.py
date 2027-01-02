@@ -28,6 +28,8 @@ from leaguebot.core.services.rounds.round_moments import clean_up_moment
 from leaguebot.framework.models.posts import LEAVE, NOTHING, Moment, NoPost, PostRecord, Wanted
 from leaguebot.framework.services.posting.post_kinds import PostKind
 from leaguebot.framework.services.posting.poster import held
+from leaguebot.framework.services.posting.wake_up import marked_times
+from leaguebot.weather.models.forecast_kinds import MYSTERY_NOTICE_POST
 from leaguebot.weather.services.draw_guard import WeatherRound
 from leaguebot.weather.services.forecast_leads import forecast_moments
 from leaguebot.weather.services.forecast_post import forecast_picture, forecast_values
@@ -44,15 +46,15 @@ from leaguebot.weather.utils.message_builder import mystery_notice_message
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
-MYSTERY_NOTICE_POST = "weather.mystery_notice"
-
 
 @dataclass(frozen=True)
 class NoticeRead:
-    """The rounds in hand, and the subjects whose notice is up or was given up."""
+    """The rounds in hand, the subjects whose notice is up or was given up, and the latest time
+    marked of each."""
 
     weather: WeatherRounds
     held: frozenset[str]
+    marked: Mapping[str, datetime]
     now: datetime
 
 
@@ -77,7 +79,9 @@ class MysteryNoticePost(PostKind):
     async def read(
         self, db: aiosqlite.Connection, queues: Collection[str] | None, now: datetime
     ) -> NoticeRead:
-        return NoticeRead(await weather_rounds_on(db, queues), await held(db, self.kind), now)
+        return NoticeRead(
+            await weather_rounds_on(db, queues), await held(db, self.kind),
+            await marked_times(db, self.kind), now)
 
     def subjects(self, read: NoticeRead) -> Mapping[str, str]:
         return {
@@ -97,7 +101,9 @@ class MysteryNoticePost(PostKind):
         if facts.scheduled_at <= read.now or facts.status == RoundStatus.CANCELLED:
             return LEAVE
         due_at = _due_at(read, rnd)
-        if due_at > read.now and subject not in read.held:
+        # One the advance command reached before its horizon is due from then.
+        reached = subject in read.marked and read.marked[subject] >= due_at
+        if due_at > read.now and not reached and subject not in read.held:
             return NOTHING
         # A round made a mystery round inside its horizon is owed the notice from the amendment,
         # whose own notice goes up before it.

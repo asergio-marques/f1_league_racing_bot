@@ -288,8 +288,10 @@ def register_change_types(bot: "LeagueBot") -> None:
     Beside them, the queue's register is given weather's timed step, the draw of each phase, and
     its kinds of post, the forecast, the notice that the forecasts no longer stand, the
     mystery round's notice and the note of a round called off or not held."""
+    from leaguebot.framework.services.queue.job_kinds import job_type
     from leaguebot.framework.services.queue.setting_change import setting_change
     from leaguebot.weather.services.draw_step import DrawStep
+    from leaguebot.weather.services.test_mode_steps import advance_job
     from leaguebot.weather.services.forecast_post import ForecastPost
     from leaguebot.weather.services.cancellation_note_post import CancellationNotePost
     from leaguebot.weather.services.mystery_notice_post import MysteryNoticePost
@@ -308,6 +310,9 @@ def register_change_types(bot: "LeagueBot") -> None:
     )
 
     bot.change_queue.post_register.add(DrawStep())
+    bot.change_queue.register(
+        job_type(advance_job(bot.change_queue.wake_up, now=lambda: bot.change_queue.now()))
+    )
     bot.change_queue.post_register.add(CancellationNotePost())
     bot.change_queue.post_register.add(ForecastPost(as_image_drawing(bot.image_drawing)))
     # Before the mystery round's notice: due at one moment, it goes up first.
@@ -359,7 +364,8 @@ def register_scheduler_callbacks(bot: "LeagueBot") -> None:
     Each asks the change queue and holds the queue it was handed here (`timer_callbacks`). The bot
     keeps the one queue `build` made; a test that replaces the queue must register these handlers
     again."""
-    from leaguebot.weather.services.forecast_changes import advance_steps, timer_callbacks
+    from leaguebot.weather.services.forecast_changes import timer_callbacks
+    from leaguebot.weather.services.test_mode_steps import advance_steps
 
     scheduler = bot.scheduler_service
     callbacks = timer_callbacks(bot.change_queue, bot.db_path)

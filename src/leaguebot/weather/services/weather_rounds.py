@@ -24,6 +24,8 @@ from leaguebot.core.services.seasons.season_service import (
     round_facts_among_on,
 )
 from leaguebot.framework.services.posting.post_kinds import ChannelOf
+from leaguebot.framework.services.posting.wake_up import marked_times
+from leaguebot.weather.models.forecast_kinds import POST_KINDS
 from leaguebot.weather.models.forecast import Withdrawal
 from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.draw_guard import WeatherRound, weather_enabled_on
@@ -64,17 +66,22 @@ class WeatherRounds:
     unreadable: frozenset[int] = frozenset()
     #: What an amendment withdrew of each round that has had a forecast withdrawn.
     withdrawals: Mapping[int, Withdrawal] = field(default_factory=dict)
+    #: Those whose taking down a day after the round has been reached, as the advance command
+    #: reaches it before its time.
+    cleaned: frozenset[int] = frozenset()
 
 
 def over(weather: WeatherRounds, rnd: WeatherRound, now: datetime) -> bool:
     """Whether nothing of weather's is to be up for *rnd* at *now*: weather is off, its division is
-    cancelled or its season over, or a day has passed since its start [WTH-STD-005]."""
+    cancelled or its season over, or a day has passed since its start [WTH-STD-005], or the advance
+    command has taken it down as though one had."""
     facts = rnd.facts
     return (
         not weather.weather_on
         or facts.division_status == DivisionStatus.CANCELLED
         or facts.season_status in (SeasonStatus.COMPLETED, SeasonStatus.CANCELLED)
         or clean_up_moment(facts.scheduled_at) <= now
+        or facts.round_id in weather.cleaned
     )
 
 
@@ -111,7 +118,14 @@ async def weather_rounds_on(
             continue
         rounds[round_id] = WeatherRound(
             each, division, drawn[round_id], channels[each.division_id])
+    cleaned: set[int] = set()
+    for kind in POST_KINDS:
+        marked = await marked_times(db, kind)
+        for round_id, rnd in rounds.items():
+            at = marked.get(round_subject(round_id))
+            if at is not None and at >= clean_up_moment(rnd.facts.scheduled_at):
+                cleaned.add(round_id)
     return WeatherRounds(
         weather_on, windows, rounds, frozenset(unreadable),
-        await withdrawal_store.of_rounds(db, sorted(rounds)),
+        await withdrawal_store.of_rounds(db, sorted(rounds)), frozenset(cleaned),
     )

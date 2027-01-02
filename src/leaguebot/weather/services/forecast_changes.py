@@ -96,10 +96,6 @@ from leaguebot.core.services.seasons.season_service import division_on, round_fa
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
 from leaguebot.core.services.rounds.round_steps import named_now, round_number_now
 from leaguebot.core.services.test_mode.test_mode_service import (
-    AdvanceOutcome,
-    AdvanceStep,
-    AdvanceStepFailed,
-    PhaseEntry,
     test_mode_on,
 )
 from leaguebot.weather.models.forecast import Drawn, PhaseResultStatus
@@ -879,95 +875,6 @@ def timer_callbacks(queue: ChangeQueue, db_path: str) -> TimerCallbacks:
         phases={1: _phase(1), 2: _phase(2), 3: _phase(3)},
         clean_up=clean_up,
     )
-
-
-def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
-    """The step `/test-mode advance` runs for each of weather's kinds of round job: the three
-    phases and the clean-up, each asking *queue* as its timer does (`ask_forecast`,
-    `ask_forecast_clean_up`), early.
-
-    The mystery rule is `ask_forecast`'s: a round's `weather_p1` step is its notice where its
-    format is mystery and Phase 1 otherwise, so that a notice found from the job store and one
-    found from database state reach the same step. A fault is named as the entry names its step:
-    the notice (phase number 0), or the phase and its track. Each step's words, and the change it
-    asks, are what advance has always said and asked.
-    """
-
-    def phase_step(phase: int) -> AdvanceStep:
-        async def step(entry: PhaseEntry, lent: LentReply) -> AdvanceOutcome:
-            division, number = entry["division_name"], entry["round_number"]
-            notice = entry["phase_number"] == 0
-            try:
-                asked = await ask_forecast(queue, db_path, entry["round_id"], phase, lent)
-            except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
-                if notice:
-                    raise AdvanceStepFailed("the Mystery Round notice") from exc
-                raise AdvanceStepFailed(f"Phase {phase}", track=entry["track_name"]) from exc
-            if asked is not None and asked.called_off:
-                # A round called off is owed the note of its cancellation in the forecast's place.
-                if asked.change is None:
-                    return AdvanceOutcome.not_due(
-                        f"📢 The **cancellation note** for **{division}** — "
-                        f"**Round {number}** was not due."
-                    )
-                return AdvanceOutcome.asked(
-                    f"📢 The **cancellation note** for **{division}** — **Round {number}** is on "
-                    f"the change queue: it goes to the forecast channel as soon as the queue "
-                    f"reaches it.",
-                    f"  phase: cancellation note\n  division: {division}\n  round: {number}",
-                )
-            if asked is not None and asked.phase == 0:
-                if asked.change is None:
-                    return AdvanceOutcome.not_due(
-                        f"🔮 The **Mystery Round notice** for **{division}** — "
-                        f"**Round {number}** was not due: its race has been run."
-                    )
-                return AdvanceOutcome.asked(
-                    f"🔮 The **Mystery Round notice** for **{division}** — **Round {number}** "
-                    f"is on the change queue: it goes to the division forecast channel as soon "
-                    f"as the queue reaches it.",
-                    f"  phase: Mystery Round notice\n  division: {division}\n"
-                    f"  round: {number}",
-                )
-            if asked is None or asked.change is None:
-                # The forecast's check dropped it (A25): its race has been run. Nothing is on the
-                # queue.
-                return AdvanceOutcome.not_due(
-                    f"⏩ **Phase {phase}** for **{division}** — **Round {number}** was not due: "
-                    f"its race has been run."
-                )
-            return AdvanceOutcome.asked(
-                f"⏩ **Phase {phase}** for **{division}** — **{entry['track_name']}** is on the "
-                f"change queue: its forecast goes to the forecast channel and its calculation "
-                f"to the log channel as soon as the queue reaches it.",
-                f"  phase: {phase}\n  division: {division}\n  track: {entry['track_name']}\n"
-                f"  round: {number}",
-            )
-
-        return step
-
-    async def clean_up(entry: PhaseEntry, lent: LentReply) -> AdvanceOutcome:
-        division, number = entry["division_name"], entry["round_number"]
-        try:
-            asked = await ask_forecast_clean_up(queue, db_path, entry["round_id"])
-        except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
-            raise AdvanceStepFailed("the forecast cleanup") from exc
-        if asked is None or asked.change is None:
-            return AdvanceOutcome.not_due(
-                f"🧹 The **forecast cleanup** for **{division}** — **Round {number}** was not "
-                f"due: no forecast stands."
-            )
-        return AdvanceOutcome.asked(
-            f"🧹 The **forecast cleanup** for **{division}** — **Round {number}** is on the "
-            f"change queue: it deletes {forecasts_named(asked.standing)} as soon as the queue "
-            f"reaches it.",
-            f"  phase: cleanup\n  division: {division}\n  round: {number}",
-        )
-
-    return {
-        "weather_p1": phase_step(1), "weather_p2": phase_step(2), "weather_p3": phase_step(3),
-        "cleanup": clean_up,
-    }
 
 
 def _named_whole(result: Mapping[str, Any], where: str) -> tuple[str, str, str]:

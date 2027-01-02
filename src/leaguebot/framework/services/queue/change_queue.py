@@ -2924,13 +2924,18 @@ class ChangeQueue:
         it asked for or freed. The bugs met
         are returned, with whether anything was asked for or freed."""
         await self.wake_up.forget_moved(db, touches)
+        # A reply lent to this change is passed to what it asks for, so that the notices of a
+        # picture drawn there are added to it.
+        lendable = self._replies.to_lend(change)
         for payload in await self.wake_up.steps_to_ask(db):
-            await self._write_change(
+            step_id, _first_job = await self._write_change(
                 db, self._type(STEP), payload, origin=ChangeOrigin.BOT,
                 actor_id=change["actor_id"], actor_name=change["actor_name"],
                 actor_display=change["actor_display"],
                 what=self._type(STEP).doing(payload), now=now,
             )
+            if lendable is not None:
+                self._replies.lend(step_id, self._type(STEP), *lendable)
         found = await self._comparer.compare(db, touches, now)
         asked = False
         # The messages this save says that are to be read first, by the queue of each: asked
@@ -2965,6 +2970,8 @@ class ChangeQueue:
                 assert name is not None  # a post job always has one
                 to_read.setdefault(difference.queue, []).append(name)
             asked = True
+            if lendable is not None:
+                self._replies.lend(change_id, change_type, *lendable)
             # A member's save, or one of today's commands, is told of what it asked for.
             if change["work"] in (WorkKind.SAVE.value, WorkKind.STEPS.value):
                 await queue_store.add_tell(db, change_id, change["id"])

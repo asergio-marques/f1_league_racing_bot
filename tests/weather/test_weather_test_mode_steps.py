@@ -27,9 +27,6 @@ RACED = NOW - timedelta(hours=1)
 NOTICE, CLEAN_UP = (0, "weather_p1"), (8, "cleanup")
 PHASE_1, PHASE_2, PHASE_3 = (1, "weather_p1"), (2, "weather_p2"), (3, "weather_p3")
 
-_NO_RECORD = pytest.mark.xfail(
-    strict=True, reason="#1206: no record of weather's posts and steps is kept yet")
-
 
 @pytest.mark.parametrize("race, state, pending, passed_over", [
     pytest.param(AHEAD, {}, [PHASE_1, PHASE_2, PHASE_3], [],
@@ -37,37 +34,34 @@ _NO_RECORD = pytest.mark.xfail(
     pytest.param(AHEAD, {"channel": False}, [PHASE_1, PHASE_2, PHASE_3], [],
                  id="a round whose division has no forecast channel"),
     pytest.param(AHEAD, {"done": (1,), "posts": {FORECAST: "UP"}}, [PHASE_2, PHASE_3, CLEAN_UP], [],
-                 id="phase 1 posted", marks=_NO_RECORD),
+                 id="phase 1 posted"),
     pytest.param(AHEAD, {"done": (1,), "posts": {FORECAST: "DISCARDED"}}, [PHASE_2, PHASE_3], [],
                  id="phase 1 drawn and its forecast discarded"),
     pytest.param(AHEAD, {"format": "MYSTERY"}, [NOTICE], [],
                  id="a mystery round's notice still to post"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "UP"}}, [CLEAN_UP], [],
-                 id="a mystery round's notice posted and still up", marks=_NO_RECORD),
+                 id="a mystery round's notice posted and still up"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "CLOSED"}}, [], [],
-                 id="a mystery round's notice posted and taken down", marks=_NO_RECORD),
+                 id="a mystery round's notice posted and taken down"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "DISCARDED"}}, [], [],
-                 id="a mystery round's notice discarded", marks=_NO_RECORD),
+                 id="a mystery round's notice discarded"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "WAITING"}}, [], [],
-                 id="a mystery round's notice given and stuck", marks=_NO_RECORD),
+                 id="a mystery round's notice given and stuck"),
     pytest.param(AHEAD, {"format": "MYSTERY", "channel": False}, [], [],
-                 id="a mystery round whose division has no forecast channel",
-                 marks=pytest.mark.xfail(strict=True, reason="#1206: a notice with no channel to go "
-                                         "to is still offered")),
+                 id="a mystery round whose division has no forecast channel"),
     pytest.param(AHEAD, {"reached": (1,)}, [PHASE_2, PHASE_3], [],
-                 id="phase 1 called already and not drawn yet", marks=_NO_RECORD),
+                 id="phase 1 called already and not drawn yet"),
     pytest.param(RACED, {}, [], [PHASE_1, PHASE_2, PHASE_3],
                  id="a raced round with nothing posted"),
     pytest.param(RACED, {"format": "MYSTERY"}, [], [NOTICE],
                  id="a raced mystery round with no notice"),
     pytest.param(RACED, {"done": (1,), "posts": {FORECAST: "UP"}}, [CLEAN_UP], [PHASE_2, PHASE_3],
-                 id="a raced round with phase 1 still posted", marks=_NO_RECORD),
+                 id="a raced round with phase 1 still posted"),
     pytest.param(RACED, {"posts": {WITHDRAWN_NOTICE: "UP"}}, [CLEAN_UP],
                  [PHASE_1, PHASE_2, PHASE_3],
-                 id="a raced round with only the notice that its forecasts no longer stand",
-                 marks=_NO_RECORD),
+                 id="a raced round with only the notice that its forecasts no longer stand"),
     pytest.param(AHEAD, {"done": (1, 2, 3), "posts": {FORECAST: "UP"}}, [CLEAN_UP], [],
-                 id="every phase posted, phase 3 still up", marks=_NO_RECORD),
+                 id="every phase posted, phase 3 still up"),
     pytest.param(AHEAD, {"done": (1, 2, 3), "posts": {FORECAST: "COMING_DOWN"}}, [], [],
                  id="every phase posted, phase 3 coming down already"),
     pytest.param(AHEAD, {"done": (1, 2, 3), "posts": {FORECAST: "CLOSED"}}, [], [],
@@ -78,15 +72,13 @@ _NO_RECORD = pytest.mark.xfail(
     pytest.param(AHEAD, {"called_off": True, "format": "MYSTERY"}, [NOTICE], [],
                  id="a called-off mystery round with nothing posted"),
     pytest.param(AHEAD, {"called_off": True, "channel": False}, [], [],
-                 id="a called-off round whose division has no forecast channel",
-                 marks=pytest.mark.xfail(strict=True, reason="#1206: a note with no channel to go "
-                                         "to is still offered")),
+                 id="a called-off round whose division has no forecast channel"),
     pytest.param(AHEAD, {"called_off": True, "posts": {CANCELLATION_NOTE: "UP"}}, [CLEAN_UP], [],
-                 id="a called-off round with its note up", marks=_NO_RECORD),
+                 id="a called-off round with its note up"),
     pytest.param(AHEAD, {"called_off": True, "posts": {CANCELLATION_NOTE: "DISCARDED"}}, [], [],
-                 id="a called-off round with its note discarded", marks=_NO_RECORD),
+                 id="a called-off round with its note discarded"),
     pytest.param(AHEAD, {"called_off": True, "posts": {CANCELLATION_NOTE: "WAITING"}}, [], [],
-                 id="a called-off round with its note given and stuck", marks=_NO_RECORD),
+                 id="a called-off round with its note given and stuck"),
 ])
 async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
     tmp_path, race, state, pending, passed_over,

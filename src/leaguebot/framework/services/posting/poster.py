@@ -60,6 +60,7 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
+    NoticeBlock,
     StepFailedOnDiscord,
     StepResult,
     Verdict,
@@ -98,6 +99,8 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    notice_pictures,
     deleted_by_hand_line,
     picture_notices_line,
     posted_as_text_line,
@@ -308,10 +311,11 @@ class Poster:
         places: list[int] = []
         missed: list[str] = []
         undrawn: list[str] = []
+        drawn: list[str] = []
         try:
             channel = await self._may_post(ctx.bot, kind, channel_id)
             sent, lines = await self._send(
-                ctx, kind, channel, facts, notify, kept, places, missed, undrawn)
+                ctx, kind, channel, facts, notify, kept, places, missed, undrawn, drawn)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # The places before the last one tried were sent, and have been taken down again or
             # are about to be: Discord refuses the tag of a message deleted.
@@ -326,20 +330,26 @@ class Poster:
             )
         if kept["doubt"]:
             lines.append(second_copy_line(ctx.payload["called"], channel.mention))
+        pictures = notice_pictures(drawn, default=ctx.payload["called"])
         return StepResult(
-            result={"posted": sent, "channel_id": channel.id, "facts": facts},
+            result={
+                "posted": sent, "channel_id": channel.id, "facts": facts,
+                **PictureLines((), pictures).result(),
+            },
             lines=tuple(lines),
+            linked=0 if pictures else None,
         )
 
     async def _send(
         self, ctx: StepContext, kind: PostKind, channel: discord.TextChannel,
         facts: dict[str, Any], notify: Sequence[int], kept: dict[str, Any],
-        places: list[int], missed: list[str], undrawn: list[str],
+        places: list[int], missed: list[str], undrawn: list[str], drawn: list[str],
     ) -> tuple[list[int], list[str]]:
         """Post *facts* to *channel*, as the picture or else as text, and give the ids of the
         messages and the lines for the log channel. *places* is left holding the places of the
         messages tried in the last form, *missed* why the picture was not posted and *undrawn*
-        why it was not drawn, where it was not."""
+        why it was not drawn, where it was not; *drawn* the notices the picture was drawn with,
+        whose line comes first where there are any, as the one a reply links to."""
         called = ctx.payload["called"]
         mentions = (
             discord.AllowedMentions(
@@ -349,10 +359,14 @@ class Poster:
 
         _tag = self._tags(ctx, kept, places)
         picture, said = await self._drawn(kind, facts, called)
+        notices = [line for line in said if isinstance(line, NoticeBlock)]
         if picture is None:
-            missed.extend(said)
-            undrawn.extend(said)
+            drawn.extend(notices)
+            reasons = [line for line in said if not isinstance(line, NoticeBlock)]
+            missed.extend(reasons)
+            undrawn.extend(reasons)
         else:
+            drawn.extend(notices)
             try:
                 sent = await post_standing(
                     channel, kind.caption(facts), file=picture, mentions=mentions,
@@ -369,7 +383,7 @@ class Poster:
                 kind.discard(picture)
         sent = await post_standing(
             channel, kind.text(facts), mentions=mentions, silent=not notify, nonce=_tag)
-        return sent, [posted_as_text_line(called, missed)] if missed else []
+        return sent, _as_text_lines(called, drawn, missed)
 
     def _tags(
         self, ctx: StepContext, kept: Mapping[str, Any], places: list[int], first: int = 0
@@ -550,13 +564,14 @@ class Poster:
         channel: discord.TextChannel | None = None
         places: list[int] = []
         missed: list[str] = []
+        drawn: list[str] = []
         try:
             channel = None if up.channel_id is None else await _channel(ctx.bot, up.channel_id)
             if channel is None:
                 return _found_gone(called, up.id, [])
             try:
                 ids, surplus, lines = await self._change(
-                    ctx, kind, channel, up.message_ids, facts, kept, places, missed)
+                    ctx, kind, channel, up.message_ids, facts, kept, places, missed, drawn)
             except discord.NotFound:
                 return _found_gone(called, up.id, await _still_there(channel, up.message_ids))
             left, failures = await delete_several(
@@ -578,13 +593,20 @@ class Poster:
                 failures[0], channel, f"a message of {called} could not be deleted", kept,
                 lambda db: post_store.shows(db, up.id, facts=up.facts, message_ids=standing),
             )
+        pictures = notice_pictures(drawn, default=called)
         return StepResult(
-            result={"edited": up.id, "message_ids": ids, "facts": facts}, lines=tuple(lines))
+            result={
+                "edited": up.id, "message_ids": ids, "facts": facts,
+                **PictureLines((), pictures).result(),
+            },
+            lines=tuple(lines),
+            linked=0 if pictures else None,
+        )
 
     async def _change(
         self, ctx: StepContext, kind: PostKind, channel: discord.TextChannel,
         message_ids: Sequence[int], facts: dict[str, Any], kept: dict[str, Any],
-        places: list[int], missed: list[str],
+        places: list[int], missed: list[str], drawn: list[str],
     ) -> tuple[list[int], Sequence[int], list[str]]:
         """Edit the post in *message_ids* to show *facts*, as the picture or else as text, and
         give the ids it now stands in, those it no longer needs and the lines for the log
@@ -593,8 +615,9 @@ class Poster:
         nobody = discord.AllowedMentions.none()
         tag = self._tags(ctx, kept, places, first=len(message_ids))
         picture, said = await self._drawn(kind, facts, called)
+        drawn.extend(line for line in said if isinstance(line, NoticeBlock))
         if picture is None:
-            missed.extend(said)
+            missed.extend(line for line in said if not isinstance(line, NoticeBlock))
         else:
             try:
                 ids, _ = await edit_standing(
@@ -612,7 +635,7 @@ class Poster:
         ids, surplus = await edit_standing(
             channel, message_ids, kind.text(facts), mentions=nobody, attachments=[],
             silent=True, nonce=tag)
-        return ids, surplus, [posted_as_text_line(called, missed)] if missed else []
+        return ids, surplus, _as_text_lines(called, drawn, missed)
 
     async def _record_edit(
         self, db: aiosqlite.Connection, _ctx: StepContext, result: StepResult
@@ -702,6 +725,15 @@ def _both_failed(missed: Sequence[str], undrawn: Sequence[str]) -> str | None:
         else "its picture and its text both failed"
     )
     return f"{first}, and the next try may be a picture again"
+
+
+def _as_text_lines(called: str, drawn: Sequence[str], missed: Sequence[str]) -> list[str]:
+    """The lines of the post *called* that went up as text: the notices its picture was drawn
+    with, where it was drawn with any, then why the picture was not posted, where it was not."""
+    lines = [picture_notices_line(called, drawn)] if drawn else []
+    if missed:
+        lines.append(posted_as_text_line(called, missed))
+    return lines
 
 
 async def held(db: aiosqlite.Connection, kind: str) -> frozenset[str]:

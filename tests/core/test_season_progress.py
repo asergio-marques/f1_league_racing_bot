@@ -51,9 +51,6 @@ from tests.support.season_status import (
 )
 from tests.support.weather_posts import FORECAST, division_queue, round_subject
 
-_BY_TIMER = pytest.mark.xfail(
-    strict=True, reason="#1206: a weather step with no timer reads as having none")
-
 #: The moment the status is judged at, as the command hands it from the change queue's clock.
 NOW = datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc)
 
@@ -233,7 +230,6 @@ def _progress_hook(*modules: dict[int, Any], handed_to: list | None = None) -> A
 # ---------------------------------------------------------------------------
 
 
-@_BY_TIMER
 async def test_the_status_marks_a_round_s_forecast_phases_done_or_due(tmp_path, jobs) -> None:
     """Weather is on. Round 1 (Monaco) races in a week; its Phase 1 forecast has been drawn.
     The scheduler holds no job. Its forecasts line reads Phase 1 done, and Phases 2 and 3 due 2 days
@@ -252,7 +248,6 @@ async def test_the_status_marks_a_round_s_forecast_phases_done_or_due(tmp_path, 
     )
 
 
-@_BY_TIMER
 async def test_the_status_shows_a_mystery_round_s_notice_not_its_phases(tmp_path, jobs) -> None:
     """Weather is on. Round 1 is a mystery round, with no track, racing in a week. The
     scheduler holds no job. Its block reads "Mystery" for its track, and its forecasts line the
@@ -276,9 +271,9 @@ async def test_the_status_shows_a_mystery_round_s_notice_not_its_phases(tmp_path
 @pytest.mark.parametrize(
     "phases,forecast,shown",
     [
-        pytest.param((1, 2), None, "due", id="phase-3-to-come", marks=_BY_TIMER),
-        pytest.param((1, 2, 3), "UP", "due", id="forecast-standing", marks=_BY_TIMER),
-        pytest.param((1, 2, 3), "COMING_DOWN", "due", id="not down yet", marks=_BY_TIMER),
+        pytest.param((1, 2), None, "due", id="phase-3-to-come"),
+        pytest.param((1, 2, 3), "UP", "due", id="forecast-standing"),
+        pytest.param((1, 2, 3), "COMING_DOWN", "due", id="not down yet"),
         pytest.param((1, 2, 3), None, "done", id="taken-down"),
     ],
 )
@@ -322,7 +317,6 @@ async def test_the_status_shows_no_weather_step_while_weather_is_off(tmp_path, j
     assert "Mystery notice" not in status
 
 
-@_BY_TIMER
 async def test_the_status_marks_a_raced_round_s_weather_steps_as_passed_over(tmp_path, jobs) -> None:
     """Weather is on, and it is noon on 12 October 2026; no job is held. Round 1 (Bahrain) was
     raced an hour ago with none of its phases drawn; round 2 (Monza), raced an hour ago too, had
@@ -450,7 +444,6 @@ async def _season_armed_as_approval_arms_it(tmp_path, jobs: Any) -> tuple[str, d
     return db_path, race
 
 
-@_BY_TIMER
 async def test_every_step_whose_job_is_held_reads_due_at_its_time(tmp_path, jobs) -> None:
     """Every step of a season armed as approval arms it reads due: each of the
     check-in's and the results' at its job's time, and each of weather's, a mystery round's notice and
@@ -498,7 +491,6 @@ async def test_every_step_whose_job_is_held_reads_due_at_its_time(tmp_path, jobs
     ],
     ids=["results", "call", "last-notice", "deadline", "check-in-cleanup"],
 )
-@_BY_TIMER
 async def test_a_job_taken_from_the_store_reads_as_no_timer(
     tmp_path, jobs, round_id, kind, heading, label, lead
 ) -> None:

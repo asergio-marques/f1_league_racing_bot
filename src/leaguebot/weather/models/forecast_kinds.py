@@ -10,6 +10,16 @@ from collections.abc import Iterable
 FORECAST = "weather.forecast"
 FORECAST_CLEAN_UP = "weather.forecast.clean_up"
 
+#: The names weather's records of posts carry, one a kind of post.
+FORECAST_POST = "weather.forecast"
+MYSTERY_NOTICE_POST = "weather.mystery_notice"
+WITHDRAWN_NOTICE_POST = "weather.withdrawn_notice"
+CANCELLATION_NOTE_POST = "weather.cancellation_note"
+POST_KINDS = (FORECAST_POST, MYSTERY_NOTICE_POST, WITHDRAWN_NOTICE_POST, CANCELLATION_NOTE_POST)
+
+#: The kind of the save `/test-mode advance` asks for one of weather's steps.
+ADVANCE = "weather.advance"
+
 #: The kind under which `forecast_messages` records the notice that a round's forecasts no longer
 #: stand, posted when an amendment withdraws them. It is no forecast and no phase.
 INVALIDATION_NOTICE = 4

@@ -902,8 +902,7 @@ async def _leads_read(tmp_path, *, attendance_on, weather_on, attendance=_ATTEND
 
 @pytest.mark.parametrize("weather_on", [
     pytest.param(False, id="weather off"),
-    pytest.param(True, id="weather on", marks=pytest.mark.xfail(
-        strict=True, reason="#1206: a lead cannot be marked as having no timer yet")),
+    pytest.param(True, id="weather on"),
 ])
 @pytest.mark.parametrize("attendance_on", [False, True], ids=["attendance off", "attendance on"])
 async def test_the_leads_hook_hands_each_enabled_module_s_leads(

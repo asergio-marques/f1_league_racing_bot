@@ -896,9 +896,6 @@ async def test_a_failing_weather_phase_names_the_round_and_track(tmp_path):
 # A weather step advanced, then run by the change queue
 # ---------------------------------------------------------------------------
 
-_BY_THE_CLOCK = pytest.mark.xfail(
-    strict=True, reason="#1206: nothing of weather's falls due as the clock reaches it yet")
-
 
 async def _advance_weather(env, phase: int):
     """Run `/test-mode advance` in the `weather_league` *env* while weather's step *phase* of Pro's
@@ -945,10 +942,8 @@ _NOTE_GIVEN = (
 
 @pytest.mark.parametrize("given, league_has, step, told, up, drawn_after", [
     pytest.param((), {}, 1, _phase_given(1), 1, [1], id="phase 1"),
-    pytest.param((1,), {}, 2, _phase_given(2), 2, [1, 2], id="phase 2",
-                 marks=_BY_THE_CLOCK),
-    pytest.param((1, 2), {}, 3, _phase_given(3), 3, [1, 2, 3], id="phase 3",
-                 marks=_BY_THE_CLOCK),
+    pytest.param((1,), {}, 2, _phase_given(2), 2, [1, 2], id="phase 2"),
+    pytest.param((1, 2), {}, 3, _phase_given(3), 3, [1, 2, 3], id="phase 3"),
     pytest.param((), {"mystery": True}, 0, _NOTICE_GIVEN, "mystery", [], id="mystery notice"),
     pytest.param((), {"mystery": True}, 1, _NOTICE_GIVEN, "mystery", [],
                  id="mystery notice, as its weather_p1"),
@@ -1000,7 +995,6 @@ async def test_an_advanced_weather_step_is_given_once(
     assert await calculations(env) == drawn_after
 
 
-@_BY_THE_CLOCK
 @pytest.mark.parametrize("stands, named", [
     pytest.param("phase 2", "the Phase 2 forecast", id="phase 2"),
     pytest.param("mystery", "the mystery round notice", id="a mystery round's notice"),
@@ -1482,7 +1476,6 @@ _NO_RECORD = pytest.mark.xfail(
     strict=True, reason="#1206: no record of weather's posts is kept yet")
 
 
-@_NO_RECORD
 async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_was_not_held(
     tmp_path,
 ):

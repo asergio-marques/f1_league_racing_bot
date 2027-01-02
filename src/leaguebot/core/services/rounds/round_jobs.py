@@ -157,7 +157,8 @@ class RoundJobs:
         ``<label> s{season_number} d{division_tier} r{round_number}`` and is handed its kind and the
         round id as its key. It replaces a job of the same id, so arming an amended round again is
         safe. A lead marked to be armed only while ahead is left out once its moment is not ahead of
-        *now* (the queue's clock, never the wall's); any other is armed whatever the hour.
+        *now* (the queue's clock, never the wall's); any other is armed whatever the hour. A lead
+        marked as having no timer is not armed at all.
 
         No timer has a lateness limit (`misfire_grace_time=None`): one whose moment passed while the
         bot was down fires once it is back, and its handler judges what late means (a last notice is
@@ -175,6 +176,8 @@ class RoundJobs:
         suffix = _round_job_suffix(rnd, season_number, division_tier)
         at = rnd.scheduled_at.astimezone(timezone.utc)
         for lead in leads:
+            if lead.without_timer:
+                continue
             fire_at = at + lead.offset
             job_id = f"{lead.kind}{suffix}"
             if lead.ahead_only and fire_at <= now:

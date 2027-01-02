@@ -28,9 +28,6 @@ from tests.support.weather_posts import (
     round_subject,
 )
 
-_NO_RECORD = pytest.mark.xfail(
-    strict=True, reason="#1206: no record of weather's posts and steps is kept yet")
-
 #: The moment every step is judged at, as the command hands it from the change queue's clock: one
 #: reading, so that the rounds seeded relative to it and the reads judging them agree.
 NOW = datetime.now(timezone.utc)
@@ -214,7 +211,6 @@ async def test_mystery_round_notice_pending_returns_entry(tmp_path) -> None:
     assert result["kind"] == "weather_p1"
 
 
-@_NO_RECORD
 async def test_mystery_round_notice_done_excluded(tmp_path) -> None:
     """Mystery round whose notice went up and has come down since (Phase 1 not drawn) must not
     appear in queue."""
@@ -588,7 +584,6 @@ def _job(round_id: int, phase: int, *, days: float) -> dict:
     }
 
 
-@_NO_RECORD
 async def test_a_round_ends_with_its_forecast_then_its_check_in_coming_down(tmp_path) -> None:
     """With nothing else pending, what is left standing is what remains to take down — the
     forecast first, as the two fall together and it is the lower step. Each entry, found from
@@ -728,7 +723,6 @@ async def test_the_database_fallback_offers_the_cleanups_last(tmp_path) -> None:
     assert (result["round_id"], result["phase_number"]) == (2, 1)
 
 
-@_NO_RECORD
 async def test_a_mystery_round_s_notice_is_offered_its_forecast_cleanup(tmp_path) -> None:
     """A finished mystery round, its check-in cleared, with its notice still up: a day after the
     race the notice comes down as a forecast does, so its cleanup (8) is offered, of kind
@@ -857,7 +851,6 @@ async def test_no_mystery_notice_is_offered_while_weather_is_off(tmp_path) -> No
 # ---------------------------------------------------------------------------
 
 
-@_NO_RECORD
 async def test_a_weather_step_called_already_is_not_offered_again(tmp_path) -> None:
     """Weather is on and round 1 (Monza) has none of its phases drawn, so its Phase 1 is the step
     offered. An advance has called it, which marks its moment as reached, and its draw has not run
@@ -1130,7 +1123,7 @@ async def test_no_step_is_passed_over_while_the_weather_module_is_off(tmp_path) 
 @pytest.mark.parametrize("case, left", [
     pytest.param("FINAL", [], id="round final"),
     pytest.param("AWAITING_APPEAL_VERDICTS", [], id="round awaiting appeal verdicts"),
-    pytest.param("phase 1 called", [2, 3], id="phase 1 called already", marks=_NO_RECORD),
+    pytest.param("phase 1 called", [2, 3], id="phase 1 called already"),
     pytest.param("division cancelled", [], id="division cancelled"),
     pytest.param("round cancelled", [], id="round cancelled"),
 ])

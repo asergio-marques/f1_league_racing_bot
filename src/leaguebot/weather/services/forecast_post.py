@@ -35,6 +35,7 @@ from leaguebot.framework.models.posts import LEAVE, NOTHING, Moment, NoPost, Pos
 from leaguebot.framework.services.posting.post_kinds import PostKind
 from leaguebot.framework.services.posting.wake_up import awaited
 from leaguebot.image.models.forecast_values import ForecastSession, ForecastValues
+from leaguebot.weather.models.forecast_kinds import FORECAST_POST
 from leaguebot.weather.services.draw_guard import WeatherRound
 from leaguebot.weather.services.draw_step import DRAW_STEP, PHASES, phase_subject
 from leaguebot.weather.services.forecast_leads import forecast_moments
@@ -57,8 +58,6 @@ from leaguebot.weather.utils.message_builder import (
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
-
-FORECAST_POST = "weather.forecast"
 
 
 def forecast_values(

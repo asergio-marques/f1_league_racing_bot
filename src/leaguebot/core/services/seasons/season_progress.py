@@ -16,7 +16,8 @@ A pending step reads due at the time the scheduler holds its job for, and where 
 the round's moment plus the step's lead (read through `round_leads_read`): with "no timer" where
 no job is held and the module does not hold it in hand on the change queue, which would never
 fire on its own. A step left to `/test-mode advance` (a lead marked so, where
-`results_left_to_advance` holds) reads so instead and raises nothing. Where any step has no timer
+`results_left_to_advance` holds) reads so instead and raises nothing, as does one whose lead is
+marked as having no timer, which falls due without one and reads due at its moment. Where any step has no timer
 the status ends with the remedy. The status reads and writes nothing: it is a view.
 
 The test-mode flag is core's own and read here, so that the command makes one call; the switches
@@ -221,7 +222,10 @@ def _step(
         lead = leads.get(step.kind)
         due = rnd.scheduled_at + lead.offset if lead is not None else rnd.scheduled_at
     text = f"{step.label} due {discord_ts(due)}"
-    if held is not None or step.state is StepState.IN_HAND:
+    lead = leads.get(step.kind)
+    if held is not None or step.state is StepState.IN_HAND or (
+        lead is not None and lead.without_timer
+    ):
         return f"{_DUE} {text}", False
     if step.kind in left_to_advance:
         return f"{_BY_ADVANCE} {text} — run by `/test-mode advance`", False

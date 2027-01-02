@@ -23,9 +23,6 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 AHEAD = NOW + timedelta(days=7)
 RACED = NOW - timedelta(hours=1)
 
-_NO_RECORD = pytest.mark.xfail(
-    strict=True, reason="#1206: no record of weather's posts and steps is kept yet")
-
 
 def _phases(p1: str, p2: str, p3: str, clean_up: str) -> list[tuple[str, str, str]]:
     """A round's steps as (label, kind, the name of its state): Phases 1 to 3, then the
@@ -49,21 +46,19 @@ def _mystery(notice: str, clean_up: str) -> list[tuple[str, str, str]]:
     pytest.param(AHEAD, {"format": "MYSTERY"}, _mystery("PENDING", "PENDING"),
                  id="a mystery round's notice still to post"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "UP"}},
-                 _mystery("DONE", "PENDING"), id="a mystery round's notice posted",
-                 marks=_NO_RECORD),
+                 _mystery("DONE", "PENDING"), id="a mystery round's notice posted"),
     pytest.param(RACED, {}, _phases("PASSED_OVER", "PASSED_OVER", "PASSED_OVER", "DONE"),
                  id="a raced round with nothing posted"),
     pytest.param(RACED, {"done": (1, 2), "posts": {FORECAST: "UP"}},
                  _phases("DONE", "DONE", "PASSED_OVER", "PENDING"),
-                 id="a raced round with phase 2 still posted", marks=_NO_RECORD),
+                 id="a raced round with phase 2 still posted"),
     pytest.param(RACED, {"format": "MYSTERY"}, _mystery("PASSED_OVER", "DONE"),
                  id="a raced mystery round with no notice"),
     pytest.param(RACED, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "CLOSED"}},
-                 _mystery("DONE", "DONE"), id="a raced mystery round with its notice taken down",
-                 marks=_NO_RECORD),
+                 _mystery("DONE", "DONE"), id="a raced mystery round with its notice taken down"),
     pytest.param(AHEAD, {"done": (1, 2, 3), "posts": {FORECAST: "UP"}},
                  _phases("DONE", "DONE", "DONE", "PENDING"),
-                 id="every phase posted, phase 3 still up", marks=_NO_RECORD),
+                 id="every phase posted, phase 3 still up"),
     pytest.param(AHEAD, {"done": (1, 2, 3), "posts": {FORECAST: "CLOSED"}},
                  _phases("DONE", "DONE", "DONE", "DONE"), id="every phase posted and taken down"),
     pytest.param(AHEAD, {"weather_on": False}, None, id="weather off"),

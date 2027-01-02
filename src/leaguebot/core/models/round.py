@@ -176,6 +176,9 @@ class RoundLead:
     *check_label* and *check_wording* are what the approval's date check quotes of a window that
     falls before the round ("Check-in call", "5 days before"); a lead with neither is never
     judged.
+
+    *without_timer* marks one for which no timer is set, its module's work falling due without the
+    scheduler: it is still quoted by the date check, and `/season status` shows its moment.
     """
 
     kind: str
@@ -187,3 +190,4 @@ class RoundLead:
     run_at_once: bool = False
     check_label: str | None = None
     check_wording: str | None = None
+    without_timer: bool = False

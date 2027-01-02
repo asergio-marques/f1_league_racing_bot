@@ -43,8 +43,11 @@ from leaguebot.framework.models.posts import (
 from leaguebot.framework.services.posting.post_kinds import PostKind
 from leaguebot.framework.services.posting.poster import held, issued
 from leaguebot.weather.models.forecast import Withdrawal
-from leaguebot.weather.services.forecast_post import FORECAST_POST
-from leaguebot.weather.services.mystery_notice_post import MYSTERY_NOTICE_POST
+from leaguebot.weather.models.forecast_kinds import (
+    FORECAST_POST,
+    MYSTERY_NOTICE_POST,
+    WITHDRAWN_NOTICE_POST,
+)
 from leaguebot.weather.services.weather_rounds import (
     FORECAST_CHANNEL,
     WeatherRounds,
@@ -59,8 +62,6 @@ from leaguebot.weather.utils.message_builder import (
     UPDATE_FOLLOWS,
     invalidation_message,
 )
-
-WITHDRAWN_NOTICE_POST = "weather.withdrawn_notice"
 
 
 def _answered(

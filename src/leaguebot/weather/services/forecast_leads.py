@@ -53,13 +53,14 @@ def forecast_leads(
     leads = [
         RoundLead(
             kind=f"weather_p{number}", offset=-lead, label=f"Weather P{number}",
-            check_label=f"Weather Phase {number}", check_wording=wording,
+            check_label=f"Weather Phase {number}", check_wording=wording, without_timer=True,
         )
         for number, lead, wording in phases
         if number not in skip_phases
     ]
     leads.append(RoundLead(
-        kind="cleanup", offset=POST_RACE_CLEANUP_DELAY, label="Forecast cleanup", clean_up=True
+        kind="cleanup", offset=POST_RACE_CLEANUP_DELAY, label="Forecast cleanup", clean_up=True,
+        without_timer=True,
     ))
     return tuple(leads)
 
