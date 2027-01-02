@@ -171,7 +171,6 @@ async def test_switching_weather_off_with_no_channel_set_only_takes_down(tmp_pat
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("over", [
     "the division", "the season", "the season, in test mode"])
 @pytest.mark.parametrize("raced", [False, True], ids=["race ahead", "race run"])
@@ -235,7 +234,6 @@ async def test_a_cancellation_with_no_channel_set_only_takes_down(tmp_path, over
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("test_mode", [False, True], ids=["a real season", "in test mode"])
 @pytest.mark.parametrize("up", ["forecast", "mystery notice", "withdrawn notice"])
 async def test_completing_a_season_takes_down_all_that_is_up(tmp_path, up, test_mode):

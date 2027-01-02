@@ -66,19 +66,25 @@ class WeatherRounds:
     withdrawals: Mapping[int, Withdrawal] = field(default_factory=dict)
 
 
-def nothing_stands(weather: WeatherRounds, rnd: WeatherRound, now: datetime) -> bool:
-    """Whether no forecast or mystery round's notice of *rnd* is to be up at *now*: weather is off,
-    the round is called off, its division is cancelled or its season over, or a day has passed
-    since its start [WTH-STD-005]. A round ended cancelled because none of its sessions was held
-    keeps its posts until that day [WTH-STD-006]."""
+def over(weather: WeatherRounds, rnd: WeatherRound, now: datetime) -> bool:
+    """Whether nothing of weather's is to be up for *rnd* at *now*: weather is off, its division is
+    cancelled or its season over, or a day has passed since its start [WTH-STD-005]."""
     facts = rnd.facts
     return (
         not weather.weather_on
         or facts.division_status == DivisionStatus.CANCELLED
         or facts.season_status in (SeasonStatus.COMPLETED, SeasonStatus.CANCELLED)
-        or (facts.status == RoundStatus.CANCELLED and not facts.not_held)
         or clean_up_moment(facts.scheduled_at) <= now
     )
+
+
+def nothing_stands(weather: WeatherRounds, rnd: WeatherRound, now: datetime) -> bool:
+    """Whether no forecast or mystery round's notice of *rnd* is to be up at *now*: weather has
+    nothing up for it (`over`), or the round is called off. A round ended cancelled because none of
+    its sessions was held keeps its posts until the day after [WTH-STD-006]."""
+    facts = rnd.facts
+    return over(weather, rnd, now) or (
+        facts.status == RoundStatus.CANCELLED and not facts.not_held)
 
 
 async def weather_rounds_on(

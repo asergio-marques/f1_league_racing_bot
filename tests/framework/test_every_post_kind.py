@@ -32,9 +32,6 @@ from tests.support.posts import (
 from tests.support.queue_jobs import missing_access, until
 from tests.support.weather_posts import league_channel, said
 
-_NO_KINDS = pytest.mark.xfail(
-    strict=True, reason="#1206: no module's posts are on the shared part yet")
-
 #: The channel a post's own is changed to.
 NEW = 7051
 
@@ -43,7 +40,6 @@ every_picture = pytest.mark.parametrize(
     "kind", [kind for kind, sample in SAMPLES.items() if sample.drawn_by])
 
 
-@_NO_KINDS
 async def test_every_kind_of_post_has_a_sample(tmp_path):
     """The bot is built with every module's kinds of post. Each has a sample here, and no sample is of a
     kind that is gone."""
@@ -52,7 +48,6 @@ async def test_every_kind_of_post_has_a_sample(tmp_path):
     assert set(env.bot.change_queue.post_register.posts) == set(SAMPLES)
 
 
-@_NO_KINDS
 @pytest.mark.parametrize("fault", [missing_access, no_server],
                          ids=["a permission is missing", "Discord is not answering"])
 @every_kind
@@ -76,7 +71,6 @@ async def test_a_post_refused_goes_up_once_discord_takes_it(tmp_path, kind, faul
     assert await stopped_job(env.db_path) is None
 
 
-@_NO_KINDS
 @every_picture
 async def test_a_post_whose_drawing_breaks_goes_up_as_text(tmp_path, monkeypatch, kind):
     """Drawing the post's picture ends in a fault of the bot's own. The post goes up as text in the same
@@ -98,7 +92,6 @@ async def test_a_post_whose_drawing_breaks_goes_up_as_text(tmp_path, monkeypatch
     assert len(told) == 1
 
 
-@_NO_KINDS
 @pytest.mark.parametrize("fate", ["it is posted", "Discord refuses it", "the channel refuses posts"])
 @every_picture
 async def test_a_post_s_picture_leaves_no_file_behind(tmp_path, monkeypatch, kind, fate):
@@ -129,7 +122,6 @@ async def test_a_post_s_picture_leaves_no_file_behind(tmp_path, monkeypatch, kin
     assert files and not any(file.exists() for file in files)
 
 
-@_NO_KINDS
 @every_kind
 async def test_a_post_with_no_channel_set_waits_for_one(tmp_path, kind):
     """The post's channel is not set as it falls due. It waits, nothing is sent, and the log channel names
@@ -148,7 +140,6 @@ async def test_a_post_with_no_channel_set_waits_for_one(tmp_path, kind):
     assert await stopped_job(env.db_path) is None
 
 
-@_NO_KINDS
 @every_kind
 async def test_a_post_moves_with_its_channel(tmp_path, kind):
     """The post is up, and the league has its posts go to another channel. It is there as it stood,
@@ -169,7 +160,6 @@ async def test_a_post_moves_with_its_channel(tmp_path, kind):
         ("post", NEW), ("delete", env.pro.id)]
 
 
-@_NO_KINDS
 @every_kind
 async def test_a_post_is_not_brought_back_from_a_deleted_channel(tmp_path, kind):
     """The post is up, and somebody deletes its channel from the server. It is recorded as gone. The
@@ -188,7 +178,6 @@ async def test_a_post_is_not_brought_back_from_a_deleted_channel(tmp_path, kind)
     assert await stopped_job(env.db_path) is None
 
 
-@_NO_KINDS
 @every_kind
 async def test_a_post_deleted_by_hand_stays_deleted(tmp_path, kind):
     """Somebody deletes the post. It is recorded as gone, one line in the log channel names it, a notice or
@@ -210,7 +199,6 @@ async def test_a_post_deleted_by_hand_stays_deleted(tmp_path, kind):
     assert ("phase" in line.lower()) == ("phase" in sample.named)
 
 
-@_NO_KINDS
 @every_kind
 async def test_a_post_whose_deletion_is_discarded_is_named_with_its_link(tmp_path, kind):
     """The post is due to come down, Discord refuses to delete it, and a league admin discards the
@@ -232,7 +220,6 @@ async def test_a_post_whose_deletion_is_discarded_is_named_with_its_link(tmp_pat
     assert f"/{env.pro.id}/{up.id}" in line
 
 
-@_NO_KINDS
 @every_kind
 async def test_a_discarded_post_is_tried_no_more(tmp_path, kind):
     """The post's channel refuses it, and a league admin discards it. It is recorded as discarded and
@@ -251,7 +238,6 @@ async def test_a_discarded_post_is_tried_no_more(tmp_path, kind):
     assert await stopped_job(env.db_path) is None
 
 
-@_NO_KINDS
 @every_kind
 async def test_a_stop_as_a_post_goes_up_leaves_one_copy(tmp_path, kind):
     """The bot stops once Discord has taken the post and before it is recorded. Back a minute later it

@@ -1,30 +1,15 @@
-"""Weather's own note of a round, a division or a season called off (#175, #283).
+"""The job that posts weather's note of a round called off, as the round's kept Phase 1 timer
+plans it (`forecast_changes`).
 
-Weather posts a note to the forecast channel that no forecast is coming, sent as a Discord
-**silent** message: it sits in the channel for anyone reading it and pings nobody. It is a job of
-its own on the change queue
-(`cancellation_changes`): a channel set and gone, or a send Discord refuses, raises
-`StepFailedOnDiscord`, so that the queue stops until the channel stands again and the job
-is tried again, by Retry or by the bot; a channel never set is answered "no channel is set", which
-the cancellation names; and a fault of the bot's own is raised as it is.
-
-`notices_on` is weather's subscriber to core's `cancellation_notices` hook, handing back the job
-(`notify_forecast_steps`'s `NOTIFY_FORECAST`) that posts this note for the division told, inside
-the save that calls it, followed by the deletion of each forecast, mystery round's notice or
-invalidation notice standing there (`DELETE_FORECAST`, named by its `call_target` so that one a league admin discards
-is named for deletion by hand). A division's and a season's cancellation take down every one of the
-division's rounds, raced and not held included. For a round called off the note is planned there
-only where a forecast or notice stands; with none standing nothing is planned, and the round's
-kept Phase 1 timer posts the note at the moment the forecast would have come
-(`forecast_changes`). That note's record marks the round's note given
-(`rounds.cancellation_note_given`), which is what tells the timer it has nothing to post. The job
-itself reads its division from its own payload (`division_id`,
-`division_name`, `season_id`, and a round's `round_number`, `track_name`), through *seasons*, and
-drops itself, as it runs, where weather is off.
+A job of its own on the change queue: a channel set and gone, or a send Discord refuses, raises
+`StepFailedOnDiscord`, so that the queue stops until the channel stands again and the job is tried
+again; a channel never set is answered "no channel is set"; and a fault of the bot's own is raised
+as it is. The job drops itself, as it runs, where weather is off. The note it posts and the notes
+of a cancelled division and season are worded in `cancellation_note_post`, which also puts them up
+on the shared part.
 
 A note posted at the forecast's moment is owed only while the race is ahead [WTH-CAN-006], and a stop
-can outlast it: its job carries `until_race`, and judges the race's start on every try. One posted
-with the cancellation carries none, and is posted however late a retry comes [WTH-CAN-008].
+can outlast it: its job carries `until_race`, and judges the race's start on every try.
 """
 from __future__ import annotations
 
@@ -35,15 +20,13 @@ from typing import TYPE_CHECKING, Any
 import aiosqlite
 import discord
 
-from leaguebot.weather.models.forecast_kinds import INVALIDATION_NOTICE
 from leaguebot.weather.models.switch import SWITCH_KEY
 from leaguebot.framework.db.database import get_connection
-from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, CancellationNotices
+from leaguebot.core.models.cancellation import SCOPE_ROUND
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult
 from leaguebot.core.services.cancellations.cancellation_notice_service import (
     post_cancellation_notice,
     require_division,
-    round_label,
 )
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.core.services.seasons import season_service
@@ -52,7 +35,7 @@ from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.weather.stores import forecast_store
-from leaguebot.weather.services import forecast_cleanup_service
+from leaguebot.weather.services.cancellation_note_post import weather_note
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 
 if TYPE_CHECKING:
@@ -61,25 +44,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 NOTIFY_FORECAST = "notify_forecast"
-
-
-def weather_note(scope: str, division_name: str, round_number=None, track_name=None) -> str:
-    """The forecast channel's note of *scope*'s cancellation, word for word."""
-    if scope == SCOPE_ROUND:
-        return (
-            f"\U0001f4e2 **Round {round_number} Cancelled: {division_name}**\n"
-            f"{round_label(round_number, track_name)} has been cancelled. "
-            "No weather forecast will be posted for it."
-        )
-    if scope == SCOPE_DIVISION:
-        return (
-            f"\U0001f4e2 **Division Cancelled: {division_name}**\n"
-            "No further weather forecasts will be posted for this division."
-        )
-    return (
-        "\U0001f4e2 **Season Cancelled**\n"
-        "No further weather forecasts will be posted this season."
-    )
 
 
 async def _forecast_channel(db_path: str, division_id: int) -> int | None:
@@ -125,71 +89,6 @@ def note_job(
         "notice_command": "/weather channel", **({"called_off": True} if called_off else {}),
         **({"until_race": True} if until_race else {}),
     })
-
-
-#: What core calls a discarded deletion of a kind of post that is no forecast.
-_DELETED_AS = {0: "mystery round notice", INVALIDATION_NOTICE: "invalidation notice"}
-
-
-async def _deletions_on(
-    db: aiosqlite.Connection,
-    division_name: str,
-    *,
-    keep_notice_given: bool = False,
-    **of,
-) -> tuple[PlannedStep, ...]:
-    """One deletion for each forecast, mystery round's notice or invalidation notice standing for
-    the rounds *of* names (`forecast_deletes_on`'s `round_id` or `round_ids`), read on *db*. Each
-    carries *division_name* and `call_target` ("forecast", "mystery round notice" for phase 0, or
-    "invalidation notice"), by which core's `not_notified` names one a league admin discards.
-    *keep_notice_given* leaves a mystery round's notice recorded as given once it is deleted."""
-    return tuple(
-        PlannedStep(step.name, {
-            **step.payload, "division_name": division_name,
-            "call_target": _DELETED_AS.get(step.payload["phase"], "forecast"),
-            **({"keep_notice_given": True} if keep_notice_given else {}),
-        })
-        for step in await forecast_cleanup_service.forecast_deletes_on(db, **of)
-    )
-
-
-async def notices_on(
-    db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
-) -> CancellationNotices:
-    """Weather's part of `cancellation_notices`: the forecast note planned for the division
-    *target* names (`division_id`, `division_name`, `season_id`, and a round's `round_id`,
-    `round_number`, `track_name`), so that core registers the job without naming weather. The job's
-    own payload carries *scope* beside *target*'s fields, `notice_target` ("forecast channel") and
-    `notice_command`, the words core's `not_notified` names this job by without naming the module,
-    read back by `notify_forecast_steps`. Planned after the rounds-called-off modules'
-    `with_division` steps, as the forecast note is today.
-
-    The note comes first, then the deletion of each forecast and notice standing,
-    as attendance's notice goes before the call it takes down. A division's or a season's note is
-    always planned, and deletes what stands for any of the division's rounds, raced or ended as
-    not held included, without waiting for the day after its start; a notice deleted so stays
-    recorded as given. A round ended as not held by itself plans the note alone. A round called
-    off is told at once only where something stands: with nothing standing nothing is planned, and
-    the round's kept Phase 1 timer posts the note at the forecast's moment. Reads on *db*, the
-    save's connection; judges nothing by *now*."""
-    division_name = target["division_name"]
-    called_off = False
-    if scope != SCOPE_ROUND:
-        deletions = await _deletions_on(
-            db, division_name, keep_notice_given=True,
-            round_ids=await season_service.division_rounds_on(db, int(target["division_id"])),
-        )
-    else:
-        deletions = ()
-        facts = await season_service.round_facts_on(db, int(target["round_id"]))
-        if facts is not None and not facts.not_held:
-            deletions = await _deletions_on(db, division_name, round_id=facts.round_id)
-            if not deletions:
-                return CancellationNotices()
-            called_off = True
-    return CancellationNotices(
-        after_with_division=(note_job(scope, target, called_off=called_off), *deletions)
-    )
 
 
 def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -> dict[str, Step]:

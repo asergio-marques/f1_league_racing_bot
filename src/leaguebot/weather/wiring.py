@@ -157,26 +157,13 @@ def sign_up_to_amendment_steps(bot: "LeagueBot") -> None:
 
 
 def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
-    """Sign weather's forecast note up to the hook the notices told of a division are read
-    through."""
-    from leaguebot.weather.services import cancellation_notice
+    """Sign weather's notes of a cancelled division and season up to the hook the notices told of a
+    division are read through, handed the log channel's queue."""
+    from leaguebot.weather.services import cancellation_note_post
 
-    bot.cancellation_notices.subscribe(cancellation_notice.notices_on)
-
-
-def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
-    """Sign weather's steps up to the hook the steps a cancellation plans are read through: its
-    forecast note, and the two deletions a cancellation plans for the forecasts standing."""
-    from leaguebot.weather.services import cancellation_notice, forecast_changes
-
-    bot.cancellation_steps.subscribe(partial(
-        cancellation_notice.notify_forecast_steps,
-        modules=bot.module_service,
-        seasons=bot.season_service,
-    ))
-    bot.cancellation_steps.subscribe(partial(
-        forecast_changes.cancellation_steps, now=lambda: bot.change_queue.now(),
-        drawing=as_image_drawing(bot.image_drawing),
+    bot.cancellation_notices.subscribe(partial(
+        cancellation_note_post.notices_on,
+        log_line=lambda db, line: bot.output_router.queue_log_on(db, line),
     ))
 
 
@@ -299,11 +286,12 @@ def register_change_types(bot: "LeagueBot") -> None:
     """Make the queue known weather's kinds of change: the forecast and its clean-up, the
     withdrawal of the forecasts a switch-off leaves, the module's switch and its two settings.
     Beside them, the queue's register is given weather's timed step, the draw of each phase, and
-    its kinds of post, the forecast, the notice that the forecasts no longer stand and the
-    mystery round's notice."""
+    its kinds of post, the forecast, the notice that the forecasts no longer stand, the
+    mystery round's notice and the note of a round called off or not held."""
     from leaguebot.framework.services.queue.setting_change import setting_change
     from leaguebot.weather.services.draw_step import DrawStep
     from leaguebot.weather.services.forecast_post import ForecastPost
+    from leaguebot.weather.services.cancellation_note_post import CancellationNotePost
     from leaguebot.weather.services.mystery_notice_post import MysteryNoticePost
     from leaguebot.weather.services.withdrawn_notice_post import WithdrawnNoticePost
     from leaguebot.weather.services.forecast_changes import (
@@ -321,6 +309,7 @@ def register_change_types(bot: "LeagueBot") -> None:
     )
 
     bot.change_queue.post_register.add(DrawStep())
+    bot.change_queue.post_register.add(CancellationNotePost())
     bot.change_queue.post_register.add(ForecastPost(as_image_drawing(bot.image_drawing)))
     # Before the mystery round's notice: due at one moment, it goes up first.
     bot.change_queue.post_register.add(WithdrawnNoticePost())

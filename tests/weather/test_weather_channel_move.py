@@ -26,9 +26,6 @@ from tests.support.weather_posts import (
     weather_league,
 )
 
-_NOT_MOVED = pytest.mark.xfail(
-    strict=True, reason="#1206: weather's posts do not move with their channel yet")
-
 #: The channels Pro's forecasts are sent to in place of their own.
 NEW, NEWER = 7051, 7052
 #: The command's own words as Pro's forecasts go to `NEW` in place of its first channel.
@@ -145,7 +142,6 @@ async def test_a_discarded_forecast_does_not_come_back_in_the_new_channel(tmp_pa
     assert showing(new) == [2]
 
 
-@_NOT_MOVED
 @pytest.mark.parametrize("back", [False, True], ids=["to a third channel", "back to the first"])
 async def test_two_channel_commands_at_once_leave_one_forecast_in_the_last(tmp_path, back):
     """Phase 1's forecast is up. Two league managers run `/weather channel` at once, one naming another

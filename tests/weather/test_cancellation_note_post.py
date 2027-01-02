@@ -39,9 +39,6 @@ from tests.support.weather_posts import (
     weather_league,
 )
 
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True, reason="#1206: no note of a round called off is put up from what is saved yet")
-
 
 def _note(called: str) -> str:
     """The note of Pro's round 3, *called* so, word for word."""
@@ -54,7 +51,6 @@ async def _not_held(env) -> None:
     await change(env, "UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = ?", ROUND)
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("up", [
     "forecast", "mystery notice", "withdrawn notice", "forecast and withdrawn notice"])
 async def test_the_note_goes_up_at_once_and_what_it_replaces_comes_down(tmp_path, up):
@@ -85,7 +81,6 @@ async def test_the_note_goes_up_at_once_and_what_it_replaces_comes_down(tmp_path
         assert env.pro.posted == [note] and len(env.events) == before + 2
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("mystery", [False, True], ids=["a normal round", "a mystery round"])
 async def test_a_round_with_nothing_up_gets_its_note_when_its_first_forecast_was_due(
     tmp_path, mystery,
@@ -109,7 +104,6 @@ async def test_a_round_with_nothing_up_gets_its_note_when_its_first_forecast_was
     assert await drawn(env) == []
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("its_forecast", ["was discarded", "is still stuck"])
 async def test_a_round_called_off_after_its_first_forecast_was_due_gets_its_note_at_once(
     tmp_path, its_forecast,
@@ -134,7 +128,6 @@ async def test_a_round_called_off_after_its_first_forecast_was_due_gets_its_note
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("why", ["it is refused", "no channel is set"])
 @pytest.mark.parametrize("replaces, until, shows", [
     pytest.param(False, {"minutes": 1}, ["note"], id="nothing to replace, a minute before the race"),
@@ -177,7 +170,7 @@ async def test_a_note_that_cannot_go_up_is_owed_only_so_long(tmp_path, why, repl
 
 
 @pytest.mark.parametrize("back, shows", [
-    pytest.param({"hours": 1}, ["note"], marks=_NOT_COMPARED, id="the race still ahead"),
+    pytest.param({"hours": 1}, ["note"], id="the race still ahead"),
     pytest.param({"hours": -1}, [], id="the race already started"),
 ])
 async def test_a_note_due_while_the_bot_was_off_goes_up_only_before_the_race(tmp_path, back, shows):
@@ -222,7 +215,6 @@ async def test_a_note_not_yet_due_is_not_owed_once_weather_or_the_division_is_ov
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 async def test_a_discarded_note_lets_what_it_replaces_come_down(tmp_path):
     """The round's forecast is up as it is called off, and Pro's forecast channel refuses the note. The
     forecast stays. A league admin discards the note: the forecast comes down, and neither a restart
@@ -241,7 +233,6 @@ async def test_a_discarded_note_lets_what_it_replaces_come_down(tmp_path):
     assert showing(env.pro) == []
 
 
-@_NOT_COMPARED
 async def test_the_note_of_a_round_called_off_comes_down_a_day_after_it(tmp_path):
     """#989: the round is called off with a forecast up, and its note replaces it. The note is still there
     a minute before 24 hours after the round's start, and is deleted then. A restart does not bring it
@@ -258,7 +249,6 @@ async def test_the_note_of_a_round_called_off_comes_down_a_day_after_it(tmp_path
     assert showing(env.pro) == [] and len(env.pro.tries) == 2
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("given, ended, shows", [
     pytest.param(True, 2, [3, "note"], id="a forecast up"),
     pytest.param(False, 2, ["note"], id="nothing up"),
@@ -287,7 +277,6 @@ async def test_a_round_not_held_gets_its_note_as_it_ends(tmp_path, given, ended,
     assert len([each for each in env.pro.tries if "Cancelled" in each.content]) == ("note" in shows)
 
 
-@_NOT_COMPARED
 async def test_the_note_up_is_edited_where_the_round_s_number_changes(tmp_path):
     """The round was called off with a forecast up, and its note is there. Its number changes from 3 to 7.
     The same message is edited to name round 7, and nobody is notified."""
