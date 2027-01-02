@@ -638,7 +638,13 @@ class Poster:
                 error, None, f"{ctx.payload['called']} could not be moved",
                 {**_carried(ctx), "bound_for": channel_id})
         if old is None:
-            return _saying_it_may_stand(ctx, StepResult(result={"gone": moved.id, "standing": []}))
+            gone = (
+                _found_gone(ctx.payload["called"], moved.id, [])
+                # One gone in part already has been said.
+                if moved.state is PostState.UP
+                else StepResult(result={"gone": moved.id, "standing": []})
+            )
+            return _saying_it_may_stand(ctx, gone)
         if standing is not None and len(standing) < len(moved.message_ids):
             # What an earlier try sent and could not take down is removed, as nothing is sent now.
             await self._remove_kept(ctx, dict(ctx.kept or {}))

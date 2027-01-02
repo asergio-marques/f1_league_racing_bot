@@ -170,6 +170,23 @@ async def test_where_the_old_channel_is_gone_there_is_nothing_to_move(posting_en
     assert standing(other) == [SUN]
 
 
+async def test_a_move_that_finds_the_old_channel_gone_says_so_once(posting_env, other):  # noqa: F811
+    """Pro's channel is deleted from the server while the bot is off, and Pro is given another. The
+    log channel says once that the bulletin was deleted, and a restart says it no more."""
+    from tests.support.change_queue import queued_log_lines
+
+    await _up(posting_env)
+    await delete_channel(posting_env, posting_env.pro)
+
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+    await restart_queue(posting_env.bot)
+    await run_queue(posting_env.bot)
+
+    lines = [*posting_env.bot.log_channel.sent, *await queued_log_lines(posting_env.db_path)]
+    assert len([line for line in lines if "Somebody deleted" in line]) == 1
+
+
 async def test_a_post_stays_in_the_old_channel_until_the_new_one_takes_it(posting_env, other):  # noqa: F811
     """Pro's channel is changed to one the bot may not post in. The bulletin stays up in the old
     channel. Once the permission is there, it moves."""
