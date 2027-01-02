@@ -23,8 +23,9 @@ JUDGE = "judge"
 def judge_kept(steps: Iterable[Any]) -> Mapping[str, Any]:
     """What the amendment's judging kept for the later jobs, from the change's *steps* (a step
     context's ``steps``): what each module's part of the judgement kept, merged, which core stores
-    as it was given and reads for no module. Each module reads back its own windows from it, and
-    reads them afresh where it finds none (a record kept before the update, or a job discarded)."""
+    as it was given and reads for no module. Each module reads back what it kept, and attendance
+    reads its lead times afresh where it finds none (a record kept before the update, or a job
+    discarded)."""
     kept = next((each for each in reversed(tuple(steps)) if each.name == JUDGE), None)
     return ((kept.result if kept else None) or {}).get("kept") or {}
 

@@ -971,7 +971,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 |---|---|---|---|
 | `starting` | `StartingHook`, read rather than called | core's three steps, then signup, results, attendance, image | `start_up` |
 | `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the placements review's date faults, the status and a clean-ups-only re-arm; results answers whatever its switch |
-| `amendment_judged` | A | attendance, weather, results | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading and keeping its own |
+| `amendment_judged` | A | attendance, weather, results | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading its own and keeping what its later steps need |
 | `round_amended` | A | weather, attendance | `round_amend_change` |
 | `round_clean_ups_due` | A | attendance | `round_amend_change` |
 | `round_armed` | A | attendance, results | `round_amend_change` |

@@ -5,10 +5,9 @@ for this change, which is judged when it is asked and again when it comes up to 
 Confirm used: a round that has gone, a window that has passed or results entered while the amendment
 waited refuse it with the same reply. It imports nothing from a module and no cog: what it needs of
 weather and attendance reaches it through the hooks the builder makes and signs them up to (each
-module's part of the judgement, which reads and keeps its own windows, the save, the posts and
-timed work, the clean-ups, the steps they define and the words for a step left undone), and it
-reads the season through the
-service it is handed.
+module's part of the judgement, which reads its own windows and keeps what its later steps need,
+the save, the posts and timed work, the clean-ups, the steps they define and the words for a step
+left undone), and it reads the season through the service it is handed.
 
 **The division's calendar is posted again once the amendment is saved**, the last of its posts:
 `close` plans the calendar's `post_calendar` job, and with it the deletion of the one it replaces,
@@ -512,13 +511,13 @@ def _round_change(
         the round being still there.
 
         It writes nothing and refuses nothing, and reads no module's windows itself: each module's
-        part is asked outside any save and keeps its own windows in what it keeps (`AmendmentPart`),
-        which is stored as it is given, opaquely, and handed back to the module by the jobs that
-        follow. The amendment is judged when it is asked and again in the save, against what the
-        save reads at the queue's clock (`judged_again`), so that its refusal is spoken once, at
-        the save's own moment, however long a stop between them lasts. What the amendment withdraws
-        and what becomes of the check-in call are decided by the save and the phases to draw at once
-        by the arming."""
+        part is asked outside any save, reads its own, and keeps what its later steps need
+        (`AmendmentPart`; attendance its lead times), which is stored as it is given, opaquely, and
+        handed back to the module by the jobs that follow. The amendment is judged when it is asked
+        and again in the save, against what the save reads at the queue's clock (`judged_again`), so
+        that its refusal is spoken once, at the save's own moment, however long a stop between them
+        lasts. What the amendment withdraws and what becomes of the check-in call are decided by the
+        save and the phases to draw at once by the arming."""
         rnd = await seasons.get_round(int(ctx.payload["round_id"]))
         if rnd is None:
             raise LookupError(f"round {ctx.payload['round_id']} is no longer there")
@@ -787,8 +786,8 @@ def _round_change(
         it kept (`apply`), and only where it was saved.
 
         What each module plans and arms, and how it reads its own tables, is its own."""
-        # What `judge` kept, which holds each module's windows as it read them, and, where the
-        # save was made, what the save kept over it: handed back to the modules as it was given.
+        # What `judge` kept, which is what each module's part needs later, and, where the save was
+        # made, what the save kept over it: handed back to the modules as it was given.
         kept = {**judge_kept(ctx.steps), **((view(ctx, APPLY).result or {}) if saved(ctx) else {})}
         async with get_connection(ctx.db_path) as db:
             handed = await round_armed.call(db, rnd.id, rnd=rnd, kept=kept, now=now)

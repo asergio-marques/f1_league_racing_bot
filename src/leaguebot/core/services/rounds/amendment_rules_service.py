@@ -326,9 +326,9 @@ async def judged_with_the_modules(
     Each subscriber is handed the save's connection *db* (None where the amendment is asked
     outside a save), the round, the changes, the round's moment once amended and the one clock
     core judges by, both in UTC, and nothing else: core names no module's windows, each module
-    reads its own and keeps them in its part's ``kept``. It answers an `AmendmentPart`, or None for
-    a part of none. *held* is the division's rounds, handed on to `judge_amendment` and to no
-    subscriber. The changes are judged as they will be saved (`as_saved`), the one place the
+    reads its own and keeps in its part's ``kept`` what its later steps need. It answers an
+    `AmendmentPart`, or None for a part of none. *held* is the division's rounds, handed on to
+    `judge_amendment` and to no subscriber. The changes are judged as they will be saved (`as_saved`), the one place the
     subscribers and the rules are handed them, so a round made a mystery round reaches each with
     its track cleared.
     """
