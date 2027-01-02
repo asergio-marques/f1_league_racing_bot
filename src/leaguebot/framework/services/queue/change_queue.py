@@ -1309,8 +1309,8 @@ class ChangeQueue:
     def forget_held(self) -> None:
         """Drop every interaction held to update, what is still to be told of the saves made, the
         telling under way with it, and what is remembered of stopped jobs (when each notice was
-        tried, and each Retry made), with the bugs the comparison of posts has told of, for a pack
-        or a factory reset, which delete the changes they belong to. A factory reset gives the changes' ids out again, so a telling left to run
+        tried, and each Retry made), with the bugs the comparison of posts and the wake-up have met, for a
+        pack or a factory reset, which delete the changes they belong to. A factory reset gives the changes' ids out again, so a telling left to run
         would write the old league's outcome into the new one's reply."""
         self._tellings.clear()
         if self._teller is not None:
@@ -1320,6 +1320,7 @@ class ChangeQueue:
         self._notices.forget()
         self._retrying.clear()
         self._comparer.forget()
+        self.wake_up.forget()
 
     async def stop(self) -> None:
         """Stop the dispatcher, every lane's task and the telling of what was saved, leaving any
@@ -2462,7 +2463,7 @@ class ChangeQueue:
         lines = saved
         # Only now that the save is committed: a bug whose line was rolled back is told again,
         # and a lane given a post, or whose failed one is due, is seen.
-        self._comparer.told(saved.unworked)
+        self._told_of(saved.unworked)
         if saved.asked:
             self._signal.set()
 
@@ -2918,6 +2919,12 @@ class ChangeQueue:
                 ids.append(line_id)
         return SavedLines(ids, linked_id, unworked, asked)
 
+    def _told_of(self, unworked: tuple[Unworked, ...]) -> None:
+        """Take *unworked* as told, once its lines are saved: by the comparison and the wake-up
+        alike, which can meet one bug in a kind's reading."""
+        self._comparer.told(unworked)
+        self.wake_up.told(unworked)
+
     async def _compare_after_discard(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, now: datetime
     ) -> tuple[Unworked, ...]:
@@ -2991,7 +2998,12 @@ class ChangeQueue:
             posts = difference.work in (Work.PUT_UP, Work.MOVE)
             if posts and change["work"] in (WorkKind.SAVE.value, WorkKind.STEPS.value):
                 await queue_store.add_tell(db, change_id, change["id"])
-        return found.unworked, asked
+        # One bug in a kind's reading can be met by both, and is told in one line.
+        met = {
+            (each.kind, each.subject): each
+            for each in (*self.wake_up.unworked(), *found.unworked)
+        }
+        return tuple(met.values()), asked
 
     @staticmethod
     async def _plan_steps(
@@ -3317,7 +3329,7 @@ def make_change_queue(
         release=lambda change: queue._release(change),
         wake=lambda: queue._signal.set(),
         compare=lambda db, change, now: queue._compare_after_discard(db, change, now),
-        told=lambda unworked: queue._comparer.told(unworked),
+        told=lambda unworked: queue._told_of(unworked),
     )
     post_register = PostRegister()
     sorter = FaultSorter()

@@ -35,6 +35,9 @@ CLEARED = {
     ("framework/services/posting/comparer.py", "_told"):
         "the bugs in working out a post that the log channel has been told of, by kind and subject, "
         "which the next league's ids would meet again; `forget_held` clears it",
+    ("framework/services/posting/wake_up.py", "_bugs"):
+        "the bugs in working out what falls due, and which the log channel has been told of, by kind and "
+        "subject, which the next league's ids would meet again; `forget_held` clears it",
     ("framework/services/queue/change_queue.py", "_tellings"):
         "what is still to be told of the saves made, in their order; `forget_held` drops it and the telling "
         "under way",

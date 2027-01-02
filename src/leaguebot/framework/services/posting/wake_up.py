@@ -16,7 +16,9 @@ is one mark for each time, and the other moment has still to be marked at it.
 **A step is asked for from its mark**, so that one marked by the clock, by the advance command
 (`reach`) or before a restore are all carried out alike.
 
-A bug in one kind's reading leaves that kind unmarked and holds up no other [ARC-ERR-016].
+A bug in one kind's reading leaves that kind unmarked and holds up no other [ARC-ERR-016]. It is
+kept (`unworked`) for the queue to tell the log channel of in its next save, once: again only after
+it has worked in between, or after a restart [ARC-ERR-001].
 """
 from __future__ import annotations
 
@@ -29,7 +31,7 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.framework.models.change import StepResult, Verdict
-from leaguebot.framework.models.posts import Moment, StepState
+from leaguebot.framework.models.posts import Moment, StepState, Unworked
 from leaguebot.framework.services.posting.post_kinds import PostKind, TimedStep
 from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.queue.change_types import CheckContext, StepContext
@@ -124,6 +126,32 @@ class WakeUp:
     def __init__(self, register: PostRegister, *, now: Callable[[], datetime]) -> None:
         self._register = register
         self._now = now
+        #: The bugs met, by kind and subject (None: the reading): each with its line's subject
+        #: while the log channel is still to be told, None once it has been.
+        self._bugs: dict[tuple[str, str | None], Unworked | None] = {}
+
+    # ------------------------------------------------------------------
+    # The bugs met
+    # ------------------------------------------------------------------
+
+    def unworked(self) -> tuple[Unworked, ...]:
+        """The bugs met that the log channel has not been told of."""
+        return tuple(each for each in self._bugs.values() if each is not None)
+
+    def told(self, unworked: Collection[Unworked]) -> None:
+        """Take *unworked* as told, once its lines are saved, whoever met it."""
+        for each in unworked:
+            self._bugs[(each.kind, each.subject)] = None
+
+    def forget(self) -> None:
+        """As `Comparer.forget`."""
+        self._bugs.clear()
+
+    def _bug(self, kind: PostKind | TimedStep, subject: str | None) -> None:
+        self._bugs.setdefault((kind.kind, subject), Unworked(kind.kind, subject, kind.all_called))
+
+    def _worked(self, kind: str, subject: str | None) -> None:
+        self._bugs.pop((kind, subject), None)
 
     def jobs(self) -> tuple[SaveJob, ...]:
         """The save that marks what is due, and the one that carries a timed step out."""
@@ -190,6 +218,11 @@ class WakeUp:
                 if mark.kind not in read:
                     everything = await kind.read(db, None, self._now())
                     read[mark.kind] = everything, kind.subjects(everything)
+            except Exception:  # noqa: BLE001 — that kind's steps are left for the next save
+                log.exception("could not read for the steps of the kind %s", mark.kind)
+                self._bug(kind, None)
+                continue
+            try:
                 everything, subjects = read[mark.kind]
                 if mark.subject not in subjects:
                     continue
@@ -200,6 +233,9 @@ class WakeUp:
                 })
             except Exception:  # noqa: BLE001 — that step is left for the next save
                 log.exception("could not ask for the %s step of %s", mark.kind, mark.subject)
+                self._bug(kind, mark.subject)
+                continue
+            self._worked(mark.kind, mark.subject)
         return asks
 
     async def _subjects(
@@ -235,7 +271,11 @@ class WakeUp:
                         tuple((was, at, held[was]) for was, at in moved)))
             except Exception:  # noqa: BLE001 — that kind is left unmarked
                 log.exception("could not work out when the kind %s is due", kind.kind)
+                self._bug(kind, None)
                 continue
+            # A reading of some queues alone says nothing of the others.
+            if queues is None:
+                self._worked(kind.kind, None)
             for each in found:
                 yield each
 

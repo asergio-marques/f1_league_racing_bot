@@ -294,3 +294,45 @@ async def test_a_moment_falling_due_while_an_acknowledgement_is_slow_is_marked(p
     release.set()
     await asking
     await posting_env.bot.change_queue.stop()
+
+
+@pytest.mark.parametrize("part", ["read", "moments"])
+async def test_a_bug_in_working_out_when_a_step_is_due_is_told_once(
+    posting_env, monkeypatch, part,  # noqa: F811
+):
+    """A bell is to ring in an hour, and what its kind reads, or works out as its moments, fails on a
+    bug. Two saves follow. The log channel is told once. The bug is then put right for a save, and
+    strikes again: it is told again. No line shows the error."""
+    from tests.framework.test_change_queue import _lines
+
+    kind = step_kind(world=Bells())
+    post_queue(posting_env, kind)
+
+    def broken(*_args):
+        raise RuntimeError("a fault in the bells")
+
+    async def broken_read(*_args):
+        broken()
+
+    async def told() -> list[str]:
+        lines = await _lines(posting_env)
+        assert not [line for line in lines if "RuntimeError" in line]
+        return [line for line in lines if "the bell steps" in line]
+
+    fault = broken_read if part == "read" else broken
+    with monkeypatch.context() as patched:
+        patched.setattr(type(kind), part, fault)
+        await save_rows(posting_env, bell("bell", _at(60)))
+        await run_queue(posting_env.bot)
+        await save_rows(posting_env, bell("other", _at(90)))
+        await run_queue(posting_env.bot)
+        assert len(await told()) == 1
+
+    await save_rows(posting_env, bell("third", _at(120)))
+    await run_queue(posting_env.bot)
+    with monkeypatch.context() as patched:
+        patched.setattr(type(kind), part, fault)
+        await save_rows(posting_env, bell("fourth", _at(150)))
+        await run_queue(posting_env.bot)
+
+    assert len(await told()) == 2
