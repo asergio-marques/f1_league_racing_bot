@@ -1511,6 +1511,7 @@ const reviewTests = async (k, questions, built) => {
   const problems = testsProblems(test)
   const report = compactTest(test, problems)
   const left = leftForBuild(test)
+  if (stageBegan && test && test.failures.length && !changedByStage(test)) log(`Round ${k}: what this stage changed is not known, so every failure counts against it${filled(test.stageChangesError) ? `: ${test.stageChangesError}` : '.'}`)
   if (left.length) log(`Round ${k}: ${left.length} failure(s) were there before this stage's commits, and are left for the build.`)
   const skipIssue = issueIdle && (skipKnown || !test || !!hostProblem(test) || problems.length > 0)
   if (skipIssue) log(`Round ${k}: the issue reviewer has nothing open and the round cannot pass, so it is not sent out.`)
