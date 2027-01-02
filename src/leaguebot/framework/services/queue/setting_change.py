@@ -154,14 +154,17 @@ class Saved:
 
     *changed* is whether the value moved; *audits* are its audit entries, empty where nothing
     changed; *details* are the values beneath the line; *outcome* is the line's outcome where it
-    is neither `Success` nor `Nothing changed`; *result* is what the setting's `reply` reads;
-    *then* are the steps of `Setting.after` to run, planned only where *changed*.
+    is neither `Success` nor `Nothing changed`; *also* are the outcomes of further lines the save
+    writes under the same member and command, each a line of its own beneath the first, and written
+    only where *changed*; *result* is what the setting's `reply` reads; *then* are the steps of
+    `Setting.after` to run, planned only where *changed*.
     """
 
     changed: bool
     audits: tuple[AuditRecord, ...] = ()
     details: tuple[str, ...] = ()
     outcome: str | None = None
+    also: tuple[str, ...] = ()
     result: dict[str, Any] = field(default_factory=dict)
     then: tuple[PlannedStep, ...] = ()
 
@@ -379,6 +382,9 @@ def setting_change(setting: Setting) -> ChangeType:
         if any(step.name in carriers for step in planned):
             result[_KEPT_LINE] = line
             lines = ()
+        if saved.changed:
+            command = setting.command(ctx.payload)
+            lines = (*lines, *(f"{ctx.named} | {command} | {outcome}" for outcome in saved.also))
         return StepResult(
             result=result,
             audits=saved.audits if saved.changed else (),

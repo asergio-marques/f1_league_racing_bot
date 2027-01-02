@@ -27,13 +27,14 @@ clean-up's own guards). A fault removing the jobs follows `setting_change`'s rul
 the save: the switch-off stands, and the reply says the jobs could not be removed and do nothing
 while the module is off.
 
-**The switch-off asks the withdrawal of the standing forecasts after the jobs are removed**: a
-further `After` step, `WITHDRAW_FORECASTS`, that does no work of its own and only asks
-`forecasts_withdrawn.FORECASTS_WITHDRAWN` as its follow-on. It is a change of its own, not a step of
-this setting, because a setting's steps never hold up the queue and a deletion Discord refuses must
-(`forecasts_withdrawn` holds why its steps run with weather off). The save reads whether any
-forecast of the live season stands, through that module's `standing_forecasts_on`, and only then
-does the reply gain its line saying they will be replaced.
+**The switch-off's save says what becomes of the forecasts up.** Comparing, which runs inside the
+same save, takes down every post of weather's once the flag is down, so the save only adds what a
+league is told: where a forecast, a mystery round's notice or the notice that forecasts no longer
+stand is up in a division of the live season, one note said in its forecast channel (`say`), silent
+and mentioning nobody, with the deletions waiting until it is up or discarded, and one "Forecasts
+withdrawn" line in the log channel [WTH-LOG-017]. A division with no channel set gets no note, and
+the line names it with the command that sets one. A round's note alone up brings neither. The reply
+gains its line saying the forecasts will be replaced only where something is up.
 
 **Each switch asks the hub's panel to be refreshed, once, only where it changed something**: a
 further `After` step, `hub_service.hub_refresh_after`, that does no work of its own and only asks
@@ -47,6 +48,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.weather.models.switch import SWITCH_KEY
+from leaguebot.core.models.queues import division_queue
 from leaguebot.framework.models.change import (
     AuditRecord,
     PlannedStep,
@@ -59,16 +61,25 @@ from leaguebot.framework.models.change import (
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
 from leaguebot.weather.stores import weather_settings_store
 from leaguebot.weather.services.forecast_leads import WEATHER_JOB_KINDS
-from leaguebot.weather.services.forecasts_withdrawn import (
-    forecasts_withdrawn_follow_on,
-    standing_forecasts_on,
+from leaguebot.weather.services.forecast_channel import forecast_channels_on
+from leaguebot.weather.services.forecast_post import FORECAST_POST
+from leaguebot.weather.services.mystery_notice_post import MYSTERY_NOTICE_POST
+from leaguebot.weather.services.weather_rounds import FORECAST_CHANNEL
+from leaguebot.weather.services.withdrawn_notice_post import WITHDRAWN_NOTICE_POST
+from leaguebot.core.services.cancellations.cancellation_notice_service import (
+    NoticeFailure,
+    failure_log_lines,
 )
+from leaguebot.framework.services.posting.comparer import stands
+from leaguebot.framework.services.posting.poster import issued
+from leaguebot.framework.services.posting.say import say
 from leaguebot.core.services.modules.hub_service import REFRESH_HUB, hub_refresh_after
 from leaguebot.core.services.seasons.season_lifecycle_service import (
     FROZEN_FOR_COMPLETION_REFUSAL,
     PLACEMENTS_CONFIRMED_REFUSAL,
     modules_frozen_for_completion,
 )
+from leaguebot.core.services.seasons.season_service import live_season_on, season_divisions_on
 from leaguebot.framework.services.queue.setting_change import After, Saved, Setting
 from leaguebot.core.services.modules.kept_channels import (
     division_of,
@@ -93,10 +104,6 @@ if TYPE_CHECKING:
 #: The name of the step, after the switch-off's save, that removes the season's weather jobs.
 REMOVE_JOBS = "remove_jobs"
 
-#: The name of the step, after the switch-off's save, that asks the withdrawal of the standing
-#: forecasts.
-WITHDRAW_FORECASTS = "withdraw_forecasts"
-
 #: The line the switch-off's reply gains where a forecast stands.
 _FORECASTS_REPLACED = (
     "The forecasts still posted will be replaced by a note that they are no longer valid."
@@ -105,10 +112,57 @@ _FORECASTS_REPLACED = (
 _ENABLE_COMMAND = "/module enable weather"
 _DISABLE_COMMAND = "/module disable weather"
 
+#: The outcome the log line of a switch-off that withdraws forecasts wears.
+_WITHDRAWN = "Forecasts withdrawn"
+
 _JOBS_NOT_REMOVED = (
     "⚠️ The module is off, but its scheduled jobs could not be removed; they do nothing while "
     "the module is off."
 )
+
+
+def withdrawal_note(division_name: str) -> str:
+    """The forecast channel's note that the forecasts of *division_name* are withdrawn, word for
+    word."""
+    return (
+        f"\U0001f4e2 **Weather Forecasts Withdrawn: {division_name}**\n"
+        "The weather module has been switched off. The forecasts posted here are no longer "
+        "valid, and no further forecasts will be posted this season."
+    )
+
+
+async def _say_withdrawn_on(db: "aiosqlite.Connection") -> tuple[bool, tuple[str, ...]]:
+    """Say, on the switch-off's save, the note of each division of the live season that has a
+    forecast or notice up. Gives whether anything is up, and the line the log channel gets for it,
+    naming each division that has no channel set."""
+    season = await live_season_on(db)
+    if season is None:
+        return False, ()
+    up: set[str] = set()
+    for kind in (FORECAST_POST, MYSTERY_NOTICE_POST, WITHDRAWN_NOTICE_POST):
+        for records in (await issued(db, kind)).values():
+            up.update(record.queue for record in records if stands(record))
+    divisions = [
+        division for division in await season_divisions_on(db, season.id)
+        if division_queue(division.id) in up
+    ]
+    if not divisions:
+        return False, ()
+    channels = await forecast_channels_on(db, [division.id for division in divisions])
+    unset: list[NoticeFailure] = []
+    for division in divisions:
+        if not channels.get(division.id):
+            unset.append(NoticeFailure(
+                division.name, "forecast channel",
+                f"no channel is set; set one with `{FORECAST_CHANNEL.command}`"))
+            continue
+        await say(
+            db, channel=FORECAST_CHANNEL, queue=division_queue(division.id),
+            words=withdrawal_note(division.name),
+            called=f"the note that the forecasts of **{division.name}** are withdrawn",
+            read_first=True,
+        )
+    return True, (_WITHDRAWN + failure_log_lines(unset),)
 
 
 def _still_off(_payload: dict[str, Any]) -> str:
@@ -240,27 +294,9 @@ def _remove_jobs(round_jobs: "RoundJobs") -> After:
     return After(step=Step(REMOVE_JOBS, StepKind.ACT, run), fault_reply=fault_reply)
 
 
-def _withdraw_forecasts() -> After:
-    """The step that asks the withdrawal of the standing forecasts once the flag is down.
-
-    It does no work of its own and only asks `FORECASTS_WITHDRAWN` as its follow-on, as the hub's
-    refresh does, so that the withdrawal is a change of its own: a deletion Discord refuses stops
-    the queue there, which a setting's own steps never do. This step cannot fail, so its
-    *fault_reply* is never read.
-    """
-
-    async def run(ctx: StepContext) -> StepResult:
-        return StepResult(follow_ons=(forecasts_withdrawn_follow_on(_DISABLE_COMMAND, ctx.what),))
-
-    def fault_reply(_payload: dict[str, Any], reply: str) -> str:
-        return reply
-
-    return After(step=Step(WITHDRAW_FORECASTS, StepKind.ACT, run), fault_reply=fault_reply)
-
-
 def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> Setting:
-    """`module.off:weather`: lower the flag and write its audit entry in one save, then remove
-    the season's weather jobs in a step of its own.
+    """`module.off:weather`: lower the flag, write its audit entry and say what becomes of the
+    forecasts up in one save, then remove the season's weather jobs in a step of its own.
 
     **The check reads Pending completion again as the change starts,** as `results_off_change`'s
     already does: asked before the season reaches it, and run once a change waiting ahead of it
@@ -277,16 +313,17 @@ def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> 
 
     async def save(db: "aiosqlite.Connection", _payload: dict[str, Any]) -> Saved:
         await weather_settings_store.set_module_enabled(db, False)
-        standing = bool(await standing_forecasts_on(db))
+        standing, also = await _say_withdrawn_on(db)
         return Saved(
             changed=True,
+            also=also,
             result={"standing": standing},
             audits=(
                 AuditRecord(
                     change_type="MODULE_DISABLE", old_value={"module": "weather"}, new_value={}
                 ),
             ),
-            then=(PlannedStep(REMOVE_JOBS), PlannedStep(WITHDRAW_FORECASTS), PlannedStep(REFRESH_HUB)),
+            then=(PlannedStep(REMOVE_JOBS), PlannedStep(REFRESH_HUB)),
         )
 
     def reply(_payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
@@ -303,10 +340,9 @@ def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> 
         writes=("server_configs",),
         after={
             REMOVE_JOBS: _remove_jobs(round_jobs),
-            WITHDRAW_FORECASTS: _withdraw_forecasts(),
             REFRESH_HUB: hub_refresh_after(_DISABLE_COMMAND),
         },
     )
 
 
-__all__ = ["REMOVE_JOBS", "WITHDRAW_FORECASTS", "module_off_weather", "module_on_weather"]
+__all__ = ["REMOVE_JOBS", "module_off_weather", "module_on_weather", "withdrawal_note"]

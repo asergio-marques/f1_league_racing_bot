@@ -38,11 +38,6 @@ from tests.support.weather_posts import (
     weather_league,
 )
 
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True,
-    reason="#1206: weather's posts are not taken down from what is saved as weather, a division or a "
-           "season is over yet")
-
 #: Pro's note that weather has been switched off, word for word.
 OFF_NOTE = (
     "📢 **Weather Forecasts Withdrawn: Pro**\n"
@@ -82,7 +77,6 @@ async def _put_up(env, up: str) -> None:
     assert "Round 3 Cancelled: Am" in env.am.posted[0].content
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("up", [
     "forecast", "mystery notice", "withdrawn notice", "forecast of a raced round"])
 async def test_switching_weather_off_replaces_what_is_up_with_one_note_a_division(tmp_path, up):
@@ -133,7 +127,6 @@ async def test_switching_weather_off_with_nothing_up_posts_nothing(tmp_path):
     assert await _switched_off_lines(env) == ["Success"]
 
 
-@_NOT_COMPARED
 async def test_a_refused_switch_off_note_holds_the_deletions_until_it_is_discarded(tmp_path):
     """Pro's forecast is up, and its channel refuses the note that weather is switched off. Weather is
     off, and the forecast stays, after a restart too. A league admin discards the note: the log channel
@@ -154,7 +147,6 @@ async def test_a_refused_switch_off_note_holds_the_deletions_until_it_is_discard
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 async def test_switching_weather_off_with_no_channel_set_only_takes_down(tmp_path):
     """Pro's forecast is up, and its forecast channel has since been unset. Weather is switched off. The
     forecast is deleted from the channel it stands in, no note is posted, and the log channel names

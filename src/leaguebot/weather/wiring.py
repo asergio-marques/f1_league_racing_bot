@@ -283,8 +283,8 @@ def sign_up_to_season_end_steps(bot: "LeagueBot") -> None:
 
 
 def register_change_types(bot: "LeagueBot") -> None:
-    """Make the queue known weather's kinds of change: the forecast and its clean-up, the
-    withdrawal of the forecasts a switch-off leaves, the module's switch and its two settings.
+    """Make the queue known weather's kinds of change: the forecast and its clean-up,
+    the module's switch and its two settings.
     Beside them, the queue's register is given weather's timed step, the draw of each phase, and
     its kinds of post, the forecast, the notice that the forecasts no longer stand, the
     mystery round's notice and the note of a round called off or not held."""
@@ -298,7 +298,6 @@ def register_change_types(bot: "LeagueBot") -> None:
         forecast_change,
         forecast_clean_up_change,
     )
-    from leaguebot.weather.services.forecasts_withdrawn import forecasts_withdrawn_change
     from leaguebot.weather.services.module_switch_settings import (
         module_off_weather,
         module_on_weather,
@@ -322,11 +321,6 @@ def register_change_types(bot: "LeagueBot") -> None:
     )
     bot.change_queue.register(
         forecast_clean_up_change(now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing))
-    )
-    bot.change_queue.register(
-        forecasts_withdrawn_change(
-            now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing),
-        )
     )
     bot.change_queue.register(
         setting_change(deadline_setting(modules=bot.module_service, seasons=bot.season_service))
