@@ -1,14 +1,9 @@
-"""The kinds of weather's forecast changes, and how a forecast clean-up names what it deletes."""
+"""The kinds of weather's posts, and how a forecast clean-up names what it deletes."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-
-#: The kinds of weather's forecast changes. Core names none of them: weather reads what is still
-#: unfinished of each for its own steps of `/test-mode advance`, and asks for them itself.
-FORECAST = "weather.forecast"
-FORECAST_CLEAN_UP = "weather.forecast.clean_up"
 
 #: The names weather's records of posts carry, one a kind of post.
 FORECAST_POST = "weather.forecast"
@@ -26,10 +21,7 @@ INVALIDATION_NOTICE = 4
 
 #: The kinds of post a clean-up deletes: whichever of them still stands a day after the race. A
 #: mystery round's notice (phase 0) and the invalidation notice (`INVALIDATION_NOTICE`) are no
-#: forecasts and are taken down like one. One set, read by the change, the amendment, the recovery
-#: and the advance, so that none of them can drift from the others. The reads of
-#: `forecast_messages` bind it as five parameters, in a plain string the architecture check on
-#: table ownership can scan, so a change to its length changes theirs.
+#: forecasts and are taken down like one.
 CLEAN_UP_PHASES = (0, 1, 2, 3, INVALIDATION_NOTICE)
 
 

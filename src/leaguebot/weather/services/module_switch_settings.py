@@ -16,16 +16,8 @@ the save through `set_division_forecast_channel`, audited as the forecast channe
 use keeps weather off, refused. A check that cannot be made ends the switch-on on a fault, nothing
 saved. The switch-on's save writes the flag and may clear a forecast channel in `divisions`.
 
-**The switch-off removes the season's weather jobs after the save, not before**
-[ARC-TIM-014]: the flag going down and its audit entry share one save, and only once that has run
-does an `After` step call `cancel_all_weather`. Doing the jobs' removal after the flag rather than
-before is safe only because the flag is read by each weather change's check, which drops the job
-while it is off ([COR-MOD-021], a timed job included; pinned by
-`tests/weather/test_weather_module_gate.py`,
-`test_phase_runner_produces_nothing_while_weather_is_disabled` among them, and the draws, posts and
-clean-up's own guards). A fault removing the jobs follows `setting_change`'s rule for a step after
-the save: the switch-off stands, and the reply says the jobs could not be removed and do nothing
-while the module is off.
+**The switch-off removes no timer,** weather setting none: every draw and post is judged as it
+runs, by the flag the save has lowered.
 
 **The switch-off's save says what becomes of the forecasts up.** Comparing, which runs inside the
 same save, takes down every post of weather's once the flag is down, so the save only adds what a
@@ -60,7 +52,6 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
 from leaguebot.weather.stores import weather_settings_store
-from leaguebot.weather.services.forecast_leads import WEATHER_JOB_KINDS
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 from leaguebot.weather.services.forecast_post import FORECAST_POST
 from leaguebot.weather.services.mystery_notice_post import MYSTERY_NOTICE_POST
@@ -96,13 +87,9 @@ if TYPE_CHECKING:
     import aiosqlite
 
     from leaguebot.framework.services.switches.module_service import ModuleService
-    from leaguebot.core.services.rounds.round_jobs import RoundJobs
     from leaguebot.core.services.seasons.season_service import SeasonService
     from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.image.services.render.image_drawing import ImageDrawing
-
-#: The name of the step, after the switch-off's save, that removes the season's weather jobs.
-REMOVE_JOBS = "remove_jobs"
 
 #: The line the switch-off's reply gains where a forecast stands.
 _FORECASTS_REPLACED = (
@@ -114,12 +101,6 @@ _DISABLE_COMMAND = "/module disable weather"
 
 #: The outcome the log line of a switch-off that withdraws forecasts wears.
 _WITHDRAWN = "Forecasts withdrawn"
-
-_JOBS_NOT_REMOVED = (
-    "⚠️ The module is off, but its scheduled jobs could not be removed; they do nothing while "
-    "the module is off."
-)
-
 
 def withdrawal_note(division_name: str) -> str:
     """The forecast channel's note that the forecasts of *division_name* are withdrawn, word for
@@ -243,60 +224,9 @@ def module_on_weather(
     )
 
 
-async def cancel_all_weather(round_jobs: "RoundJobs") -> None:
-    """Cancel the weather module's jobs for every round in an active or set-up season.
-
-    Only the four jobs of `WEATHER_JOB_KINDS` are taken, by asking core's round jobs to cancel
-    those kinds of the live season's rounds (`RoundJobs.cancel_live_rounds`): weather holds no SQL
-    on core's tables. The other five a round carries belong to modules that are still switched
-    on and must survive:
-
-    * ``results`` is not only the results module's. The round's start (``results.submission.open``)
-      is the round's one clock-driven status transition, and it runs for every round whatever the
-      modules: with results off it simply closes the round as FINAL. Cancelled, the round never
-      leaves NOT_RUN, its division never finishes and its season can never be completed.
-    * ``rsvp_notice``, ``rsvp_last_notice``, ``rsvp_deadline`` and ``rsvp_cleanup`` are
-      attendance's, and nothing short of the confirmation of placements recreates them, which
-      cannot be run again on an active season, so cancelling them loses the season's check-ins for
-      good.
-
-    Do not widen this to a whole-round cancel: switching weather off would then silently stop
-    results collection and check-ins for the rest of the season while reporting that only weather
-    jobs had been cancelled. Leaving the ``results`` job in place is deliberate: removing it would
-    destroy the round-arrival transition of a league whose results module is on, which is the
-    defect above by another route.
-
-    The switch-off is the caller: the ``REMOVE_JOBS`` ``After`` step of `module_off_weather`, run
-    once the flag's save has gone through. It raises where the league database or the job store
-    cannot be read, before it removes anything.
-    """
-    await round_jobs.cancel_live_rounds(only=WEATHER_JOB_KINDS)
-
-
-def _remove_jobs(round_jobs: "RoundJobs") -> After:
-    """The step that removes the season's weather jobs once the flag is down.
-
-    It may fail without holding up the queue: the switch-off stays saved, and the reply says the
-    jobs could not be removed and do nothing while the module is off.
-    """
-
-    async def run(_ctx: StepContext) -> StepResult:
-        await cancel_all_weather(round_jobs)
-        return StepResult()
-
-    def fault_reply(_payload: dict[str, Any], reply: str) -> str:
-        # The base reply claims every job was cancelled; a fault here means it was not, so that
-        # claim is dropped rather than left standing beside the warning.
-        disabled = reply.split(".", 1)[0] + "."
-        later = reply.split("\n", 1)[1:]
-        return "\n".join([disabled, _JOBS_NOT_REMOVED, *later])
-
-    return After(step=Step(REMOVE_JOBS, StepKind.ACT, run), fault_reply=fault_reply)
-
-
-def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> Setting:
+def module_off_weather(*, modules: "ModuleService") -> Setting:
     """`module.off:weather`: lower the flag, write its audit entry and say what becomes of the
-    forecasts up in one save, then remove the season's weather jobs in a step of its own.
+    forecasts up in one save.
 
     **The check reads Pending completion again as the change starts,** as `results_off_change`'s
     already does: asked before the season reaches it, and run once a change waiting ahead of it
@@ -323,7 +253,7 @@ def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> 
                     change_type="MODULE_DISABLE", old_value={"module": "weather"}, new_value={}
                 ),
             ),
-            then=(PlannedStep(REMOVE_JOBS), PlannedStep(REFRESH_HUB)),
+            then=(PlannedStep(REFRESH_HUB),),
         )
 
     def reply(_payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
@@ -339,10 +269,9 @@ def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> 
         reply=reply,
         writes=("server_configs",),
         after={
-            REMOVE_JOBS: _remove_jobs(round_jobs),
             REFRESH_HUB: hub_refresh_after(_DISABLE_COMMAND),
         },
     )
 
 
-__all__ = ["REMOVE_JOBS", "module_off_weather", "module_on_weather", "withdrawal_note"]
+__all__ = ["module_off_weather", "module_on_weather", "withdrawal_note"]

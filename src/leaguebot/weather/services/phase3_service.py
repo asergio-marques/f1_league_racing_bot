@@ -5,7 +5,7 @@ and is no fixed T−2; see ``phase1_service`` for the whole of that note.
 
 For each session, draws N weather labels using weighted probabilities
 derived from the Phase 2 slot type and Phase 1 Rpc, on the connection a save hands it
-(`draw_phase3_on`); the forecast is posted after the draw (`forecast_changes`).
+(`draw_phase3_on`); the forecast is posted after the draw (`forecast_post`).
 """
 
 from __future__ import annotations

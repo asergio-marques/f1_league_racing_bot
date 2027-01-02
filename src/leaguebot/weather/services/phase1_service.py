@@ -6,7 +6,7 @@ one as fixed cost a league, in issue #112.
 
 Draws Rpc from the per-track Beta distribution (mu, sigma) and persists PhaseResult, on the
 connection a save hands it (`draw_phase1_on`); the forecast is posted after the draw
-(`forecast_changes`).
+(`forecast_post`).
 """
 
 from __future__ import annotations

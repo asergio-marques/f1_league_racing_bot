@@ -4,41 +4,30 @@ Weather takes part in an amendment through two of core's hooks. `amendment_judge
 part of the judgement: the two refusals for a forecast already posted, the note of what the
 amendment does to the forecasts, and the phases it withdraws, which weather keeps for the
 amendment's save (`phase_withdrawal.round_amended_on`). `judge_forecasts` is pure: the phases
-drawn are read by `amendment_judged`, on the connection core hands it. When the round is armed
-again, `round_armed` plans the deletions the round now owes of weather's and answers the forecasts'
-timers it wants armed, as `RoundLead` records (`forecast_leads`), less the phases it draws at once.
-Core arms them, holding no switch and no rule of weather's.
+drawn are read by `amendment_judged`, on the connection core hands it. Nothing of weather's is
+planned when the round is armed again: what it posts and takes down afterwards follows from what
+it should show, and no timer is set for it.
 """
 
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.core.models.amendment import AmendmentPart, RoundArming
-from leaguebot.framework.models.change import PlannedStep
-from leaguebot.core.models.round import Round, RoundFormat, RoundLead
+from leaguebot.core.models.amendment import AmendmentPart
+from leaguebot.core.models.round import Round
 from leaguebot.weather.models.weather_config import WeatherWindows
-from leaguebot.weather.services.forecast_leads import forecast_leads, forecast_moments
+from leaguebot.weather.services.forecast_leads import forecast_moments
 from leaguebot.weather.services.draw_guard import weather_enabled_on
-from leaguebot.weather.services.forecast_changes import (
-    DELETE_FORECAST,
-)
-from leaguebot.weather.services.round_phases import (
-    PhasesDrawn,
-    first_horizon_ahead,
-    phases_drawn_on,
-    phases_due,
-)
+from leaguebot.weather.services.round_phases import phases_drawn_on
 from leaguebot.weather.services.weather_config_service import (
     WINDOWS_KEPT,
     read_config_on,
-    windows_kept,
     windows_of,
 )
 
@@ -147,62 +136,3 @@ async def _judged_on(
     return dataclasses.replace(
         part, kept={**part.kept, WINDOWS_KEPT: dataclasses.asdict(windows)}
     )
-
-
-async def _notice_stands_beside(db: aiosqlite.Connection, rnd: Round) -> bool:
-    """Whether a mystery round's notice is posted for a round that is no mystery round now: it
-    came down with the type, and the round's forecasts follow."""
-    if rnd.format == RoundFormat.MYSTERY:
-        return False
-    cursor = await db.execute(
-        "SELECT 1 FROM forecast_messages WHERE round_id = ? AND phase_number = 0", (rnd.id,)
-    )
-    return await cursor.fetchone() is not None
-
-
-async def round_armed(
-    db: aiosqlite.Connection,
-    round_id: int,
-    *,
-    rnd: Round,
-    kept: Mapping[str, Any],
-    now: Callable[[], datetime],
-    **_context: Any,
-) -> RoundArming:
-    """What weather owes the round armed again, read on *db* at the queue's clock *now*.
-
-    The steps, in order: the deletion of a mystery round's notice where the round is none now,
-    whatever weather's switch, and the deletion of each withdrawn forecast that was posted. A phase
-    due at once is drawn by its draw step; the notice that the forecasts no longer stand and a
-    mystery round's notice owed at once are their own kinds of post's (`withdrawn_notice_post`,
-    `mystery_notice_post`). *kept* is what weather's part of the save kept
-    (`phase_withdrawal.round_amended_on`), and is empty where the save was not made. The horizons
-    are those the judgement kept (`windows_kept`), read afresh where it kept none. The phases due
-    are drawn by their draw step, so the forecasts' timers skip them.
-
-    The forecasts are armed only while weather is on, and not for a mystery round inside its first
-    horizon, whose notice is given already or is its kind of post's to give, so that no timer
-    has it to post: that round is armed its clean-up alone, which takes the notice down a day
-    after the race. Subscribed to core's `round_armed`.
-    """
-    at = now()
-    weather = windows_kept(kept) or windows_of(await read_config_on(db))
-    on = await weather_enabled_on(db)
-    draw: list[int] = []
-    if on:
-        drawn = (await phases_drawn_on(db, [round_id])).get(round_id, PhasesDrawn({}))
-        draw = phases_due(rnd, weather, at, drawn=drawn)
-    posted = kept.get("posted", [])
-    planned = [PlannedStep(DELETE_FORECAST, {"phase": 0})] if await _notice_stands_beside(
-        db, rnd
-    ) else []
-    planned += [PlannedStep(DELETE_FORECAST, {"phase": n}) for n in posted]
-    armed = on and (rnd.format != RoundFormat.MYSTERY or first_horizon_ahead(rnd, weather, at))
-    jobs: tuple[RoundLead, ...] | None = None
-    if armed:
-        jobs = forecast_leads(weather, skip_phases=draw)
-    elif on:
-        # A mystery round inside its first horizon: its notice is its post's to give, and only
-        # the clean-up a day after the race takes it down, so that timer is armed though no phase is.
-        jobs = tuple(lead for lead in forecast_leads(weather) if lead.clean_up)
-    return RoundArming(steps=tuple(planned), jobs=jobs)

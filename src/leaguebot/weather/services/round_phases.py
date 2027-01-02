@@ -13,14 +13,10 @@ forecast either.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime
 
 import aiosqlite
 
 from leaguebot.framework.db.database import tuple_rows_in
-from leaguebot.core.models.round import Round, RoundFormat
-from leaguebot.weather.models.weather_config import WeatherWindows
-from leaguebot.weather.services.forecast_leads import forecast_moments
 
 
 class PhasesDrawn(dict[int, bool]):
@@ -77,28 +73,3 @@ async def phase2_slot_types_on(db: aiosqlite.Connection, round_id: int) -> dict[
     """
     cursor = await db.execute("SELECT id, phase2_slot_type FROM sessions WHERE round_id = ?", (round_id,))
     return {int(row["id"]): row["phase2_slot_type"] for row in await cursor.fetchall()}
-
-
-def phases_due(
-    rnd: Round, weather: WeatherWindows, at: datetime, *, drawn: PhasesDrawn
-) -> list[int]:
-    """What is owed at once at *at* for a round whose moment is still ahead, by *drawn*, the
-    round's entry as `phases_drawn_on` gives it: each forecast phase not yet drawn whose horizon
-    has passed, or, for a mystery round, its notice (`[0]`) where Phase 1's horizon has passed and
-    the notice is not given."""
-    moment = rnd.scheduled_at
-    if moment <= at:
-        return []
-    moments = forecast_moments(moment, weather)
-    if rnd.format == RoundFormat.MYSTERY:
-        owed = not drawn.first_done(mystery=True) and moments["weather_p1"] <= at
-        return [0] if owed else []
-    horizons = {n: moments[f"weather_p{n}"] for n in (1, 2, 3)}
-    return [n for n, horizon in horizons.items() if not drawn.get(n, False) and horizon <= at]
-
-
-def first_horizon_ahead(rnd: Round, weather: WeatherWindows, at: datetime) -> bool:
-    """Whether the round as it stands has its first forecast horizon still to come at *at*: a
-    mystery round moved inside it has no notice left for a timer to post."""
-    moments = forecast_moments(rnd.scheduled_at, weather)
-    return at < moments["weather_p1"]

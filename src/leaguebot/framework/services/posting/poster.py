@@ -136,6 +136,16 @@ async def clear_records(db: aiosqlite.Connection) -> None:
     await step_store.clear(db)
 
 
+async def forget_subjects(db: aiosqlite.Connection, subjects: Collection[str]) -> None:
+    """Forget, on *db*, every post and every moment reached about *subjects*, and drop the jobs
+    on those posts not yet finished, for a caller deleting what they are about, in the delete's
+    own save. Only the records go: a message already posted is not taken down."""
+    await post_store.forget_subjects(db, subjects)
+    await step_store.forget_subjects(db, subjects)
+    await queue_store.drop_of_subjects(
+        db, [work.value for work in (Work.PUT_UP, Work.MOVE, Work.EDIT, Work.TAKE_DOWN)], subjects)
+
+
 async def deletion_to_record(
     db: aiosqlite.Connection, channel_id: int, message_ids: Collection[int] | None
 ) -> dict[str, Any] | None:

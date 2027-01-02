@@ -438,6 +438,20 @@ async def drop_waiting(db: aiosqlite.Connection, keys: Sequence[str]) -> int:
     return dropped
 
 
+async def drop_of_subjects(
+    db: aiosqlite.Connection, kinds: Sequence[str], subjects: Collection[str]
+) -> None:
+    """Drop each unfinished change of *kinds*, stopped or not, whose payload's `subject` is one
+    of *subjects*."""
+    await db.executemany(
+        "UPDATE queued_changes SET state = 'DROPPED', tell = NULL "  # noqa: S608 — marks only
+        f"WHERE kind IN ({', '.join('?' for _ in kinds)}) AND state IN ('QUEUED', 'RUNNING') "
+        "AND json_extract(payload, '$.subject') = ?",
+        [(*kinds, subject) for subject in subjects],
+    )
+    await give_turns(db)
+
+
 async def drop_failed(db: aiosqlite.Connection, kind: str) -> int:
     """Drop each unfinished change of *kind* whose job has failed; how many."""
     cursor = await db.execute(

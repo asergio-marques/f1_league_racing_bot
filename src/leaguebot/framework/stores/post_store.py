@@ -169,6 +169,12 @@ async def message_ids(db: aiosqlite.Connection) -> frozenset[int]:
         int(message) for row in await cursor.fetchall() for message in json.loads(row[0]))
 
 
+async def forget_subjects(db: aiosqlite.Connection, subjects: Collection[str]) -> None:
+    """Forget every issue of every post of *subjects*."""
+    await db.executemany(
+        "DELETE FROM posts WHERE subject = ?", [(subject,) for subject in subjects])
+
+
 async def clear(db: aiosqlite.Connection) -> None:
     """Delete every post."""
     await db.execute("DELETE FROM posts")

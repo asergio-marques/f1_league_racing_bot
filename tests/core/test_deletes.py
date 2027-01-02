@@ -374,8 +374,6 @@ async def test_every_delete_leaves_no_orphan(tmp_path, deleted):
 _ROUNDS = {1: 1, 10: 1, 3: 2, 4: 3}
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1206: there is no record of posts and timed steps to delete yet")
 @pytest.mark.parametrize("deleted, left", [
     pytest.param("round", {10, 3, 4}, id="a round"),
     pytest.param("division", {3, 4}, id="a division"),

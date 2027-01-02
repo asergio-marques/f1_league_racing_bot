@@ -1,8 +1,7 @@
 """Core's round jobs: the timed work of a round, armed and cancelled through the framework's scheduler.
 
-A round carries jobs of the kinds the modules sign up (`RoundJobs.sign_up_kinds`): weather's
-forecast phases and clean-up, the result submission, and the check-in's call, last notice, deadline
-and clean-up. Core arms them where a round is approved or amended, cancels them where it is called
+A round carries jobs of the kinds the modules sign up (`RoundJobs.sign_up_kinds`): the result
+submission, and the check-in's call, last notice, deadline and clean-up. Weather sets none. Core arms them where a round is approved or amended, cancels them where it is called
 off, and reads them where test mode asks what is queued. `RoundJobs` is the one place that knows the scheme their
 ids are written in, and the framework's scheduler, which it holds, knows none of it: every job is
 armed under the id, kind and key handed to the scheduler's generic calls
@@ -38,7 +37,7 @@ log = logging.getLogger(__name__)
 # ``_id{round_id}`` is optional because the job store is a real file that outlives a
 # restart: jobs written before the id was added are still in it, and a regex that
 # insisted on the id would fail to read their prefix — which is how a job's owning
-# module is identified, so weather's disable would stop filtering and take the other
+# module is identified, so a module's disable would stop filtering and take the other
 # modules' jobs down with it.
 _JOB_SUFFIX_RE = re.compile(r"_s\d+_d\d+_r\d+(?:_id\d+)?$")
 
@@ -266,8 +265,7 @@ class RoundJobs:
         where it is given (`cancel_round`).
 
         It is for a module's switch-off, which takes its own kinds from every round that has them
-        to take and nothing else: weather's passes its own kinds. A completed or cancelled
-        season's rounds are left alone.
+        to take and nothing else. A completed or cancelled season's rounds are left alone.
         """
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
@@ -290,12 +288,9 @@ class RoundJobs:
         Returns a list of dicts sorted by ``(next_run_time, round_id, phase_number)``:
           - ``job_id``       — APScheduler job ID string
           - ``round_id``     — round this job belongs to
-          - ``phase_number`` — 1/2/3 = the weather phases, 5/6/7 = the check-in call, its
-            last notice and its deadline, 8/9 = the forecast and the check-in cleanups a day
-            after the round. A job's phase is the one its module signed its kind up with
-            (`sign_up_kinds`); a mystery round's notice is armed as Phase 1's kind and so comes
-            back as 1, which ``get_next_pending_phase`` then reads as the notice — this
-            method knows nothing of formats. 0 never occurs here.
+          - ``phase_number`` — 5/6/7 = the check-in call, its last notice and its deadline,
+            9 = the check-in clean-up a day after the round. A job's phase is the one its module
+            signed its kind up with (`sign_up_kinds`).
           - ``kind``         — the kind the job is stored under, which test mode hands back to
             the module's step for it
           - ``next_run_time``— datetime when the job is scheduled to fire

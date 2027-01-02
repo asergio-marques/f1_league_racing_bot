@@ -190,10 +190,10 @@ class ForecastPost(PostKind):
 
     def called_of(self, read: ForecastRead, record: PostRecord) -> str:
         facts = record.facts
-        rnd = read.weather.rounds.get(facts["round_id"])
+        rnd = read.weather.rounds.get(round_of(record.subject))
         number = facts["round_number"] if rnd is None else rnd.facts.round_number
         division = facts["division"] if rnd is None else rnd.facts.division_name
-        return _called(facts["phase"], number, division)
+        return _called(facts.get("phase"), number, division)
 
     def moments(self, read: ForecastRead) -> Sequence[Moment]:
         """A day after each round that may have a forecast up, when what is up comes down."""

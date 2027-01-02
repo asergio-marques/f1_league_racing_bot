@@ -123,7 +123,7 @@ class MysteryNoticePost(PostKind):
 
     def called_of(self, read: NoticeRead, record: PostRecord) -> str:
         facts = record.facts
-        rnd = read.weather.rounds.get(facts["round_id"])
+        rnd = read.weather.rounds.get(round_of(record.subject))
         if rnd is None:
             return _called(facts["round_number"], facts["division"])
         return _called(rnd.facts.round_number, rnd.facts.division_name)

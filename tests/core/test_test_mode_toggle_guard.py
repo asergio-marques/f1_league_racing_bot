@@ -575,7 +575,6 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
 # ── The modules are asked what of test mode's posts to clear, in the save ─────
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: weather still clears its forecasts by a step of the toggle")
 async def test_switching_test_mode_off_asks_the_modules_once_the_flag_reads_off(cog, db_path):
     """The season is in Configuration, and a part is signed up to the bot's hook for clearing what
     test mode posted. Switching test mode on asks it not at all; switching it off

@@ -83,7 +83,7 @@ class Lapse(Enum):
 
 def lapse(rnd: WeatherRound | None, weather_on: bool) -> Lapse | None:
     """Why the work for *rnd* is no longer due, else None: the judgement a draw's guard
-    (`round_if_due`) and the forecast change (`forecast_changes`) share, in the order they judge it.
+    (`round_if_due`) and weather's posts share, in the order they judge it.
 
     The race time is no part of it: the change judges that as it starts and again as it posts, and
     the draw does not.
@@ -104,7 +104,7 @@ def called_off(facts: RoundFacts) -> bool:
     """Whether the round was called off: cancelled, and not ended so because every session was
     entered as not held, in a division that is not itself cancelled and a season still standing.
     Such a round is owed the note of its cancellation in place of its first forecast
-    (`forecast_changes`); a round of a cancelled division, or of a season already completed (an
+    (`cancellation_note_post`); a round of a cancelled division, or of a season already completed (an
     archive, never changed), is owed nothing, and a round ended as not held kept its forecasts."""
     return (
         facts.status == RoundStatus.CANCELLED and not facts.not_held

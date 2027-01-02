@@ -322,13 +322,7 @@ _SCHEDULER_KINDS = {
 #: The kinds weather's steps are told to `/test-mode advance` by, none of them a timer's.
 _WEATHER_STEPS = {"weather_p1", "weather_p2", "weather_p3", "cleanup"}
 
-_STILL_TIMED = pytest.mark.xfail(
-    strict=True, reason="#1206: weather's steps are still a round's timers")
-_OLD_CHANGES = pytest.mark.xfail(
-    strict=True, reason="#1206: weather is still signed up through its old changes")
 
-
-@_STILL_TIMED
 async def test_every_kind_is_registered_before_the_scheduler_starts(tmp_path):
     """Straight after `build`, with the scheduler not yet started, every kind is signed up in the
     one registry: the scheduler's own jobs (the result submission, the four check-in jobs, the
@@ -351,7 +345,6 @@ async def test_every_kind_is_registered_before_the_scheduler_starts(tmp_path):
     assert sorted(_WEATHER_STEPS & set(scheduler._timer_callbacks)) == []
 
 
-@_STILL_TIMED
 async def test_every_round_kind_has_its_advance_step_after_build(tmp_path):
     """Straight after `build`, every kind of a round's jobs (the result submission and the four
     check-in jobs) is signed up with core's round jobs by the module whose job it is, with its
@@ -372,7 +365,6 @@ async def test_every_round_kind_has_its_advance_step_after_build(tmp_path):
     assert missing == []
 
 
-@_STILL_TIMED
 async def test_each_module_marks_the_kind_a_called_off_round_keeps_after_build(tmp_path):
     """Straight after `build`, core's round jobs name as kept when a round is called off exactly
     attendance's check-in call and results' submission, each marked by the module whose job it is as
@@ -583,7 +575,6 @@ _ATTENDANCE_AMENDMENT_STEPS = [
 ]
 
 
-@_OLD_CHANGES
 async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     """Straight after `build`, each module's part of a moment core declares is signed up to that
     moment's hook on the bot, in the order core calls them, and nothing has been called yet. The
@@ -1112,7 +1103,6 @@ _RECOVERIES_GIVEN_THE_QUEUE = frozenset(
 )
 
 
-@_OLD_CHANGES
 async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
     """`build` on paths under `tmp_path` signs core's start-up steps and each module's up to
     `bot.starting`, and the sweep is then run over it with every module on, so the order is read

@@ -1,23 +1,16 @@
-"""The timers weather wants set for a round: its three forecast phases and the clean-up that takes
-what they posted down, as the plain records core arms (`RoundLead`).
+"""When each of a round's forecast events falls: its three forecast phases and the clean-up a day
+after it that takes what they posted down, as the plain records core reads (`RoundLead`).
 
-One function builds them from the league's horizons, so that core's arming, the approval's date
-check and the module's own reads of the same moments take them from one place and cannot drift
-apart (#544).
-
-Every lead is armed whatever the hour, with no lateness limit: a timer whose moment passed while
-the bot was down fires when it is back, and the handler of the phase judges what late means. The
-horizons are the league's own, never the packaged 5 days, 2 days and 2 hours: a round armed again
-by an amendment is armed at the horizons the league has (weather specification
+One function builds them from the league's horizons, so that the approval's date check and the
+module's own reads of the same moments take them from one place and cannot drift apart (#544).
+Every lead is marked as having no timer set [ARC-TIM-008]: the phases are a timed step
+(`draw_step`) and the posts come down by what should be up, both woken by the queue. The horizons
+are the league's own, never the packaged 5 days, 2 days and 2 hours (weather specification
 [WTH-AMD-009]).
-
-`forecast_moments` places the same leads at a round's moment, for every read weather makes of when
-its events fall (recovery, the amendment's rules, its phases due), so those reads and core's
-arming cannot drift apart.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 
 from leaguebot.core.models.round import RoundLead
@@ -28,22 +21,9 @@ from leaguebot.core.services.rounds.round_moments import (
     hours_before,
 )
 
-#: The kinds of the jobs the weather module owns: its three forecast phases and the post-race
-#: clean-up that deletes what they posted. Weather's wiring signs them up as a round's kinds, and
-#: its switch-off cancels them and nothing else, so that what is registered and what is switched
-#: off cannot drift.
-WEATHER_JOB_KINDS = frozenset({"weather_p1", "weather_p2", "weather_p3", "cleanup"})
-
-
-def forecast_leads(
-    windows: WeatherWindows, skip_phases: Collection[int] = frozenset()
-) -> tuple[RoundLead, ...]:
+def forecast_leads(windows: WeatherWindows) -> tuple[RoundLead, ...]:
     """The three phases and the clean-up a round's forecasts want, for the horizons *windows*, in
     that order. The phases are quoted by the approval's date check; the clean-up is never judged.
-
-    *skip_phases* leaves out the phases an amendment draws at once itself: a timer armed for a
-    horizon already passed has no lateness limit and would fire at once, asking for the phase a
-    second time. The clean-up is kept.
     """
     phases = (
         (1, timedelta(days=windows.phase_1_days), days_before(windows.phase_1_days)),
@@ -56,7 +36,6 @@ def forecast_leads(
             check_label=f"Weather Phase {number}", check_wording=wording, without_timer=True,
         )
         for number, lead, wording in phases
-        if number not in skip_phases
     ]
     leads.append(RoundLead(
         kind="cleanup", offset=POST_RACE_CLEANUP_DELAY, label="Forecast cleanup", clean_up=True,
@@ -66,7 +45,7 @@ def forecast_leads(
 
 
 def forecast_moments(scheduled_at: datetime, windows: WeatherWindows) -> Mapping[str, datetime]:
-    """When each of a round's forecast events falls, by the kind its timer is stored under, in UTC:
+    """When each of a round's forecast events falls, by the kind of its lead, in UTC:
     the leads `forecast_leads` gives for *windows*, placed at *scheduled_at*. No moment is judged,
     neither past nor ahead: whether one still falls ahead is the caller's to ask of the `now` it
     holds."""

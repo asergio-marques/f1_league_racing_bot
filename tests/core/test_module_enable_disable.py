@@ -222,8 +222,6 @@ async def test_enabling_weather_is_audited(tmp_path):
     assert json.loads(entry["new_value"])["module"] == "weather"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1206: the switch-off still removes weather's timers in a step of its own")
 async def test_disabling_weather_lowers_its_switch_and_touches_no_timer(tmp_path):
     """The switch-off lowers weather's switch and writes its audit entry in one save, and is done:
     weather has no timers, so none of any module's is removed. Nothing of weather's is up, so the reply

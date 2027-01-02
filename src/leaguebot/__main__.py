@@ -297,11 +297,10 @@ def _sign_up_to_amendments(bot: LeagueBot) -> None:
     weather's of its forecasts then results' of its sessions entered, asked when it is offered and
     again inside the save on its connection; inside the save, weather's withdrawal of the
     forecasts the amendment withdraws, then attendance's reopening of its check-in; as the round
-    is armed again, the posts and timers each owes, attendance's then weather's then results'
-    submission, then the clean-ups due a day after the round,
-    weather's then attendance's; the steps each defines for the amendment, weather's then
-    attendance's; and the words an outcome gives a step left undone, weather's for a forecast then
-    attendance's for its check-in."""
+    is armed again, the posts and timers each owes, attendance's then results' submission, then
+    attendance's clean-up due a day after the round; the steps attendance defines for the
+    amendment; and the words an outcome gives a step left undone, attendance's for its check-in.
+    What weather posts and takes down after an amendment is no step of it."""
     bot.amendment_judged = AwaitedHook()
     attendance_wiring.sign_up_to_amendment_judged(bot)
     weather_wiring.sign_up_to_amendment_judged(bot)
@@ -311,15 +310,11 @@ def _sign_up_to_amendments(bot: LeagueBot) -> None:
     attendance_wiring.sign_up_to_round_amended(bot)
     bot.round_armed = AwaitedHook()
     attendance_wiring.sign_up_to_round_armed(bot)
-    weather_wiring.sign_up_to_round_armed(bot)
     results_wiring.sign_up_to_round_armed(bot)
     bot.round_clean_ups_due = AwaitedHook()
-    weather_wiring.sign_up_to_round_clean_ups_due(bot)
     attendance_wiring.sign_up_to_round_clean_ups_due(bot)
     bot.amendment_steps = Hook()
-    weather_wiring.sign_up_to_amendment_steps(bot)
     attendance_wiring.sign_up_to_amendment_steps(bot)
-    weather_wiring.sign_up_to_amendment_step_failure(bot)
     attendance_wiring.sign_up_to_amendment_step_failure(bot)
 
 
@@ -427,7 +422,6 @@ def _sign_up_to_held_messages_read(bot: LeagueBot) -> None:
     bot.held_messages_read = AwaitedHook()
     bot.held_messages_read.subscribe(partial(test_mode_purge.core_held_messages, bot.db_path))
     bot.held_messages_read.subscribe(partial(poster.held_messages, bot.db_path))
-    weather_wiring.sign_up_to_held_messages_read(bot)
     results_wiring.sign_up_to_held_messages_read(bot)
     attendance_wiring.sign_up_to_held_messages_read(bot)
     signup_wiring.sign_up_to_held_messages_read(bot)
@@ -560,11 +554,9 @@ def _sign_up_to_season_end(bot: LeagueBot) -> None:
     (signup's close of its window); inside its saves, signup's ending of the wizards of the
     drivers returned; the jobs planned for each driver returned (signup's); the steps the modules
     define for it (signup's close of its window, the button's deletion and the closed post, each
-    driver's notice and channel's close, then weather's deletion of a forecast); the jobs that
-    clear what test mode posted (weather's)."""
+    driver's notice and channel's close)."""
     bot.season_end_steps = Hook()
     signup_wiring.sign_up_to_season_end_steps(bot)
-    weather_wiring.sign_up_to_season_end_steps(bot)
 
 
 async def _draw_review_picture(
@@ -1172,18 +1164,18 @@ def register_change_types(bot: LeagueBot) -> None:
 
 def register_scheduler_callbacks(bot: LeagueBot) -> None:
     """Sign up the handler of every kind of job the scheduler fires, through `register_timer`:
-    the weather phases, the forecast clean-up, the result submission, the four check-in jobs, the
-    portrait refresh, the amendment sweep and the signup close; and, beside the handler of each
-    kind of a round's job, the step `/test-mode advance` runs for it, signed up on the bot's
-    `advance_steps`.
+    the result submission, the four check-in jobs, the portrait refresh, the amendment sweep and
+    the signup close; and, beside the handler of each kind of a round's job, the step
+    `/test-mode advance` runs for it, signed up on the bot's `advance_steps`. Weather sets no
+    timer, and signs its steps up alone.
 
-    Each asks the change queue. Weather's handlers (`weather/wiring.py`) hold the queue they were
-    handed there (`timer_callbacks`); the others read it from the bot when they fire. The bot keeps
+    Each asks the change queue. Weather's steps (`weather/wiring.py`) hold the queue they were
+    handed there (`advance_steps`); the handlers read it from the bot when they fire. The bot keeps
     the one queue `build` made, so in the running bot the two come to the same; a test that
-    replaces the queue must register these handlers again. Called by :func:`build`, so that every
+    replaces the queue must register these again. Called by :func:`build`, so that every
     kind is registered before the bot starts and before the scheduler does.
     """
-    weather_wiring.register_scheduler_callbacks(bot)
+    weather_wiring.register_advance_steps(bot)
 
     results_wiring.register_scheduler_callbacks(bot)
 
@@ -1368,7 +1360,6 @@ async def build(settings: Settings) -> LeagueBot:
     attendance_wiring.sign_up(bot)
     results_wiring.sign_up(bot)
     signup_wiring.sign_up(bot)
-    weather_wiring.sign_up(bot)
     image_wiring.sign_up(bot)
     # The `/driver` and `/signup` cogs are made first, a member cog and a test-mode cog of each, so
     # that the swap is handed the groups they hold, in pairs; they are loaded with the rest below.
@@ -1583,7 +1574,6 @@ def _sign_up_to_starting(bot: LeagueBot) -> None:
     bot.starting.subscribe(partial(signup_wiring.start_up_steps, bot), module="signup")
     bot.starting.subscribe(partial(results_wiring.start_up_steps, bot), module="results")
     bot.starting.subscribe(partial(attendance_wiring.start_up_steps, bot), module="attendance")
-    bot.starting.subscribe(partial(weather_wiring.start_up_steps, bot), module="weather")
     bot.starting.subscribe(partial(image_wiring.start_up_steps, bot), module="images")
 
 

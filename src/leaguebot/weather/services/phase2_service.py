@@ -5,7 +5,7 @@ and is no fixed T−2; see ``phase1_service`` for the whole of that note.
 
 Reads Phase 1 Rpc, builds 1000-slot pool, draws one slot per session,
 persists results, on the connection a save hands it (`draw_phase2_on`); the forecast is posted
-after the draw (`forecast_changes`).
+after the draw (`forecast_post`).
 """
 
 from __future__ import annotations
