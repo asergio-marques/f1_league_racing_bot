@@ -1153,18 +1153,30 @@ const summaryAsk = () => {
 
 const productPrompt = (k, questions, testReport, tests, support, whole = false) => `Job 2 — a round of the branch. ${shared(k, 'product', whole)} The specs: ${SPEC_LIST}, and the core specification wherever the work touches core's rules. Answer each business question below by citing a written rule in answers[], or escalate it in escalations[], ${COPY_QUESTION}; where a rule you cite means the work must change, also add a material finding saying what. Pass every engineering question you meet to raised[], untouched. Leave designDocsChanged empty. ${summaryAsk()}${section('The approved plan', plan)}${handBuiltFor('reviewer')}${planned('What a league should see once it lands', ARGS.criteria)}${planned('The owner\'s decisions and answers', ARGS.decisions)}${section('Rules cited so far in this work', citations)}${section(`${PROVISIONAL}: do not ask them again`, provisional)}${priorSection('product')}${section('Business questions from the builder', questions)}${listFor('product', tests, support, whole)}${section('The tester\'s report', testReport)}`
 
-// The branch as it stood before the stage's own commits since the owner last approved the tests: the
-// parent of the first of them. The builds' commits are not in the stage's list, so the one after
-// testsHead there is the first the stage made on top of the build. Where testsHead is not in the
-// list, as after a rebase, it is the first of this run's; and where the stage has committed nothing
-// since, it is the branch as it stands, whose every failure is then the build's.
+// How many of the stage's commits there were when it was first run on the build that follows
+// testsHead: the next is the first it made on top of that build, whose own commits are not in the
+// list. It is carried in the result, with the testsHead it was counted for, since a run carried on
+// from a capped one cannot always tell: after a rebase testsHead is in no list, and counting from the
+// run's own first commit would leave to the build what the stage's earlier run broke. Where it cannot
+// be told, it is null, and no failure is left to the build.
+const sameCommit = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a))
+const stageBegan = (() => {
+  if (stage !== 'tests' || !testsHead) return null
+  const was = previous && previous.stageBegan
+  if (was && sameCommit(was.testsHead, testsHead)) return was
+  const at = commits.findIndex(c => sameCommit(c.sha, testsHead))
+  const count = at >= 0 ? at + 1 : !previous || sameCommit(testsHead, base) ? 0 : previous.status === 'passed' ? previous.commits.length : null
+  if (count === null) log('Where this stage began on the build cannot be told, so every failure counts against it.')
+  return count === null ? null : { testsHead, commits: count }
+})()
+// The branch as it stood before those commits; where the stage has made none since, the branch as it
+// stands, whose every failure is the build's.
 const stageStart = () => {
-  const at = commits.findIndex(c => c.sha && (c.sha.startsWith(testsHead) || testsHead.startsWith(c.sha)))
-  const first = commits[at >= 0 ? at + 1 : previous ? previous.commits.length : 0]
+  const first = commits[stageBegan.commits]
   return first ? `${first.sha}^` : 'HEAD'
 }
 
-const testsTesterPrompt = (k, tests, since = '') => `You check the tests changed in round ${k} of the tests stage for issue #${issue}, in ${worktree}. You change nothing: no edits, no commits, no installs, and nothing on GitHub${testsHead ? '. The one thing you may make is the throwaway checkout the last step names, which you remove again' : ''}.
+const testsTesterPrompt = (k, tests, since = '') => `You check the tests changed in round ${k} of the tests stage for issue #${issue}, in ${worktree}. You change nothing: no edits, no commits, no installs, and nothing on GitHub${stageBegan ? '. The one thing you may make is the throwaway checkout the last step names, which you remove again' : ''}.
 
 1. What is committed: list every line git -C ${worktree} status --porcelain --untracked-files=all prints, in uncommitted. The tests must be committed to count.
 2. Collection: pytest tests/ --collect-only -q must exit 0. Where it does not, put each file that does not collect in failures[], by its path alone.
@@ -1176,12 +1188,12 @@ ${tests.length ? '' : 'Every change this round is a deletion or to support alone
 ${since ? `7. What has changed under tests/ since ${since}: run ${CHANGED_TESTS(since)}, with a Bash timeout of 600000 ms, and copy what it prints into changedSince, exactly, leaving nothing out. Where it exits non-zero, put what it printed on stderr in changedSinceError, and leave the lists in changedSince empty.
 ` : ''}
 ${testsHead ? `${since ? 8 : 7}. What the build has made pass: run ${CHANGED_TESTS(testsHead, true)}, with a Bash timeout of 600000 ms, and copy the markersRemoved it prints into unmarkedByBuild, exactly. Where it exits non-zero, put what it printed on stderr in unmarkedError, and leave unmarkedByBuild empty.
-${since ? 9 : 8}. What failed before this stage's own commits, only where failures[] holds anything: the build is unfinished, and what it has yet to put right is not this stage's to answer for. First list what this stage has changed: run ${CHANGED_TESTS(stageStart())}, with a Bash timeout of 600000 ms, and copy the head, tests, support and markersRemoved it prints into stageChanges, exactly. Where it exits non-zero, put what it printed on stderr in stageChangesError, and leave the lists in stageChanges empty. Then make a throwaway checkout of the branch as it stood before those changes:
+${stageBegan ? `${since ? 9 : 8}. What failed before this stage's own commits, only where failures[] holds anything: the build is unfinished, and what it has yet to put right is not this stage's to answer for. First list what this stage has changed: run ${CHANGED_TESTS(stageStart())}, with a Bash timeout of 600000 ms, and copy the head, tests, support and markersRemoved it prints into stageChanges, exactly. Where it exits non-zero, put what it printed on stderr in stageChangesError, and leave the lists in stageChanges empty. Then make a throwaway checkout of the branch as it stood before those changes:
 
     git -C ${worktree} worktree remove --force ${worktree}-before 2>/dev/null; git -C ${worktree} worktree add --detach ${worktree}-before ${stageStart()}
 
 In it, run pytest <the files of every entry in failures[] that exist there> -q -rpfExX, as below but with cd ${worktree}-before in place of cd ${worktree}. A test stageChanges gives as moved stood there under its from: run that file, and look for its cases under that id. Set failedBefore true on each entry whose case, or whose file, failed there too, and false on every other: a case that passed there, was xfailed there or was not there at all. Then remove it, however the run ended: git -C ${worktree} worktree remove --force ${worktree}-before.
-` : ''}
+` : 'Set failedBefore false on every failure, and leave stageChanges and stageChangesError empty.\n'}` : ''}
 Name any log file /tmp/work-issue-${issue}-tests-r${k}-<step>.log.
 
 ${RUN_PYTEST}${section('The tests the builder changed, to run in steps 3 and 4 (a deleted test is not among them)', tests)}`
@@ -1431,7 +1443,7 @@ const changedByStage = t => {
   ].map(bareId))
 }
 const leftForBuild = t => {
-  const own = testsHead && t ? changedByStage(t) : null
+  const own = stageBegan && t ? changedByStage(t) : null
   return own ? t.failures.filter(f => f.failedBefore && !own.has(bareId(f.nodeid))) : []
 }
 const testsProblems = t => {
@@ -1949,7 +1961,7 @@ return {
   summary,
   tests: written,
   support: supportWritten,
-  ...(stage === 'tests' ? { shown, counts: counts(), report, listSeen, leftForBuild: leftForBuild(lastTest) } : {}),
+  ...(stage === 'tests' ? { shown, counts: counts(), report, listSeen, stageBegan, leftForBuild: leftForBuild(lastTest) } : {}),
   lastTest,
   lastFailures,
   openMaterial: [...ledger.values()].filter(materialPending),

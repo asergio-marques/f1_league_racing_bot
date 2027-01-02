@@ -471,8 +471,8 @@ working directory. The Workflow tool takes a script of 512 KiB at most, so bake 
 the workflow reads from `previous`: `stage`, `status`, `lastRound`, `roundBudget`, `decisionsDigest`,
 `ledger`, `citations`, `provisional`, `commits`, `separateDefects`, `lastFailures`, `lastRed`,
 `stallStreak`, `reviewedAt`, `designFiles`, `testsHead`, `testChanges`, `adjusted`, `pinned`, `tests` and
-`support`, and for the tests stage `shown` and `listSeen` as well. Leave out the rest, `report` and `lastTest` above
-all. Keep `listSeen` and `shown`: without them the next run sends its reviewers the whole list again
+`support`, and for the tests stage `shown`, `listSeen` and `stageBegan` as well. Leave out the rest, `report` and
+`lastTest` above all. Keep `listSeen` and `shown`: without them the next run sends its reviewers the whole list again
 and the next Gate 2 loses its marks.
 
 - **`question`:** put `escalations` to the user through `AskUserQuestion`, the business ones as
