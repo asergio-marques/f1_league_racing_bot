@@ -488,16 +488,20 @@ def retry_failed_line(
 
 def discarded_line(
     named: str, job_id: int, job: str, request: str, standing: Sequence[str] = (),
-    by_hand: str | None = None,
+    by_hand: str | None = None, may_stand_in: str | None = None,
 ) -> str:
     """The log channel's line for *named*, a league admin, discarding job *job_id*, *job* being
     what it does and *request* the change it belongs to: what was not done is beneath it, and
     then a link to each message of *standing*, those the job's post left standing, and what is
-    left to do *by_hand*, where there is anything. Words naming a member or a role are set as code,
+    left to do *by_hand*, where there is anything; and the channel the post *may_stand_in*
+    unrecorded, where the bot did not learn whether Discord took it. Words naming a member or a role are set as code,
     so that they name without notifying and read as written."""
     line = f"{named} | Discard job #{job_id} | Discarded\n  not done: {job} for {request}"
     if standing:
         line += f"\n  left standing, to delete by hand: {', '.join(standing)}"
+    if may_stand_in:
+        line += (f"\n  may stand in {may_stand_in}, as the bot did not learn whether Discord took "
+                 f"it: delete it by hand if it is there")
     if by_hand:
         mentions = re.search(f"{USER_MENTION}|{ROLE_MENTION}", by_hand)
         said = f"`{by_hand}`" if mentions and "`" not in by_hand else by_hand
@@ -873,6 +877,15 @@ def second_copy_line(called: str, channel: str) -> str:
     return (
         f"⚠️ The bot stopped while it was posting {called}, so a second copy may stand in "
         f"{channel}: delete it by hand if there is one."
+    )
+
+
+def unknown_post_line(called: str, channel: str) -> str:
+    """The log channel's line where the bot, not knowing whether Discord took *called*, ends its
+    job sending nothing: it may stand in *channel* unrecorded."""
+    return (
+        f"⚠️ The bot did not learn whether Discord took {called}, so it may stand in {channel} "
+        f"with no record of it: delete it by hand if it is there."
     )
 
 

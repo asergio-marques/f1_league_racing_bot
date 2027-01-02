@@ -30,6 +30,9 @@ tag for, the log channel says a second copy may stand.
 Discord took a message (its answer lost, or a stop), the job keeps the facts it sent. A later try
 under that tag records those, whatever it sent itself, so that comparing puts the message right.
 
+**A job that ends sending nothing while a message is in doubt says so**, as does its Discard: the
+message may stand with no record of it, and the bot cannot find it.
+
 **A post sent whose record fails is sent again.** The job keeps the ids, so that the next try
 takes them down first and a Discard names them.
 
@@ -59,6 +62,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -101,7 +105,12 @@ from leaguebot.framework.services.posting.standing_post_handler import (
     post_standing,
 )
 from leaguebot.framework.services.queue.change_types import CheckContext, StepContext
-from leaguebot.framework.services.queue.job_kinds import Payload, PostJob, SaveJob
+from leaguebot.framework.services.queue.job_kinds import (
+    Payload,
+    PostJob,
+    SaveJob,
+    doubted_channel,
+)
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.stores import post_store, queue_store, step_store
 from leaguebot.framework.utils.channels import as_text_channel
@@ -114,6 +123,7 @@ from leaguebot.framework.utils.log_lines import (
     picture_notices_line,
     posted_as_text_line,
     second_copy_line,
+    unknown_post_line,
 )
 
 #: The save that records what somebody else deleted.
@@ -302,11 +312,13 @@ class Poster:
         records: Sequence[PostRecord], facts: Mapping[str, Any], due_at: datetime | None,
         channel_id: int | None = None,
     ) -> None:
-        """Record as waiting the post about to be sent, noting on the job that it is sending."""
+        """Record as waiting the post about to be sent, noting on the job that it is sending, and
+        where to."""
         payload = ctx.payload
+        bound = channel_id or await kind.channel.read(db, payload["queue"])
         await queue_store.keep_result(db, ctx.change_id, {
             **(ctx.kept or {}), "under": _doubted(ctx),
-            "sending": ctx.now.isoformat(), "sending_facts": dict(facts),
+            "sending": ctx.now.isoformat(), "sending_facts": dict(facts), "bound_for": bound,
         })
         waiting = [each for each in records if each.state is PostState.WAITING]
         if waiting:
@@ -326,8 +338,8 @@ class Poster:
             channel_id = await kind.channel.read(db, ctx.payload["queue"]) if owed else None
         if not isinstance(answer, Wanted) or not owed:
             await self._remove_kept(ctx, dict(ctx.kept or {}))
-            return _nothing_to_send(
-                stands=isinstance(answer, Wanted) and _standing_issue(records) is not None)
+            return _saying_it_may_stand(ctx, _nothing_to_send(
+                stands=isinstance(answer, Wanted) and _standing_issue(records) is not None))
         notify = () if _shown_before(records, answer) else answer.notify
         return await self._post(ctx, kind, channel_id, _facts(answer), notify, "posted")
 
@@ -577,7 +589,8 @@ class Poster:
         if moved is None:
             await self._remove_kept(ctx, dict(ctx.kept or {}))
             up = _standing_issue(records)
-            return _nothing_to_send(stands=up is not None and up.channel_id == channel_id)
+            return _saying_it_may_stand(ctx, _nothing_to_send(
+                stands=up is not None and up.channel_id == channel_id))
         standing: list[int] | None = None
         try:
             old = (
@@ -594,15 +607,16 @@ class Poster:
             raise self._failed(
                 error, None, f"{ctx.payload['called']} could not be moved", dict(ctx.kept or {}))
         if old is None:
-            return StepResult(result={"gone": moved.id, "standing": []})
+            return _saying_it_may_stand(ctx, StepResult(result={"gone": moved.id, "standing": []}))
         if standing is not None and len(standing) < len(moved.message_ids):
             # What an earlier try sent and could not take down is removed, as nothing is sent now.
             await self._remove_kept(ctx, dict(ctx.kept or {}))
-            return _found_gone(ctx.payload["called"], moved.id, standing)
+            return _saying_it_may_stand(
+                ctx, _found_gone(ctx.payload["called"], moved.id, standing))
         if moved.state is PostState.GONE:
             sent = await self._post_what_is_left(ctx, kind, old, channel_id, moved)
             if "gone" in sent.result:
-                return sent
+                return _saying_it_may_stand(ctx, sent)
         else:
             sent = await self._post(ctx, kind, channel_id, dict(moved.facts), (), "moved")
         return StepResult(
@@ -695,7 +709,7 @@ class Poster:
         async with get_connection(ctx.db_path) as db:
             kind, records, answer = await self._looked(db, ctx)
         if not isinstance(answer, Wanted) or Work.EDIT not in work_for(records, answer):
-            return StepResult(result={"dropped": True})
+            return _saying_it_may_stand(ctx, StepResult(result={"dropped": True}))
         up = edited(records)
         assert up is not None  # or no edit is owed
         called = ctx.payload["called"]
@@ -949,6 +963,16 @@ def _found_gone(called: str, post_id: int, standing: list[int]) -> StepResult:
     return StepResult(
         result={"gone": post_id, "standing": standing},
         lines=(deleted_by_hand_line(called, rest_up=bool(standing)),))
+
+
+def _saying_it_may_stand(ctx: StepContext, result: StepResult) -> StepResult:
+    """*result*, the end of a job that sends nothing, with a line for the log channel where a
+    message of an earlier try may stand with no record of it (`doubted_channel`)."""
+    channel_id = doubted_channel(ctx.kept or {})
+    if channel_id is None:
+        return result
+    line = unknown_post_line(ctx.payload["called"], f"<#{channel_id}>")
+    return replace(result, lines=(*result.lines, line))
 
 
 def _stopped_long_ago(ctx: StepContext) -> bool:

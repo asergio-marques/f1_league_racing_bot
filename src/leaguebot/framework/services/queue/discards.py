@@ -39,7 +39,7 @@ from leaguebot.framework.services.queue.change_types import (
     DiscardedContext,
     SavedLines,
 )
-from leaguebot.framework.services.queue.job_kinds import JobType, PostJob, SaveJob
+from leaguebot.framework.services.queue.job_kinds import JobType, PostJob, SaveJob, doubted_channel
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import worker_of
 from leaguebot.framework.services.queue.replies import Replies
@@ -376,6 +376,7 @@ class Discards:
         ids: list[int] = []
         linked: int | None = None
         unworked: tuple[Unworked, ...] = ()
+        may_stand_in: str | None = None
         async with self._locks.writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
@@ -385,6 +386,9 @@ class Discards:
                     if standing:
                         mark["standing"] = list(standing)
                     discarded = {**kept, "discarded": mark}
+                    channel_id = (
+                        doubted_channel(kept) if change["work"] == WorkKind.POST.value else None)
+                    may_stand_in = None if channel_id is None else f"<#{channel_id}>"
                     dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
                     # A post holds this one job, so it ends with it: one still to end would
                     # count as the post waiting, and asking for it again would add nothing.
@@ -402,7 +406,7 @@ class Discards:
                         db,
                         discarded_line(
                             presser, job["id"], name, change["what"], standing,
-                            self._left_by_hand(change),
+                            self._left_by_hand(change), may_stand_in,
                         ),
                     )
                     if line_id is not None:

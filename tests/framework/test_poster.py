@@ -456,3 +456,42 @@ async def test_a_message_given_back_by_its_tag_is_not_recorded_as_showing_newer_
     assert standing(posting_env.pro) == [SUN]
     row_ = (await post_rows(posting_env))[-1]
     assert (row_["state"], row_["message_ids"]) == ("UP", [posting_env.pro.posted[-1].id])
+
+
+@pytest.mark.parametrize("then", [
+    pytest.param(TimeoutError, id="its answer lost, and unwanted by the next try"),
+    pytest.param(asyncio.CancelledError, id="the bot stopped, and unwanted by the next try"),
+    pytest.param(None, id="its answer lost, and discarded"),
+])
+async def test_a_post_which_may_stand_unrecorded_is_said_in_the_log_channel(posting_env, then):  # noqa: F811
+    """Discord takes a bulletin and the bot does not learn of it. Before the next try the bulletin
+    becomes unwanted, so that try sends nothing; or that try is refused and a league admin discards
+    it. Either way a line in the log channel says that it may stand in the channel."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    met = then or TimeoutError
+    posting_env.pro.loses_the_answer = met()
+    await save_bulletin(posting_env)
+    if met is asyncio.CancelledError:
+        with pytest.raises(asyncio.CancelledError):
+            await run_queue(posting_env.bot)
+    else:
+        await run_queue(posting_env.bot)
+
+    if then is None:
+        posting_env.pro.fails = missing_access()
+    else:  # written straight to the database, so that no save races the next try
+        async with get_connection(posting_env.db_path) as db:
+            await db.execute("UPDATE bulletins SET state = 'nothing'")
+            await db.commit()
+    posting_env.clock.advance(minutes=1)
+    if met is asyncio.CancelledError:
+        await restart_queue(posting_env.bot)
+        await until(lambda: any("may stand" in line for line in posting_env.bot.log_channel.sent))
+    await run_queue(posting_env.bot)
+    if then is None:
+        await discard_job(posting_env.bot, lane=PRO)
+
+    assert standing(posting_env.pro) == [RAIN]
+    assert await asked(posting_env) == []
+    [said] = [line for line in await _lines(posting_env) if "may stand" in line]
+    assert f"<#{PRO_CHANNEL}>" in said
