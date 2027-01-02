@@ -39,9 +39,12 @@ class PostKind(ABC):
     """A kind of post. *kind* is the name its records carry, *place* where it falls among posts due
     at one moment, *channel* where it goes, and *waits_for_kinds* the kinds of post it may wait
     for; *all_called* is what the lines call all its posts together, in words a league reads
-    [COR-FLT-012], and *says* is what the kind also says once, each a kind of its own (`say.SaidPost`). *facts*,
-    where a method takes them, are the three dicts of a `Wanted` in one, so that a post is drawn
-    again from its record alone."""
+    [COR-FLT-012], and *says* is what the kind also says once, each a kind of its own
+    (`say.SaidPost`). *facts*, where a method takes them, are the three dicts of a `Wanted` in one,
+    so that a post is drawn again from its record alone.
+
+    *waits_for_kinds* is only checked for a circle today (`PostRegister.add`): no wait follows from
+    it, and the form has no way to say which post is waited for, until a module needs one."""
 
     kind: str
     place: int
