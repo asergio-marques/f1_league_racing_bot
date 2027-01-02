@@ -453,6 +453,7 @@
 - [COR-QUE-100] Where the bot cannot work out one such post, it shall leave that post as it is, and hold up neither the change nor the other posts. The log channel shall say so once, and again only after it has worked in between or after a restart.
 - [COR-QUE-101] Such a post shall move to a new channel without notifying anybody [WTH-SET-012].
 - [COR-QUE-102] Where the bot stopped while sending such a post, it may send it again. Where a second copy may then stand, the log channel shall say so.
+- [COR-QUE-104] Where the bot does not know whether Discord took such a post, and sends it no more because it is no longer needed or a league admin discarded it, the log channel shall say that it may stand, naming its channel, and that it is to be deleted by hand if it is there.
 
 ## Modules
 - [COR-MOD-001] Five modules shall be available: signup, results and standings, attendance, weather, and image generation.
