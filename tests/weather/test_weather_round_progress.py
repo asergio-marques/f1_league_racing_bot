@@ -47,6 +47,10 @@ def _mystery(notice: str, clean_up: str) -> list[tuple[str, str, str]]:
                  id="a mystery round's notice still to post"),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "UP"}},
                  _mystery("DONE", "PENDING"), id="a mystery round's notice posted"),
+    pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "CLOSED"}},
+                 _mystery("PENDING", "PENDING"), id="a mystery round again after another format",
+                 marks=pytest.mark.xfail(strict=True, reason="#1206: a notice owed again still "
+                                         "reads as done, and its clean-up with it")),
     pytest.param(RACED, {}, _phases("PASSED_OVER", "PASSED_OVER", "PASSED_OVER", "DONE"),
                  id="a raced round with nothing posted"),
     pytest.param(RACED, {"done": (1, 2), "posts": {FORECAST: "UP"}},
@@ -70,8 +74,9 @@ async def test_weather_hands_the_status_its_own_progress(tmp_path, race, state, 
     notice (`weather_p1`) and its clean-up. A phase is done once drawn and the notice once given, the
     clean-up once no forecast is up and Phase 3 is drawn or the race run, or of a mystery round once
     its notice is no longer up and was given or the race has run; a phase not done on a raced
-    round is passed over; any other step is still to come. While weather is off, it hands back
-    nothing."""
+    round is passed over; any other step is still to come. A notice that came down as its round was
+    given another format is still to come once the round is a mystery round again, and the clean-up
+    with it. While weather is off, it hands back nothing."""
     from leaguebot.weather.services.round_progress import round_progress
 
     db_path = str(tmp_path / "weather_progress.db")
