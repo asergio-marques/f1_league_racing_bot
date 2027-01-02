@@ -33,6 +33,7 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     post_queue,
     posting_env,
     save_bulletin,
+    standing,
 )
 from tests.support.queue_jobs import (
     World,
@@ -297,6 +298,30 @@ async def test_a_save_s_reply_speaks_of_the_post_that_comparing_asked_for(postin
 
     sending.release.set()
     await until(lambda: _reads(interaction) == "✅ Saved, and the bulletin of round:3 is posted.")
+
+
+@pytest.mark.parametrize("columns, left", [
+    pytest.param({"state": "nothing"}, [], id="deleted"),
+    pytest.param({"number": 2}, ["No 2: rain (by hand)"], id="edited"),
+])
+async def test_a_save_s_reply_speaks_of_no_posting_where_nothing_is_posted(
+    posting_env, columns, left,  # noqa: F811
+):
+    """A bulletin is up. A member's save makes it unwanted, or changes only its number, so that the
+    bot deletes or edits it. The reply says nothing of a posting."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    interaction = member_interaction(posting_env.bot)
+
+    await save_bulletin(posting_env, interaction=interaction, **columns)
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == left
+    told = [*interaction.response.send_message.await_args_list,
+            *interaction.edit_original_response.await_args_list]
+    assert told
+    assert not [each for each in told if "Posting" in str(each) or "posted" in str(each)]
 
 
 async def test_a_command_s_own_reply_stays_above_the_line_about_its_posts(posting_env):  # noqa: F811

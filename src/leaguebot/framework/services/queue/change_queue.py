@@ -2932,8 +2932,8 @@ class ChangeQueue:
         """Compare, on the save's *db* and before it commits, the posts of the queues *touches*
         (None: every queue) with those that are up, and ask for what puts each right. A post that
         already waits is not asked for again, and one that failed is tried at once where its
-        channel has changed. The reply of a save job, or of a command made of steps, speaks of what
-        it asked for or freed. The bugs met
+        channel has changed. The reply of a save job, or of a command made of steps, speaks of the
+        postings it asked for or freed. The bugs met
         are returned, with whether anything was asked for or freed."""
         await self.wake_up.forget_moved(db, touches)
         # A reply lent to this change is passed to what it asks for, so that the notices of a
@@ -2985,8 +2985,11 @@ class ChangeQueue:
             asked = True
             if lendable is not None:
                 self._replies.lend(change_id, change_type, *lendable)
-            # A member's save, or one of today's commands, is told of what it asked for.
-            if change["work"] in (WorkKind.SAVE.value, WorkKind.STEPS.value):
+            # A member's save, or one of today's commands, is told of what it asked to be posted:
+            # a new post, or one moved. A deletion or an edit puts nothing up, and one that fails
+            # is told in the log channel by its own notice.
+            posts = difference.work in (Work.PUT_UP, Work.MOVE)
+            if posts and change["work"] in (WorkKind.SAVE.value, WorkKind.STEPS.value):
                 await queue_store.add_tell(db, change_id, change["id"])
         return found.unworked, asked
 
