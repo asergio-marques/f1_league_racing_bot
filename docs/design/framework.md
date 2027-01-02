@@ -845,21 +845,26 @@ nobody had written it for the event.
   deleted by hand comes back only for a fact that needs a new post, and an earlier one still up is
   not taken down until the last is up (`comparer.py`).
 - **Four jobs put a post right** (`Poster`): put up, move, edit and take down. Each looks again as it
-  runs, by the comparer's rule, and reads its channel then. A post is recorded as waiting before
-  anything is sent (`PostJob.before`), and as up or taken down in the save that marks the job done
+  runs, by the comparer's rule. A put up and a move read their channel then; an edit and a deletion
+  work in the channel recorded with the post. A post is recorded as waiting before anything is sent
+  (`PostJob.before`), and as up or taken down in the save that marks the job done
   (`PostJob.record`); a Discard saves what `PostJob.discarded` gives with it. An edit and a deletion
   hold nothing up.
-- **Each message is sent under a tag** of its job and its place, so that a further try is the same
-  message to Discord, and what Discord gives back under a tag is recorded with the facts first sent
-  under it (`poster.py`).
+- **Each message is sent under a tag** of its job, its place and how often that place has been
+  deleted again, so that every try of it is the same message to Discord, while a part the bot took
+  down again, whose old tag Discord refuses, gets a new one. What Discord gives back under a tag is
+  recorded with the facts first sent under it (`poster.py`).
 - **A picture that fails becomes text in the same try**, where it cannot be drawn or Discord refuses
   it for its own sake (`FaultSorter.picture_alone`); where the text fails too, the next try draws it
   afresh. No queue holds a picture [ARC-PST-014].
 - **A move** posts the recorded facts in the new channel, notifying nobody, as a new issue, so that
-  the old one comes down as any post replaced does.
+  the old one comes down as any post replaced does. What is left of a post somebody deleted a part
+  of is copied message by message, not remade from its facts, and stays recorded as deleted in part,
+  so that the deleted part is not brought back.
 - **A deletion by hand is heard from Discord** (`deletions_cog.py`) and recorded by a save of the
   bot's own. The bot's own deletions are told apart by the record, what it takes down being marked
-  as coming down first.
+  as coming down first. Where one message of a post in several is deleted, the rest stands until the
+  post is replaced or due to come down.
 - **A message said once** (`say`) is a post of its own, whose facts are what was said, so that it is
   never worked out again from what the league now holds. A kind of post that names one
   (`PostKind.says`) has it go unsent once it no longer holds (`say.py`).
