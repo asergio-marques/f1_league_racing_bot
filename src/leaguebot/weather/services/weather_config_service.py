@@ -8,8 +8,7 @@ Ordering invariant (enforced before every write):
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import aiosqlite
 
@@ -30,31 +29,14 @@ if TYPE_CHECKING:
 _DEFAULTS = WeatherPipelineConfig()  # default field values only
 
 
-#: The name weather keeps its horizons under in what its part of an amendment's judgement keeps,
-#: which core stores as it is given and hands back (`amendment_judged`).
-WINDOWS_KEPT = "weather_windows"
-
-
 def windows_of(config: WeatherPipelineConfig) -> WeatherWindows:
     """The horizons of a stored configuration."""
     return WeatherWindows(config.phase_1_days, config.phase_2_days, config.phase_3_hours)
 
 
-def windows_kept(kept: Mapping[str, Any]) -> WeatherWindows | None:
-    """The horizons weather's part of an amendment's judgement kept, in what core hands back as
-    *kept*, or None where it kept none: a record made before the horizons were kept, or none."""
-    stored = kept.get(WINDOWS_KEPT)
-    return WeatherWindows(**stored) if stored is not None else None
-
-
 async def windows_read(db_path: str) -> WeatherWindows:
     """The horizons the league has now, read on a connection of their own."""
     return windows_of(await get_weather_pipeline_config(db_path))
-
-
-async def windows_kept_or_read(kept: Mapping[str, Any], db_path: str) -> WeatherWindows:
-    """The horizons *kept* holds, or, where it holds none, those the league has now, read afresh."""
-    return windows_kept(kept) or await windows_read(db_path)
 
 
 async def round_leads(modules: "ModuleService", db_path: str) -> tuple[RoundLead, ...]:

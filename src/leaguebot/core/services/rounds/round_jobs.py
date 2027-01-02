@@ -266,6 +266,7 @@ class RoundJobs:
 
         It is for a module's switch-off, which takes its own kinds from every round that has them
         to take and nothing else. A completed or cancelled season's rounds are left alone.
+        Nothing in the bot calls it since weather moved to the change queue.
         """
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(

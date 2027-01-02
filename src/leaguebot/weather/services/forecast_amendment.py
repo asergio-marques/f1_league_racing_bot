@@ -11,7 +11,6 @@ it should show, and no timer is set for it.
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
@@ -25,11 +24,7 @@ from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.forecast_leads import forecast_moments
 from leaguebot.weather.services.draw_guard import weather_enabled_on
 from leaguebot.weather.services.round_phases import phases_drawn_on
-from leaguebot.weather.services.weather_config_service import (
-    WINDOWS_KEPT,
-    read_config_on,
-    windows_of,
-)
+from leaguebot.weather.services.weather_config_service import read_config_on, windows_of
 
 
 def judge_forecasts(
@@ -105,8 +100,7 @@ async def amendment_judged(
     settings read them. The horizons count whatever weather's switch, a forecast posted while
     weather was on being posted still. Whether weather is on is *weather_on*, as the module's
     switch reader answers it (`wiring`); where it is not handed, it is read on the connection
-    used. The horizons are kept in the part, as ``weather_windows``, for the jobs that follow
-    (`windows_kept`). Subscribed to core's `amendment_judged`."""
+    used. Subscribed to core's `amendment_judged`."""
     if db is None:
         if db_path is None or windows is None:
             raise ValueError("no connection, or no database path and horizons, to judge on")
@@ -129,10 +123,7 @@ async def _judged_on(
     """`amendment_judged` of the phases drawn as read on *db*, by the horizons *windows*."""
     on = await weather_enabled_on(db) if weather_on is None else weather_on
     drawn = await phases_drawn_on(db, [rnd.id])
-    part = judge_forecasts(
+    return judge_forecasts(
         changes, moment=moment, now=now, windows=windows, drawn=drawn.get(rnd.id, {}),
         weather_on=on,
-    )
-    return dataclasses.replace(
-        part, kept={**part.kept, WINDOWS_KEPT: dataclasses.asdict(windows)}
     )
