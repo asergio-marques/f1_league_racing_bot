@@ -863,12 +863,14 @@ async def record_abandoned(
 def posted_as_text_line(called: str, reasons: Sequence[str]) -> str:
     """The log channel's line for the post *called* going up as text, its picture not posted for
     *reasons*."""
-    return f"⚠️ The picture of {called} was not posted, so it went up as text: {'; '.join(reasons)}."
+    why = "; ".join(reason.rstrip(".") for reason in reasons)
+    return f"⚠️ The picture of {called} was not posted, so it went up as text: {why}."
 
 
-def picture_notices_line(called: str, notices: Sequence[str]) -> str:
-    """The log channel's line for the picture of the post *called*, drawn with *notices*."""
-    return f"⚠️ The picture of {called} was drawn with notices: {'; '.join(notices)}."
+def picture_notices_line(named: str, what: str, notices: Sequence[str]) -> str:
+    """The one line of a job whose picture was drawn with *notices*, each a `NoticeBlock`: opened
+    with *named* and *what*, as every job's is (`job_notice_lines`) [IMG-PST-022]."""
+    return "\n".join(job_notice_lines(named, what, notices))
 
 
 def second_copy_line(called: str, channel: str) -> str:

@@ -747,3 +747,39 @@ async def test_the_notices_of_a_picture_whose_record_fails_are_told_once(
                for call in answered.await_args_list]
     assert any(TRACK_NOTICE[1] in each for each in replied)
     assert all(each.count(TRACK_NOTICE[1]) <= 1 for each in replied)
+
+
+@pytest.mark.parametrize("goes_up", ["as a picture", "as text"])
+async def test_the_line_of_a_picture_s_notices_opens_with_the_member_and_the_post(
+    posting_env, goes_up,  # noqa: F811
+):
+    """A bulletin's picture is drawn with a notice, and goes up, or Discord refuses it and the text
+    goes up. The one log line with the notice opens with the member who asked and what was being
+    posted, and holds the notice as the drawing gave it. The line about the text ends in one full
+    stop."""
+    from leaguebot.framework.models.change import NoticeBlock
+    from tests.support.change_queue import member_interaction
+    from tests.support.drawn_notices import TRACK_NOTICE, logged_block
+
+    block = logged_block("bulletin of round 3", TRACK_NOTICE)
+    kind = bulletin_kind(Bulletins(picture="drawn"))
+    drawn = kind.picture
+
+    async def _with_a_notice(facts):
+        file, _ = await drawn(facts)
+        if goes_up == "as text":
+            return None, (NoticeBlock(block), "The template could not be read.")
+        return file, (NoticeBlock(block),)
+
+    kind.picture = _with_a_notice
+    post_queue(posting_env, kind)
+    await save_bulletin(posting_env, interaction=member_interaction(posting_env.bot))
+    await run_queue(posting_env.bot)
+
+    lines = await _lines(posting_env)
+    [line] = [each for each in lines if TRACK_NOTICE[1] in each]
+    member, what, told = line.split(" | ", 2)
+    assert "<@" in member and what == "posting the bulletin of round:3" and told == block
+    as_text = [each for each in lines if "went up as text" in each]
+    assert len(as_text) == (goes_up == "as text")
+    assert all(each.endswith("could not be read.") for each in as_text)

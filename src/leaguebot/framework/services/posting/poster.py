@@ -488,12 +488,12 @@ class Poster:
                 missed.append(refused)
                 places.clear()
             else:
-                return sent, [picture_notices_line(called, said)] if said else []
+                return sent, [picture_notices_line(ctx.named, ctx.what, said)] if said else []
             finally:
                 kind.discard(picture)
         sent = await post_standing(
             channel, kind.text(facts), mentions=mentions, silent=not notify, nonce=_tag)
-        return sent, _as_text_lines(called, drawn, missed)
+        return sent, _as_text_lines(ctx, drawn, missed)
 
     def _tags(
         self, ctx: StepContext, kept: Mapping[str, Any], places: list[int], first: int = 0
@@ -860,7 +860,8 @@ class Poster:
                 missed.append(refused)
                 places.clear()
             else:
-                return ids, message_ids[1:], [picture_notices_line(called, said)] if said else []
+                lines = [picture_notices_line(ctx.named, ctx.what, said)] if said else []
+                return ids, message_ids[1:], lines
             finally:
                 kind.discard(picture)
         async def _as_text() -> tuple[list[int], list[int]]:
@@ -873,7 +874,7 @@ class Poster:
         if not _in_order(ids[len(message_ids) - 1:]):
             await self._clear_misplaced(ctx, channel, ids[len(message_ids):], places, kept)
             ids, surplus = await _as_text()
-        return ids, surplus, _as_text_lines(called, drawn, missed)
+        return ids, surplus, _as_text_lines(ctx, drawn, missed)
 
     async def _record_edit(
         self, db: aiosqlite.Connection, _ctx: StepContext, result: StepResult
@@ -965,12 +966,14 @@ def _both_failed(missed: Sequence[str], undrawn: Sequence[str]) -> str | None:
     return f"{first}, and the next try may be a picture again"
 
 
-def _as_text_lines(called: str, drawn: Sequence[str], missed: Sequence[str]) -> list[str]:
-    """The lines of the post *called* that went up as text: the notices its picture was drawn
+def _as_text_lines(
+    ctx: StepContext, drawn: Sequence[str], missed: Sequence[str]
+) -> list[str]:
+    """The lines of the post of *ctx* that went up as text: the notices its picture was drawn
     with, where it was drawn with any, then why the picture was not posted, where it was not."""
-    lines = [picture_notices_line(called, drawn)] if drawn else []
+    lines = [picture_notices_line(ctx.named, ctx.what, drawn)] if drawn else []
     if missed:
-        lines.append(posted_as_text_line(called, missed))
+        lines.append(posted_as_text_line(ctx.payload["called"], missed))
     return lines
 
 
@@ -1041,7 +1044,7 @@ def _saying_it_may_stand(
     and with the notices of a picture drawn for it: *drawn*, this try's, or those an earlier try
     kept (`_pictured`)."""
     called = ctx.payload["called"]
-    own = (picture_notices_line(called, drawn),) if drawn else ()
+    own = (picture_notices_line(ctx.named, ctx.what, drawn),) if drawn else ()
     unknown = tuple(
         unknown_post_line(called, f"<#{channel_id}>")
         for channel_id in doubted_channels(ctx.kept or {}))
@@ -1080,9 +1083,9 @@ def _keeping_notices(
 def _notices_of(ctx: StepContext, drawn: Sequence[str]) -> PictureLines:
     """The line of the notices this try's picture was drawn with, *drawn*, alone, with the pictures
     a reply is to list."""
-    called = ctx.payload["called"]
     return PictureLines(
-        (picture_notices_line(called, drawn),), notice_pictures(drawn, default=called), 0)
+        (picture_notices_line(ctx.named, ctx.what, drawn),),
+        notice_pictures(drawn, default=ctx.payload["called"]), 0)
 
 
 def _to_keep(ctx: StepContext, drawn: Sequence[str]) -> DrawnKept:
