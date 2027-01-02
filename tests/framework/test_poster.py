@@ -397,3 +397,34 @@ async def test_a_post_whose_record_fails_is_not_left_untracked(
     assert stands.id != first.id
     [row_] = await post_rows(posting_env)
     assert (row_["state"], row_["message_ids"]) == ("UP", [stands.id])
+
+
+@pytest.mark.parametrize("met", [
+    pytest.param(TimeoutError, id="its answer lost"),
+    pytest.param(asyncio.CancelledError, id="the bot stopped"),
+])
+async def test_a_message_given_back_by_its_tag_is_not_recorded_as_showing_newer_facts(
+    posting_env, met,  # noqa: F811
+):
+    """Discord takes a bulletin, and the bot does not learn of it. Its words change before the next
+    try, a minute later, which Discord answers with the message it took. The bulletin then stands
+    once, with the new words, and is recorded."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    posting_env.pro.loses_the_answer = met()
+    await save_bulletin(posting_env)
+    if met is asyncio.CancelledError:
+        with pytest.raises(asyncio.CancelledError):
+            await run_queue(posting_env.bot)
+    else:
+        await run_queue(posting_env.bot)
+
+    await save_bulletin(posting_env, words="sun")
+    posting_env.clock.advance(minutes=1)
+    if met is asyncio.CancelledError:
+        await restart_queue(posting_env.bot)
+        await until(lambda: standing(posting_env.pro) == [SUN])
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == [SUN]
+    row_ = (await post_rows(posting_env))[-1]
+    assert (row_["state"], row_["message_ids"]) == ("UP", [posting_env.pro.posted[-1].id])

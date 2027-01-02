@@ -26,6 +26,10 @@ as Discord refuses that of a message deleted. The job notes that it is sending b
 note still there at the next try means the bot stopped, and past the few minutes Discord knows a
 tag for, the log channel says a second copy may stand.
 
+**What goes out under a tag is what Discord gives back for it.** Where it is not known whether
+Discord took a message (its answer lost, or a stop), the job keeps the facts it sent. A later try
+under that tag records those, whatever it sent itself, so that comparing puts the message right.
+
 **A post sent whose record fails is sent again.** The job keeps the ids, so that the next try
 takes them down first and a Discard names them.
 
@@ -285,8 +289,10 @@ class Poster:
     ) -> None:
         """Record as waiting the post about to be sent, noting on the job that it is sending."""
         payload = ctx.payload
-        await queue_store.keep_result(
-            db, ctx.change_id, {**(ctx.kept or {}), "sending": ctx.now.isoformat()})
+        await queue_store.keep_result(db, ctx.change_id, {
+            **(ctx.kept or {}), "under": _doubted(ctx),
+            "sending": ctx.now.isoformat(), "sending_facts": dict(facts),
+        })
         waiting = [each for each in records if each.state is PostState.WAITING]
         if waiting:
             await post_store.reword(
@@ -317,9 +323,8 @@ class Poster:
         failure says could not be done to it."""
         # What the job keeps for its next try. A note that it was sending is left off: a try
         # that fails says so itself.
-        kept = {name: value for name, value in (ctx.kept or {}).items() if name != "sending"}
-        kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
-        kept["tags"] = dict(kept.get("tags") or {})
+        kept = _carried(ctx)
+        kept["under"] = under = _doubted(ctx)
         # A try that fails is made again at once when the queue's posts go elsewhere.
         kept["bound_for"] = channel_id
         await self._remove_kept(ctx, kept)
@@ -336,6 +341,8 @@ class Poster:
             # The places before the last one tried were sent, and have been taken down again or
             # are about to be: Discord refuses the tag of a message deleted.
             _new_tags(kept, places[:-1])
+            if places and not _refused(error):
+                under.setdefault(str(places[-1]), facts)
             kept["new"] = left_standing(error).get("new", [])
             if channel is not None:
                 kept["channel_id"] = channel.id
@@ -349,7 +356,7 @@ class Poster:
         return StepResult(
             result={
                 **_to_take_down(kept, sent, places),
-                "posted": sent, "channel_id": channel.id, "facts": facts,
+                "posted": sent, "channel_id": channel.id, "facts": _shown(under, places, facts),
                 **PictureLines((), pictures).result(),
             },
             lines=tuple(lines),
@@ -576,9 +583,7 @@ class Poster:
         back, so the post is not made again from its facts. Where one fails, those already sent
         are taken down, as for any post."""
         called = ctx.payload["called"]
-        kept = {name: value for name, value in (ctx.kept or {}).items() if name != "sending"}
-        kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
-        kept["tags"] = dict(kept.get("tags") or {})
+        kept = _carried(ctx)
         kept["bound_for"] = channel_id
         await self._remove_kept(ctx, kept)
         channel: discord.TextChannel | None = None
@@ -653,6 +658,7 @@ class Poster:
         facts = _facts(answer) if up is latest else {**up.facts, **answer.edit}
         kept = dict(ctx.kept or {})
         kept["tags"] = dict(kept.get("tags") or {})
+        kept["under"] = under = _doubted(ctx)
         channel: discord.TextChannel | None = None
         places: list[int] = []
         missed: list[str] = []
@@ -670,9 +676,11 @@ class Poster:
                 channel, surplus, now=ctx.now, one=delete_standing, together=delete_standings)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # What the edit sent beyond the messages that stood has been taken down again: all
-            # it tried, save one whose own send failed, whose tag is kept.
+            # it tried, save one whose own send failed.
             answered = sent_before(error)
             _new_tags(kept, places if answered is None else places[:answered])
+            if answered is not None and answered < len(places) and not _refused(error):
+                under.setdefault(str(places[answered]), facts)
             raise self._failed(
                 error, channel, f"{called} could not be edited", kept,
                 notice=(
@@ -689,7 +697,7 @@ class Poster:
         pictures = notice_pictures(drawn, default=called)
         return StepResult(
             result={
-                "edited": up.id, "message_ids": ids, "facts": facts,
+                "edited": up.id, "message_ids": ids, "facts": _shown(under, places, facts),
                 **PictureLines((), pictures).result(),
             },
             lines=tuple(lines),
@@ -896,11 +904,42 @@ def _stopped_long_ago(ctx: StepContext) -> bool:
     return noted is not None and ctx.now - datetime.fromisoformat(noted) > _TAG_KNOWN_FOR
 
 
+def _carried(ctx: StepContext) -> dict[str, Any]:
+    """What the job's last try kept, as a try that sends carries it on. The note that it was
+    sending is left off: a try that fails says so itself."""
+    kept = {
+        name: value for name, value in (ctx.kept or {}).items()
+        if name not in ("sending", "sending_facts")
+    }
+    kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
+    kept["tags"] = dict(kept.get("tags") or {})
+    return kept
+
+
+def _doubted(ctx: StepContext) -> dict[str, Any]:
+    """By place in the post, the facts sent under its tag where it is not known whether Discord
+    took the message: an answer lost, or a stop too recent for the tag to be forgotten."""
+    before = ctx.kept or {}
+    under = dict(before.get("under") or {})
+    if "sending" in before and "sending_facts" in before and not _stopped_long_ago(ctx):
+        under.setdefault("0", before["sending_facts"])
+    return under
+
+
+def _shown(
+    under: Mapping[str, Any], places: Sequence[int], facts: dict[str, Any]
+) -> dict[str, Any]:
+    """The facts to record of messages sent at *places*: those first sent under a tag in doubt,
+    which Discord may have given back, and else *facts*."""
+    return next((under[str(place)] for place in places if str(place) in under), facts)
+
+
 def _new_tags(kept: dict[str, Any], places: Sequence[int]) -> None:
     """Give a new tag to each of *places*, whose message was sent and is deleted: Discord refuses
     that of a message deleted."""
     for place in places:
         kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+        kept.get("under", {}).pop(str(place), None)
 
 
 def _to_take_down(
@@ -911,6 +950,11 @@ def _to_take_down(
     after = {"tags": dict(kept["tags"])}
     _new_tags(after, places)
     return {"new": list(sent), "tags": after["tags"], "doubt": kept["doubt"]}
+
+
+def _refused(error: BaseException) -> bool:
+    """Whether Discord answered with a refusal, so that it took no message."""
+    return isinstance(error, discord.HTTPException) and 400 <= error.status < 500
 
 
 def _facts(wanted: Wanted) -> dict[str, Any]:
