@@ -144,17 +144,24 @@ async def test_a_discarded_forecast_does_not_come_back_in_the_new_channel(tmp_pa
 
 @pytest.mark.parametrize("back", [False, True], ids=["to a third channel", "back to the first"])
 async def test_two_channel_commands_at_once_leave_one_forecast_in_the_last(tmp_path, back):
-    """Phase 1's forecast is up. Two league managers run `/weather channel` at once, one naming another
-    channel and the other a third, or the one Pro had. The forecast ends up once, in the channel
-    named last, and nobody is notified again."""
+    """Phase 1's forecast is up. A league manager runs `/weather channel` naming another channel. A
+    second names a third one before that is carried out, or the one Pro had once it is saved and
+    before the forecast has moved. The forecast ends up once, in the channel named last, which is
+    Pro's, and nobody is notified again."""
     env = await weather_league(tmp_path)
     new, newer = league_channel(env, NEW), league_channel(env, NEWER)
     await fall_due(env, 1)
     last = env.pro if back else newer
 
-    for channel in (new, last):
-        await run_division_channel_command(
-            env.league, WeatherCog, WeatherCog.channel, "weather channel", channel.id)
+    await run_division_channel_command(
+        env.league, WeatherCog, WeatherCog.channel, "weather channel", new.id)
+    if back:
+        await run_queue(env.bot, steps=1)
+        [pro] = await env.league.rows("SELECT forecast_channel_id FROM divisions WHERE id = ?", PRO)
+        assert pro["forecast_channel_id"] == new.id
+        assert showing(env.pro) == [1] and showing(new) == []
+    await run_division_channel_command(
+        env.league, WeatherCog, WeatherCog.channel, "weather channel", last.id)
     await run_queue(env.bot)
 
     assert {channel.id: showing(channel) for channel in (env.pro, new, newer)} == {
