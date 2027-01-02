@@ -1049,7 +1049,7 @@ and "The scheduler"); core asks for a module's switch by the module's name.
 `NEEDS` in `core/models/module_dependencies.py` holds one entry, attendance needing results; `needs`
 and `taken_down_with` read it. Its names are the modules' folder names, the ones `.importlinter`
 uses, so the table and the import rules cannot drift apart
-(`test_every_module_is_under_the_rules_between_modules`). A name it does not hold needs nothing,
+(the linter's `contracts-between-modules`). A name it does not hold needs nothing,
 which is how `/module`'s "images" reads (the docstring). `ModuleCog` reads it to refuse an enable
 whose dependency is off and to warn of what a disable takes down [ATT-MOD-023]; the builder hands
 results' switch-off attendance's, for the cascade, which gives back the follow-on that asks the

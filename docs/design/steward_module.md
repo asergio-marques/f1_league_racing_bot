@@ -42,7 +42,7 @@ The module's code sits in its own folder, `src/leaguebot/steward/` [ARC-LAY-012]
 its bucket in `tools/coverage_by_module.py`, which reads a file's module from where it sits. The
 first file there adds `steward` to the rules between modules in `.importlinter`, with its entry in
 the dependency table: it needs results [STW-MOD-007].
-`test_every_module_is_under_the_rules_between_modules` fails until it is there.
+`python tools/lint` (`contracts-between-modules`) fails until it is there.
 
 ---
 
