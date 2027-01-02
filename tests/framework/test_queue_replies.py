@@ -76,6 +76,17 @@ async def _save(env, name: str, *posts: str) -> Any:
     return interaction
 
 
+#: A reply of a command's own too long for one message.
+LONG_WORDS = "\n".join(f"line {number} of the command's own words" for number in range(120))
+
+
+def _long_command() -> Any:
+    """`_old_command`, its reply `LONG_WORDS`."""
+    from dataclasses import replace
+
+    return replace(_old_command("a save", None), outcome=lambda _ctx: LONG_WORDS)
+
+
 async def test_the_reply_says_saved_while_the_post_goes_up_and_posted_once_it_is(env):
     """A member moves a round, and the calendar is posted after the save. While Discord takes it
     the reply says it is saved and the calendar is being posted; then, that it is posted."""
@@ -435,11 +446,7 @@ async def test_a_long_reply_is_not_sent_again_as_its_post_changes(posting_env): 
     while the bot may not post in the channel. Each part of the reply goes out once, and beneath them
     a message about the bulletin: that it is being posted, then that it isn't up and, once it goes
     up, that it is. That one message is edited each time, and nothing is sent again."""
-    from dataclasses import replace
-
-    words = "\n".join(f"line {number} of the command's own words" for number in range(120))
-    post_queue(posting_env, bulletin_kind(Bulletins()),
-               types=[replace(_old_command("a save", None), outcome=lambda _ctx: words)])
+    post_queue(posting_env, bulletin_kind(Bulletins()), types=[_long_command()])
     posting_env.pro.fails = missing_access()
     interaction = member_interaction(posting_env.bot)
 
@@ -447,7 +454,7 @@ async def test_a_long_reply_is_not_sent_again_as_its_post_changes(posting_env): 
     await run_queue(posting_env.bot)
     later = [call.args[0] for call in interaction.followup.send.await_args_list]
     [first] = interaction.edit_original_response.await_args_list
-    assert "\n".join([first.kwargs["content"], *later[:-1]]) == words
+    assert "\n".join([first.kwargs["content"], *later[:-1]]) == LONG_WORDS
     assert later[-1] == "Saved. Posting the bulletin of round:3…"
 
     posting_env.pro.fails = None
@@ -502,3 +509,66 @@ async def test_a_reply_speaks_of_a_post_as_its_latest_job_has_it(posting_env):  
     sending.release.set()
     await until(lambda: "the bulletin of round:3 isn't up" in _reads(interaction))
     assert len(_whole(interaction)) == 3
+
+
+
+async def test_a_post_that_goes_up_while_a_long_reply_is_sent_is_told_once(posting_env):  # noqa: F811
+    """One of today's commands has a long reply, and the bulletin it added goes up while the reply's
+    parts are still being sent. Each part goes out once, and one message beneath them ends by saying
+    that the bulletin is posted."""
+    import asyncio
+
+    sending = posting_env.pro.hold()
+    post_queue(posting_env, bulletin_kind(Bulletins()), types=[_long_command()])
+    await restart_queue(posting_env.bot)
+    interaction = member_interaction(posting_env.bot)
+    followed = interaction.followup.send.return_value
+    started, go_on, sent = asyncio.Event(), asyncio.Event(), []
+
+    async def _slowly(content, **_kwargs):
+        started.set()
+        await go_on.wait()
+        sent.append(content)
+        return followed
+
+    interaction.followup.send.side_effect = _slowly
+    await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
+    await until(started.is_set)
+    sending.release.set()
+    await until(lambda: posting_env.pro.posted)
+    for _ in range(20):
+        await asyncio.sleep(0)
+    go_on.set()
+
+    await until(lambda: followed.edit.await_args_list)
+    [first] = interaction.edit_original_response.await_args_list
+    assert "\n".join([first.kwargs["content"], *sent[:-1]]) == LONG_WORDS
+    assert sent[-1] == "Saved. Posting the bulletin of round:3…"
+    [edit] = followed.edit.await_args_list
+    assert edit.kwargs["content"] == "✅ Saved, and the bulletin of round:3 is posted."
+
+
+async def test_a_long_reply_whose_last_message_failed_is_not_sent_again(posting_env):  # noqa: F811
+    """A command's long reply goes out, and Discord fails the message beneath it about the bulletin.
+    Once the bulletin goes up, that message alone is sent."""
+    post_queue(posting_env, bulletin_kind(Bulletins()), types=[_long_command()])
+    posting_env.pro.fails = missing_access()
+    interaction = member_interaction(posting_env.bot)
+    sent = []
+
+    def _failing(content, **_kwargs):
+        if content.startswith(("Saved.", "⚠️ Saved")):
+            raise ConnectionResetError(104, "Connection reset by peer")
+        sent.append(content)
+        return interaction.followup.send.return_value
+
+    interaction.followup.send.side_effect = _failing
+    await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
+    await run_queue(posting_env.bot)
+    parts = list(sent)
+    posting_env.pro.fails = None
+    posting_env.clock.advance(minutes=5)
+    await run_queue(posting_env.bot)
+
+    assert interaction.edit_original_response.await_count == 1
+    assert sent == [*parts, "✅ Saved, and the bulletin of round:3 is posted."]

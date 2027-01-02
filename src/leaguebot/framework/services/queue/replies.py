@@ -167,7 +167,9 @@ class Held:
     reply says.
 
     *beneath* is the message of its own that the lines about its posts stand in where they and its
-    own words do not fit one, and *said_beneath* what it reads (`follow`); None until then.
+    own words do not fit one, and *said_beneath* what it reads (`follow`); None until then. *telling*
+    is held while the reply is told how its posts stand, from the reading of them on
+    (`Replies.telling`).
 
     *following* is set while a post the reply speaks of is still to go up, which holds it past its
     change (`follow`).
@@ -188,6 +190,7 @@ class Held:
     own: str | None = None
     beneath: discord.WebhookMessage | None = None
     said_beneath: str | None = None
+    telling: asyncio.Lock = field(default_factory=asyncio.Lock)
     following: bool = False
     sending: asyncio.Event | None = None
 
@@ -321,7 +324,7 @@ class Replies:
             if stamp is not None and self._now() - stamp < UPDATABLE_FOR:
                 held.keep_for = None
                 held.kept = False
-                held.told = None
+                held.told = held.own = held.beneath = held.said_beneath = None
                 held.notes = []
                 self._held[change_id] = held
                 return
@@ -469,6 +472,14 @@ class Replies:
         if held is not None:
             held.own = text
 
+    def telling(self, change_id: int) -> asyncio.Lock:
+        """The lock under which the posts of change *change_id* are read and its reply told of them
+        (`follow`). The command and each of its posts end on lanes of their own, so two can have
+        something to tell at once: unordered, a long reply would be sent twice, or an older reading
+        told last. Pinned by `test_a_post_that_goes_up_while_a_long_reply_is_sent_is_told_once`."""
+        held = self._held.get(change_id)
+        return asyncio.Lock() if held is None else held.telling
+
     async def follow(self, save: aiosqlite.Row, posts: list[FollowedPost]) -> None:
         """Have the reply of the save *save* say how the *posts* that follow it stand, where it can
         still be updated and does not say so already. It is held until none of them is still to go
@@ -502,7 +513,8 @@ class Replies:
         posts, the reply's own words going out first where they have not."""
         if held.beneath is None:
             assert held.own is not None  # a save's lines are all its reply says
-            await self.update(save, held.own)
+            if held.told != "\n".join([held.own, *held.notes]):
+                await self.update(save, held.own)
         if held.said_beneath != about:
             await self.update(save, about, beneath=True)
 

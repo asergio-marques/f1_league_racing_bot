@@ -3183,19 +3183,20 @@ class ChangeQueue:
     async def _tell_posts(self, save_id: int) -> bool:
         """Have the reply of the save *save_id* say how the posts that follow it stand
         (`Replies.follow`); whether any follows it."""
-        async with get_connection(self._db_path) as db:
-            save = await queue_store.change_row(db, save_id)
-            posts = await queue_store.posts_told_to(db, save_id)
-            if save is None or not posts:
-                return False
-            # A save made while a post is being sent asks for that post again, in case the job at
-            # work read older facts. The reply speaks of the post once, as the latest job has it.
-            followed: dict[str, FollowedPost] = {}
-            for post in posts:
-                stands = self._followed(post, await self._stuck_ahead(db, post))
-                followed[stands.called] = stands
-        await self._replies.follow(save, list(followed.values()))
-        return True
+        async with self._replies.telling(save_id):
+            async with get_connection(self._db_path) as db:
+                save = await queue_store.change_row(db, save_id)
+                posts = await queue_store.posts_told_to(db, save_id)
+                if save is None or not posts:
+                    return False
+                # A save made while a post is being sent asks for that post again, in case the job at
+                # work read older facts. The reply speaks of the post once, as the latest job has it.
+                followed: dict[str, FollowedPost] = {}
+                for post in posts:
+                    stands = self._followed(post, await self._stuck_ahead(db, post))
+                    followed[stands.called] = stands
+            await self._replies.follow(save, list(followed.values()))
+            return True
 
     async def _stuck_ahead(self, db: aiosqlite.Connection, post: aiosqlite.Row) -> int | None:
         """The number of the stuck job the post of the change *post* waits behind, once that job
