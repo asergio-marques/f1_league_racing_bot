@@ -687,3 +687,63 @@ async def test_the_notices_of_a_picture_that_did_not_go_up_are_told_once(posting
                for call in sent.await_args_list]
     assert any(TRACK_NOTICE[1] in each for each in replied)
     assert all(each.count(TRACK_NOTICE[1]) <= 1 for each in replied)
+
+
+@pytest.mark.parametrize("sent", ["a new post", "an edit"])
+async def test_the_notices_of_a_picture_whose_record_fails_are_told_once(
+    posting_env, monkeypatch, sent,  # noqa: F811
+):
+    """Discord takes a bulletin's picture, drawn with a notice, and the save recording it fails. A
+    new post is then discarded by a league admin; an edit of a post that is up, which cannot be
+    discarded, becomes no longer needed. Either way the notice is told once in the log channel, and
+    once in the reply of the command that asked for the post."""
+    import sqlite3
+
+    from leaguebot.framework.models.change import NoticeBlock
+    from leaguebot.framework.stores import post_store
+    from tests.support.change_queue import member_interaction
+    from tests.support.drawn_notices import TRACK_NOTICE, logged_block
+    from tests.support.queue_jobs import busy_database
+
+    notice = NoticeBlock(logged_block("bulletin of round 3", TRACK_NOTICE))
+    kind = bulletin_kind(Bulletins(picture="drawn"))
+    drawn = kind.picture
+
+    async def _with_a_notice(facts):
+        file, _ = await drawn(facts)
+        return file, (notice,)
+
+    async def _full(*_args, **_kwargs):
+        if sent == "an edit":
+            raise busy_database()
+        raise sqlite3.OperationalError("database or disk is full")
+
+    kind.picture = _with_a_notice
+    post_queue(posting_env, kind)
+    if sent == "an edit":
+        await save_bulletin(posting_env)
+        await run_queue(posting_env.bot)
+    monkeypatch.setattr(post_store, "shows" if sent == "an edit" else "put_up", _full)
+    interaction = member_interaction(posting_env.bot)
+    before = len(await _lines(posting_env))
+    await save_bulletin(
+        posting_env, interaction=interaction, **({"number": 2} if sent == "an edit" else {}))
+    await run_queue(posting_env.bot)
+    assert await stopped_job(posting_env.db_path, PRO) is not None
+
+    if sent == "a new post":
+        await discard_job(posting_env.bot, lane=PRO)
+    else:
+        await save_bulletin(posting_env, state="nothing")
+        await run_queue(posting_env.bot)
+        posting_env.clock.advance(minutes=1)
+        await run_queue(posting_env.bot)
+        assert await stopped_job(posting_env.db_path, PRO) is None
+
+    told = "\n".join((await _lines(posting_env))[before:])
+    assert told.count(TRACK_NOTICE[1]) == 1
+    replied = [str(call.kwargs.get("content", call.args[0] if call.args else ""))
+               for answered in (interaction.edit_original_response, interaction.followup.send)
+               for call in answered.await_args_list]
+    assert any(TRACK_NOTICE[1] in each for each in replied)
+    assert all(each.count(TRACK_NOTICE[1]) <= 1 for each in replied)

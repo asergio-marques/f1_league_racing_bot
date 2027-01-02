@@ -61,7 +61,8 @@ waiting issue of a move names the channel it is bound for, so that one discarded
 again.
 
 **The notices of a picture that did not go up are kept with the stop** (`_keeping_notices`), and
-told by the try that posts, or as the job ends discarded or sending nothing, once either way.
+told by the try that posts, or as the job ends discarded or sending nothing, once either way. So
+are those of a picture that went up and could not be recorded (`_to_keep`).
 
 **A post that mentions nobody is sent silently**, and one that has been up before with the same
 facts mentions nobody: it is the same news brought back.
@@ -82,6 +83,7 @@ import discord
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     LEAGUE_LANE,
+    DrawnKept,
     NoticeBlock,
     StepFailedOnDiscord,
     StepResult,
@@ -423,6 +425,7 @@ class Poster:
             },
             lines=pictured.lines,
             linked=pictured.linked,
+            drawn=_to_keep(ctx, drawn),
         )
 
     async def _clear_misplaced(
@@ -723,10 +726,15 @@ class Poster:
                         kept["new"] = list(sent)
             raise self._failed(error, channel, f"{called} could not be moved", kept)
         after = _to_take_down(ctx, kept, sent, places, channel.id)
+        # Nothing is drawn for a copy: these are the notices an earlier try kept.
+        pictured = _pictured(ctx, (), _stray_lines(called, after["doubts"], channel.id, places))
         return StepResult(
             result={**after, "posted": sent,
-                    "channel_id": channel.id, "facts": dict(moved.facts), "in_part": True},
-            lines=tuple(_stray_lines(called, after["doubts"], channel.id, places)),
+                    "channel_id": channel.id, "facts": dict(moved.facts), "in_part": True,
+                    **pictured.result()},
+            lines=pictured.lines,
+            linked=pictured.linked,
+            drawn=_to_keep(ctx, ()),
         )
 
     async def _record_move(
@@ -822,6 +830,7 @@ class Poster:
             },
             lines=pictured.lines,
             linked=pictured.linked,
+            drawn=_to_keep(ctx, drawn),
         )
 
     async def _change(
@@ -1039,7 +1048,7 @@ def _saying_it_may_stand(
     pictured = _pictured(ctx, drawn, (*own, *result.lines, *unknown))
     return replace(
         result, result={**result.result, **pictured.result()}, lines=pictured.lines,
-        linked=pictured.linked)
+        linked=pictured.linked, drawn=_to_keep(ctx, drawn))
 
 
 def _pictured(ctx: StepContext, drawn: Sequence[str], lines: Sequence[str]) -> PictureLines:
@@ -1065,10 +1074,22 @@ def _keeping_notices(
     drew none with notices leaves what an earlier one kept."""
     if not drawn:
         return failure
+    return _notices_of(ctx, drawn).carried_by(failure)
+
+
+def _notices_of(ctx: StepContext, drawn: Sequence[str]) -> PictureLines:
+    """The line of the notices this try's picture was drawn with, *drawn*, alone, with the pictures
+    a reply is to list."""
     called = ctx.payload["called"]
     return PictureLines(
-        (picture_notices_line(called, drawn),), notice_pictures(drawn, default=called), 0
-    ).carried_by(failure)
+        (picture_notices_line(called, drawn),), notice_pictures(drawn, default=called), 0)
+
+
+def _to_keep(ctx: StepContext, drawn: Sequence[str]) -> DrawnKept:
+    """What the queue keeps on a job that ends where the save recording it fails
+    (`StepResult.drawn`): the notices of this try's picture, *drawn*, and where it drew none with
+    notices those an earlier try kept [IMG-PST-021]."""
+    return _notices_of(ctx, drawn).drawn() if drawn else drawn_kept(ctx.kept)
 
 
 def _stopped_long_ago(ctx: StepContext) -> bool:

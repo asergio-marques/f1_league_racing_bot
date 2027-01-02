@@ -522,3 +522,54 @@ async def test_a_move_names_the_line_of_its_pictures_notices_to_link_to(posting_
     assert (put_up, len(linked)) == (1, 2)
     sent = posting_env.bot.log_channel.sent
     assert all("the flag is missing" in sent[int(link.rpartition("/")[2]) - 1] for link in linked)
+
+
+async def test_a_move_of_what_is_left_tells_the_notices_of_the_picture_that_was_refused(
+    posting_env, other,  # noqa: F811
+):
+    """A bulletin stands in three messages of text. Pro's channel is changed, its picture is then
+    drawn with a notice, and the new channel refuses it. Somebody deletes one message, and the next
+    try copies the two left. The notice is told once in the log channel, and once in the reply of the
+    command that changed the channel."""
+    from leaguebot.framework.models.change import NoticeBlock
+    from tests.framework.test_change_queue import _lines
+    from tests.support.change_queue import member_interaction
+    from tests.support.drawn_notices import TRACK_NOTICE, logged_block
+
+    notice = NoticeBlock(logged_block("bulletin of round 3", TRACK_NOTICE))
+    world = Bulletins(picture=RuntimeError("no rasteriser"))
+    kind = bulletin_kind(world)
+    drawn = kind.picture
+
+    async def _with_a_notice(facts):
+        file, _ = await drawn(facts)
+        return file, (notice,)
+
+    post_queue(posting_env, kind)
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+    listen(posting_env)
+    world.picture = "drawn"
+    kind.picture = _with_a_notice
+    other.fails = missing_access()
+    interaction = member_interaction(posting_env.bot)
+    before = len(await _lines(posting_env))
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL), interaction=interaction)
+    await run_queue(posting_env.bot)
+    assert await stopped_job(posting_env.db_path, PRO) is not None
+
+    await delete_by_hand(posting_env, posting_env.pro, posting_env.pro.posted[0].id)
+    await heard(posting_env)
+    left = standing(posting_env.pro)
+    other.fails = None
+    posting_env.clock.advance(minutes=10)
+    await run_queue(posting_env.bot)
+
+    assert (standing(posting_env.pro), standing(other)) == ([], left)
+    told = "\n".join((await _lines(posting_env))[before:])
+    assert told.count(TRACK_NOTICE[1]) == 1
+    replied = [str(call.kwargs.get("content", call.args[0] if call.args else ""))
+               for answered in (interaction.edit_original_response, interaction.followup.send)
+               for call in answered.await_args_list]
+    assert any(TRACK_NOTICE[1] in each for each in replied)
+    assert all(each.count(TRACK_NOTICE[1]) <= 1 for each in replied)
