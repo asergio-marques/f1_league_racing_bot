@@ -65,7 +65,7 @@ const ROLE_DEFAULTS = {
 const MODELS = ['opus', 'sonnet', 'haiku']
 const EFFORTS = ['low', 'medium', 'high']
 
-const USAGE = `work-issue requires args {stage, issue, plan, modules}. stage is check, tests or build; modules lists the modules the plan touches, from ${Object.keys(SPECS).join(', ')}. check also needs commit, the commit the plan was drafted at, and takes worktree and base when it checks an amended plan against a branch already built, and previous, the last check result for this issue, when it checks an amended plan at all. tests and build need worktree and python (absolute paths), branch and base, and take criteria, checks, decisions, citations, previous, rulings, kind ("fix" or "design-pass"), maxRounds, which may only lower what a run takes, roundBudget, the rounds a whole stage may take across its runs (tests 3, build 4 unless the owner raises it, which carries to later runs), provisional, the calls an earlier stage took on a recommendation, overruled, the ids of calls the owner has overruled, and handBuilt, a list naming the plan's commit points built by hand apart from the workflow. build takes testsHead, the commit at which the owner approved the tests at Gate 2: given it, the build may change no test after it but to remove the issue's markers. tests takes testsHead too once the build has begun, and the build's adjusted, and then accepts as passing each test whose marker the build has removed since, or that the build adjusted and that passes, and leaves to the build each failure that was there before the stage's own commits. Every stage takes models and efforts, each {role: value}, overriding the model or the effort of a role: the roles are ${Object.keys(ROLE_DEFAULTS).join(', ')}; a model is ${MODELS.join(', ')}, and an effort ${EFFORTS.join(', ')}.`
+const USAGE = `work-issue requires args {stage, issue, plan, modules}. stage is check, tests or build; modules lists the modules the plan touches, from ${Object.keys(SPECS).join(', ')}. check also needs commit, the commit the plan was drafted at, and takes worktree and base when it checks an amended plan against a branch already built, and previous, the last check result for this issue, when it checks an amended plan at all. tests and build need worktree and python (absolute paths), branch and base, and take criteria, checks, decisions, citations, previous, rulings, kind ("fix" or "design-pass"), maxRounds, which may only lower what a run takes, roundBudget, the rounds a whole stage may take across its runs (tests 3, build 4 unless the owner raises it, which carries to later runs), provisional, the calls an earlier stage took on a recommendation, overruled, the ids of calls the owner has overruled, and handBuilt, a list naming the plan's commit points built by hand apart from the workflow. build takes testsHead, the commit at which the owner approved the tests at Gate 2: given it, the build may change no test after it but to remove the issue's markers. tests takes testsHead too once the build has begun, and the build's adjusted and pinned, and then accepts as passing each test whose marker the build has removed since, or that the build adjusted or added and that passes, and leaves to the build each failure that was there before the stage's own commits. Every stage takes models and efforts, each {role: value}, overriding the model or the effort of a role: the roles are ${Object.keys(ROLE_DEFAULTS).join(', ')}; a model is ${MODELS.join(', ')}, and an effort ${EFFORTS.join(', ')}.`
 
 if (!ARGS || !['check', 'tests', 'build'].includes(ARGS.stage) || !ARGS.issue || !ARGS.plan || !Array.isArray(ARGS.modules) || !ARGS.modules.length) {
   throw new Error(USAGE)
@@ -1106,7 +1106,7 @@ ${start}${answered}${stage === 'tests' ? listForBuilder() : ''}
 ${BUILDER_RULES}${section('The approved plan', plan)}${handBuiltFor('builder')}${planned('The checks the plan passed', ARGS.checks)}${planned('What a league should see once it lands', ARGS.criteria)}${planned('The owner\'s decisions and answers, which bind you', ARGS.decisions)}${section('Rules cited to you by the product owner and the issue reviewer', citations)}${section(`${PROVISIONAL}: they bind you until the owner overrules them`, provisional)}${section('Open material findings', open)}${section('Failing tests, type errors and other problems from the last round', lastFailures)}`
 }
 
-const TESTS_WRITTEN = 'The tests the builder changed, each under its label, with the scenario and expectation it gives the owner. Name a test by its node id in a finding: a label can change before the gate. One marked alreadyPasses passes already: it is unmarked and must pass. One marked madePassByBuild is made to pass by the build, which has begun: in every case, or, where partlyMarked is true as well, in some of them alone. A deleted one is gone, and says why. Every other test, and every case still marked of one partlyMarked, is marked xfail(strict=True) and must fail for the reason the plan gives'
+const TESTS_WRITTEN = 'The tests the builder changed, each under its label, with the scenario and expectation it gives the owner. Name a test by its node id in a finding: a label can change before the gate. One marked alreadyPasses passes already: it is unmarked and must pass. One marked madePassByBuild is made to pass by the build, which has begun. One marked partlyMarked has cases that pass and others still marked. A deleted one is gone, and says why. Every other test, and every case still marked of a partlyMarked one, is marked xfail(strict=True) and must fail for the reason the plan gives'
 const SUPPORT_WRITTEN = 'The fixtures, helpers, values and files under tests/ the builder changed, each under its label'
 // The tests stage's lists as a reviewer is given them: in full where it has not seen them, and
 // otherwise each entry new or changed since it last did in full, and the rest in short. An entry is
@@ -1385,7 +1385,7 @@ const gateReport = (test, summaryText) => {
           ...field('From', from ? `\`${from}\`` : ''),
           ...field(g.change === 'deleted' ? 'Why it goes' : 'Why', t.why),
           ...field('Criterion', t.criterion),
-          ...(t.alreadyPasses ? ['  - *Passes already:* left unmarked'] : t.madePassByBuild ? [t.partlyMarked ? '  - *Passes already in part:* the build has made some of its cases pass, and the rest are still marked' : '  - *Passes already:* the build has made it pass'] : []),
+          ...(t.alreadyPasses ? ['  - *Passes already:* left unmarked'] : t.partlyMarked ? ['  - *Passes already in part:* some of its cases pass, and the rest are marked'] : t.madePassByBuild ? ['  - *Passes already:* the build has made it pass'] : []),
         )
       }
     }
@@ -1412,11 +1412,11 @@ const gateReport = (test, summaryText) => {
 }
 
 // What a test's cases did as committed, each different outcome once, by the tester's report; none
-// where the tester did not report it.
-const entryOf = (t, nodeid) => t.tests.find(r => bareId(r.nodeid) === bareId(nodeid))
+// where the tester did not report it. A test it gave an entry for each case is read from them all.
+const entriesOf = (t, nodeid) => t.tests.filter(r => bareId(r.nodeid) === bareId(nodeid))
 const outcomesOf = (t, nodeid) => {
-  const x = entryOf(t, nodeid)
-  return x ? x.outcomes : (t.passing || []).some(id => bareId(id) === bareId(nodeid)) ? ['passed'] : []
+  const entries = entriesOf(t, nodeid)
+  return entries.length ? [...new Set(entries.flatMap(x => x.outcomes))] : (t.passing || []).some(id => bareId(id) === bareId(nodeid)) ? ['passed'] : []
 }
 
 // A test is judged by its cases, which may differ: some can pass while others are still marked, as
@@ -1462,7 +1462,7 @@ const testsProblems = t => {
     const wrong = outcomes.filter(o => !['passed', 'xfailed'].includes(o))
     if (wrong.length && !t.failures.some(f => bareId(f.nodeid) === bareId(w.nodeid))) problems.push(`${w.nodeid} is ${wrong.join(' and ')} as committed, and the tester gives no reason`)
     if (outcomes.includes('xfailed')) {
-      if (!entryOf(t, w.nodeid).failsWithRunxfail) problems.push(`${w.nodeid} has a marked case that passes already under --runxfail, so it pins nothing yet`)
+      if (entriesOf(t, w.nodeid).some(x => x.outcomes.includes('xfailed') && !x.failsWithRunxfail)) problems.push(`${w.nodeid} has a marked case that passes already under --runxfail, so it pins nothing yet`)
     } else if (!wrong.length && !(w.alreadyPasses || w.madePassByBuild)) problems.push(`${w.nodeid} passes already, so it pins nothing yet`)
   }
   if (filled(t.unmarkedError)) problems.push(`tools/changed_tests.py could not list what the build has made pass: ${t.unmarkedError}`)
@@ -1471,8 +1471,8 @@ const testsProblems = t => {
 
 // A builder with no test changed yet has nothing for the tester to check. The tester is given each
 // test's node id, which is all it runs from, and says what each of its cases did: what each ought to
-// do is testsProblems' to judge. The tester runs no deleted test, and runs none at all where every change is a deletion: an empty list of targets
-// would be the whole suite.
+// do is testsProblems' to judge. The tester runs no deleted test, and runs none at all where every
+// change is a deletion: an empty list of targets would be the whole suite.
 //
 // Where a reviewer has seen the list before and commits have been made since, the tester also lists
 // what has changed under tests/ since the earlier of the two reviewers last saw it: from the base
