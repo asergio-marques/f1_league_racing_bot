@@ -368,8 +368,9 @@ hand. Pass every stage the same arguments:
   Gate 3 skipped the stage, an earlier one. It is `base` only where no tests stage has run on the
   branch at all. After a rebase it is that commit as the branch now carries it. From it the build
   changes no test but those the next paragraph allows. Pass it to a tests stage run again once the
-  build has begun too, with the build's last `adjusted`: it then accepts as passing each test whose
-  marker the build has removed, and each the build adjusted that passes;
+  build has begun too, with the build's last `adjusted` and `pinned`: it then accepts as passing each
+  test whose marker the build has removed, in some of its cases or all, and each the build adjusted or
+  added that passes; and it leaves to the build each failure that was there before its own commits;
 - `models` and `efforts`, each `{role: value}`, only to override a role's default. Every stage,
   the check included, takes them. The roles are `testsBuilder` (the tests stage's builder),
   `builder` (the build's), `issue`, `code`, `product`, `design`, `tester` and `triage`. By default
@@ -523,6 +524,9 @@ and the next Gate 2 loses its marks.
   `previous` and each as `rulings: { "<id>": "fix" }`, which makes it owed and has its checker
   confirm it. Pass every other as `"leave"` in that run, so that none is listed twice. Nothing is
   fixed by hand, however small.
+- **`leftForBuild`**, on a tests stage run during a build, are the failures that were there before its
+  own commits. They hold up nothing and need no answer: the build's own tester finds them again. Name
+  their number at Gate 2.
 - **An empty `summary`** on a `passed` result means the product owner left it out twice. Ask a
   `product-owner` agent for it through the `Agent` tool, with the branch and the criteria, before
   the gate. At Gate 2, give it the result's `tests` with their labels, and have it cite them.
