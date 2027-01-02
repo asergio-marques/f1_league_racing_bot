@@ -72,6 +72,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
     left_standing,
+    note_left_standing,
 )
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix
 from leaguebot.framework.models.posts import (
@@ -337,6 +338,12 @@ class Poster:
             channel = await self._may_post(ctx.bot, kind, channel_id)
             sent, lines = await self._send(
                 ctx, kind, channel, facts, notify, kept, places, missed, undrawn, drawn)
+            if not _in_order(sent):
+                await self._clear_misplaced(ctx, channel, sent, places, kept)
+                for each in (missed, undrawn, drawn):
+                    each.clear()
+                sent, lines = await self._send(
+                    ctx, kind, channel, facts, notify, kept, places, missed, undrawn, drawn)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # The places before the last one tried were sent, and have been taken down again or
             # are about to be: Discord refuses the tag of a message deleted.
@@ -362,6 +369,22 @@ class Poster:
             lines=tuple(lines),
             linked=0 if pictures else None,
         )
+
+    async def _clear_misplaced(
+        self, ctx: StepContext, channel: discord.TextChannel, sent: Sequence[int],
+        places: list[int], kept: dict[str, Any],
+    ) -> None:
+        """Delete every message of *sent*, which stand out of order, and give each of *places* a
+        new tag, so that the caller sends them again in order [COR-CHN-031]. Discord gives back by
+        its tag a message whose answer was lost, which then stands above those sent since. Raises
+        where one cannot be deleted, noting on the failure those left."""
+        left, failures = await delete_several(
+            channel, sent, now=ctx.now, one=delete_standing, together=delete_standings)
+        _new_tags(kept, places)
+        places.clear()
+        if left:
+            note_left_standing(failures[0], channel.id, left)
+            raise failures[0]
 
     async def _send(
         self, ctx: StepContext, kind: PostKind, channel: discord.TextChannel,
@@ -589,6 +612,15 @@ class Poster:
         channel: discord.TextChannel | None = None
         places: list[int] = []
         sent: list[int] = []
+
+        async def _copy(to: discord.TextChannel, originals: Sequence[discord.Message]) -> None:
+            for index, original in enumerate(originals):
+                files = [await each.to_file() for each in original.attachments]
+                sent.extend(await post_standing(
+                    to, original.content or None, file=files[0] if files else None,
+                    mentions=discord.AllowedMentions.none(), silent=True,
+                    nonce=self._tags(ctx, kept, places, first=index)))
+
         try:
             originals = []
             for message_id in moved.message_ids:
@@ -599,12 +631,11 @@ class Poster:
             if not originals:
                 return StepResult(result={"gone": moved.id, "standing": []})
             channel = await self._may_post(ctx.bot, kind, channel_id)
-            for index, original in enumerate(originals):
-                files = [await each.to_file() for each in original.attachments]
-                sent += await post_standing(
-                    channel, original.content or None, file=files[0] if files else None,
-                    mentions=discord.AllowedMentions.none(), silent=True,
-                    nonce=self._tags(ctx, kept, places, first=index))
+            await _copy(channel, originals)
+            if not _in_order(sent):
+                await self._clear_misplaced(ctx, channel, sent, places, kept)
+                sent.clear()
+                await _copy(channel, originals)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # Discord refuses the tag of a message deleted, as those sent are about to be.
             _new_tags(kept, places[:len(sent)])
@@ -734,9 +765,16 @@ class Poster:
                 return ids, message_ids[1:], [picture_notices_line(called, said)] if said else []
             finally:
                 kind.discard(picture)
-        ids, surplus = await edit_standing(
-            channel, message_ids, kind.text(facts), mentions=nobody, attachments=[],
-            silent=True, nonce=tag)
+        async def _as_text() -> tuple[list[int], list[int]]:
+            return await edit_standing(
+                channel, message_ids, kind.text(facts), mentions=nobody, attachments=[],
+                silent=True, nonce=tag)
+
+        ids, surplus = await _as_text()
+        # The last message that stood, and those added after it.
+        if not _in_order(ids[len(message_ids) - 1:]):
+            await self._clear_misplaced(ctx, channel, ids[len(message_ids):], places, kept)
+            ids, surplus = await _as_text()
         return ids, surplus, _as_text_lines(called, drawn, missed)
 
     async def _record_edit(
@@ -950,6 +988,12 @@ def _to_take_down(
     after = {"tags": dict(kept["tags"])}
     _new_tags(after, places)
     return {"new": list(sent), "tags": after["tags"], "doubt": kept["doubt"]}
+
+
+def _in_order(message_ids: Sequence[int]) -> bool:
+    """Whether the messages of *message_ids* stand in the channel in that order: an id is the
+    greater the later its message was posted."""
+    return list(message_ids) == sorted(message_ids)
 
 
 def _refused(error: BaseException) -> bool:

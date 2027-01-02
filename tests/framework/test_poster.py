@@ -179,6 +179,32 @@ async def test_where_one_part_of_a_post_is_refused_those_already_up_come_down(po
     assert record["message_ids"] == [message.id for message in posting_env.pro.posted]
 
 
+async def test_a_part_given_back_out_of_its_place_is_put_back_in_order(posting_env):  # noqa: F811
+    """Discord takes the third message of a bulletin and its answer is lost, so the first two come
+    down. A minute later the bot sends the three again and is given back the third, which stands
+    above the two just sent. It sends all three again: they stand once each, in order, and are
+    recorded."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    lost: list[bool] = []
+
+    def _lose_the_third(this):
+        if this.content.startswith("c") and not lost:
+            lost.append(True)
+            posting_env.pro.loses_the_answer = TimeoutError()
+
+    posting_env.pro.fails = _lose_the_third
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    assert lost == [True]
+    assert [each[:4] for each in standing(posting_env.pro)] == ["No 1", "bbbb", "cccc"]
+    [record] = await post_rows(posting_env)
+    assert record["message_ids"] == [message.id for message in posting_env.pro.posted]
+
+
 @pytest.mark.parametrize("picture", [None, "drawn"])
 async def test_a_post_discord_took_without_saying_so_is_not_posted_twice(posting_env, picture):  # noqa: F811
     """Discord posts a bulletin and its answer is lost on the way. The bot tries again a minute later

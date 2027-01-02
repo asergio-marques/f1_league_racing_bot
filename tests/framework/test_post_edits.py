@@ -277,3 +277,35 @@ async def test_a_message_an_edit_adds_is_not_sent_twice_where_its_answer_is_lost
     assert sorted(each[:4] for each in standing(posting_env.pro)) == ["No 2", "bbbb", "cccc"]
     [record] = await post_rows(posting_env)
     assert sorted(record["message_ids"]) == sorted(each.id for each in posting_env.pro.posted)
+
+
+async def test_a_message_an_edit_adds_out_of_its_place_is_put_back_in_order(
+    posting_env,  # noqa: F811
+):
+    """A bulletin's picture cannot be drawn at an edit, so it becomes text in three messages.
+    Discord takes the second of the two added and its answer is lost. A minute later the edit is
+    made again and the bot is given that message back above the one it has just added before it: it
+    adds both again, and the three stand once each, in order."""
+    world = Bulletins(picture="drawn")
+    post_queue(posting_env, bulletin_kind(world))
+    await save_bulletin(posting_env, words=LONG)
+    await run_queue(posting_env.bot)
+    world.picture = RuntimeError("no rasteriser")
+    lost: list[bool] = []
+
+    def _lose_the_third(this):
+        if this.content.startswith("c") and not lost:
+            lost.append(True)
+            posting_env.pro.loses_the_answer = TimeoutError()
+
+    posting_env.pro.fails = _lose_the_third
+    await save_bulletin(posting_env, words=LONG, number=2)
+    await run_queue(posting_env.bot)
+
+    posting_env.clock.advance(minutes=1)
+    await run_queue(posting_env.bot)
+
+    assert lost == [True]
+    assert [each[:4] for each in standing(posting_env.pro)] == ["No 2", "bbbb", "cccc"]
+    [record] = await post_rows(posting_env)
+    assert record["message_ids"] == [message.id for message in posting_env.pro.posted]
